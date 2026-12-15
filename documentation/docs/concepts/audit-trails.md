@@ -98,7 +98,7 @@ reconstruction is still possible after the storage-limitation clock has run.
 | Profile | Full retention | Summary retention | Erasure honoured |
 |---|---|---|---|
 | `gdpr` / `uk-gdpr` | 1 year | 2 years | Yes |
-| `eu-ai-act` | 180 days | 5 years | Yes |
+| `eu-ai-act` | 184 days | 5 years | Yes |
 | `fca-sysc` | 5 years | 7 years | No (regulator-side override) |
 | `pra-ss1-23` | 5 years | 7 years | No |
 | `dora` | 5 years | 7 years | Yes |

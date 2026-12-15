@@ -10,6 +10,8 @@ API may change between minor versions.
 
 - The CLI and generated projects use the Regulus version from the CLI JAR manifest (#7).
 
+- The `eu-ai-act` profile keeps raw audit events for 184 days, up from 180, so that it covers the six-calendar-month minimum in Art. 19(1) and Art. 26(6) of Regulation (EU) 2024/1689 (#27).
+
 - `iso20022_validate` now checks IBAN country-specific lengths
   and MOD 97-10 check digits, fixing false positives and rejection
   of valid 32- and 33-character IBANs (#40).

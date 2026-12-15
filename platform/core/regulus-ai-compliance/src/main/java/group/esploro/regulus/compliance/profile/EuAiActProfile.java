@@ -39,8 +39,9 @@ public final class EuAiActProfile implements ComplianceProfile {
     }
 
     @Override public EventCompactionPolicy retention() {
-        // AI Act Art. 19: logs kept for 6 months minimum; deployers in regulated sectors often longer.
-        return new EventCompactionPolicy(Duration.ofDays(180), Duration.ofDays(365 * 5), true);
+        // AI Act Art. 19(1) (providers) and Art. 26(6) (deployers): logs kept "of at least six months".
+        // Six calendar months is 181 to 184 days, so use the longest span. Deployers in regulated sectors often keep longer.
+        return new EventCompactionPolicy(Duration.ofDays(184), Duration.ofDays(365 * 5), true);
     }
 
     @Override public ResidencyPolicy residency() {
