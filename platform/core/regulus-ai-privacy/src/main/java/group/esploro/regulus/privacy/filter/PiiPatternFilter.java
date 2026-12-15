@@ -113,11 +113,13 @@ public class PiiPatternFilter implements PrivacyFilter {
                 "[ACCT:********]"
             ),
 
-            // Credit/Debit Card Number (basic pattern)
+            // Payment card numbers (ISO/IEC 7812-1): 4-4-4-4 (16 digits),
+            // Amex 4-6-5 (15 digits), and plain 13-19 digit runs.
+            // Backreferences keep separators consistent within a grouped number.
             new PiiPattern(
                 "card-number",
                 "PAYMENT_CARD",
-                Pattern.compile("\\b(?:\\d{4}[- ]?){3}\\d{4}\\b"),
+                Pattern.compile("\\b(?:\\d{4}([- ]?)\\d{4}\\1\\d{4}\\1\\d{4}|\\d{4}([- ]?)\\d{6}\\2\\d{5}|\\d{13,19})\\b"),
                 "[CARD:****-****-****-****]"
             ),
 

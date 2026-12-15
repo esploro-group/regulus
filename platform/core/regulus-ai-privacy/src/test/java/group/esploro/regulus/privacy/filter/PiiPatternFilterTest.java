@@ -72,6 +72,32 @@ class PiiPatternFilterTest {
 
             assertThat(result.hasRedactions()).isTrue();
         }
+
+        @Test
+        @DisplayName("should redact 15-digit Amex number in 4-6-5 format")
+        void shouldRedactAmexGrouped() {
+            String content = "Card: 3782 822463 10005";
+
+            RedactionResult result = filter.redact(content);
+
+            assertThat(result.hasRedactions()).isTrue();
+            assertThat(result.redactedContent()).contains("[CARD:****-****-****-****]");
+        }
+
+        @Test
+        @DisplayName("should redact 15-digit and 19-digit plain card numbers")
+        void shouldRedactPlainNon16DigitCards() {
+            assertThat(filter.redact("Card: 378282246310005").hasRedactions()).isTrue();
+            assertThat(filter.redact("Card: 6011000990139424124").hasRedactions()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should not treat a 10-digit number as a card")
+        void shouldNotRedactTenDigitNumber() {
+            RedactionResult result = filter.redact("Ref: 0123456789");
+
+            assertThat(result.hasRedactions()).isFalse();
+        }
     }
 
     @Nested
