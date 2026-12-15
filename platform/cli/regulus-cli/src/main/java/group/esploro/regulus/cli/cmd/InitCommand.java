@@ -55,8 +55,7 @@ public final class InitCommand implements Callable<Integer> {
     private String javaPackage = "com.example.agent";
 
     @Option(names = "--regulus-version",
-            description = "Override the Regulus version pinned in the scaffold (default: " +
-                    Scaffold.DEFAULT_REGULUS_VERSION + ").")
+            description = "Override the Regulus version pinned in the scaffold (default: ${DEFAULT-VALUE}).")
     private String regulusVersion = Scaffold.DEFAULT_REGULUS_VERSION;
 
     @Option(names = "--adk-version",

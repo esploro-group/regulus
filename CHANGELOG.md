@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- The CLI and generated projects use the Regulus version from the CLI JAR manifest (#7).
 
 - `iso20022_validate` now checks IBAN country-specific lengths
   and MOD 97-10 check digits, fixing false positives and rejection

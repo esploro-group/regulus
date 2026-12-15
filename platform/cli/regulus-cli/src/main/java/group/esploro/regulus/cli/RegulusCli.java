@@ -27,7 +27,7 @@ import java.util.concurrent.Callable;
 @Command(
         name = "regulus",
         mixinStandardHelpOptions = true,
-        version = "Regulus CLI " + RegulusCli.VERSION,
+        versionProvider = RegulusCli.VersionProvider.class,
         description = "Scaffold compliant ADK agents and check project health.",
         subcommands = {
                 InitCommand.class,
@@ -36,7 +36,18 @@ import java.util.concurrent.Callable;
         })
 public final class RegulusCli implements Callable<Integer> {
 
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = resolveVersion(RegulusCli.class.getPackage().getImplementationVersion());
+
+    static String resolveVersion(String implementationVersion) {
+        return implementationVersion == null ? "dev" : implementationVersion;
+    }
+
+    public static final class VersionProvider implements CommandLine.IVersionProvider {
+        @Override
+        public String[] getVersion() {
+            return new String[] {"Regulus CLI " + VERSION};
+        }
+    }
 
     @Override
     public Integer call() {
