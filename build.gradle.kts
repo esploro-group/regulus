@@ -58,8 +58,11 @@ subprojects {
     //   - the CLI module (distributed as a fat jar via GitHub Releases; not a library)
     // The Vanniktech plugin handles bundle assembly, GPG signing, POST to the
     // Portal API, validation polling, and auto-release.
+    // Container projects (:platform, :platform:core, ...) have no sources and are
+    // not published: only the regulus-* modules and the BOM are.
     val isCli = path == ":platform:cli:regulus-cli"
-    if (isPlatform && !isGradlePlugin && !isCli) {
+    val isLeafModule = name.startsWith("regulus-")
+    if (isPlatform && isLeafModule && !isGradlePlugin && !isCli) {
         apply(plugin = "com.vanniktech.maven.publish")
 
         configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {
