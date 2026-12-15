@@ -153,11 +153,12 @@ public class PiiPatternFilter implements PrivacyFilter {
                 "[DOB:**/**/****]"
             ),
 
-            // IBAN (International Bank Account Number)
+            // IBAN (International Bank Account Number): compact and ISO 13616-1
+            // paper format (groups of four with a final 1-4 group).
             new PiiPattern(
                 "iban",
                 "BANK_ACCOUNT",
-                Pattern.compile("\\b[A-Z]{2}\\d{2}[A-Z0-9]{4}\\d{7}(?:[A-Z0-9]?){0,16}\\b", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,} ?[A-Z0-9]{1,4}\\b", Pattern.CASE_INSENSITIVE),
                 "[IBAN:redacted]"
             ),
 

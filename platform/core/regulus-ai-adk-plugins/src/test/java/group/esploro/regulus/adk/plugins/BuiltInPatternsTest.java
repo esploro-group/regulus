@@ -36,6 +36,10 @@ class BuiltInPatternsTest {
     void ibanMatches() {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "GB82WEST12345698765432")).isTrue();
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "DE89370400440532013000")).isTrue();
+        // ISO 13616-1 paper format (groups of four) and lower-case input.
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "GB82 WEST 1234 5698 7654 32")).isTrue();
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "gb82west12345698765432")).isTrue();
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "DE89 3704 0044 0532 0130 00")).isTrue();
     }
 
     @Test

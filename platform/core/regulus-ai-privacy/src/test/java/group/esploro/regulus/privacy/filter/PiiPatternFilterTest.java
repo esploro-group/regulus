@@ -75,6 +75,39 @@ class PiiPatternFilterTest {
     }
 
     @Nested
+    @DisplayName("IBAN")
+    class Iban {
+
+        @Test
+        @DisplayName("should redact compact IBAN")
+        void shouldRedactCompact() {
+            RedactionResult result = filter.redact("IBAN: GB82WEST12345698765432");
+
+            assertThat(result.hasRedactions()).isTrue();
+            assertThat(result.redactedContent()).contains("[IBAN:redacted]");
+            assertThat(result.redactedContent()).doesNotContain("GB82WEST12345698765432");
+        }
+
+        @Test
+        @DisplayName("should redact space-separated paper format IBAN")
+        void shouldRedactPaperFormat() {
+            RedactionResult result = filter.redact("IBAN GB82 WEST 1234 5698 7654 32 end");
+
+            assertThat(result.hasRedactions()).isTrue();
+            assertThat(result.redactedContent()).contains("[IBAN:redacted]");
+            assertThat(result.redactedContent()).doesNotContain("WEST 1234 5698 7654 32");
+        }
+
+        @Test
+        @DisplayName("should redact lower-case IBAN")
+        void shouldRedactLowerCase() {
+            RedactionResult result = filter.redact("IBAN: gb82west12345698765432");
+
+            assertThat(result.hasRedactions()).isTrue();
+        }
+    }
+
+    @Nested
     @DisplayName("Date of Birth")
     class DateOfBirth {
 
