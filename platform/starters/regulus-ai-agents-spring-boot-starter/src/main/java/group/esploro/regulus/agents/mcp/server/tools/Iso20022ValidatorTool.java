@@ -4,6 +4,7 @@ import group.esploro.regulus.agents.mcp.McpTool;
 import group.esploro.regulus.agents.mcp.server.McpServer;
 import group.esploro.regulus.agents.mcp.server.McpServer.ToolHandler;
 import group.esploro.regulus.agents.mcp.server.McpServer.ToolResult;
+import group.esploro.regulus.privacy.Iban;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,11 +46,6 @@ public class Iso20022ValidatorTool implements ToolHandler {
             Pattern.compile("<BkToCstmrStmt>.*</BkToCstmrStmt>", Pattern.DOTALL),
             List.of("GrpHdr", "Stmt")
         )
-    );
-
-    // IBAN validation pattern
-    private static final Pattern IBAN_PATTERN = Pattern.compile(
-        "^[A-Z]{2}\\d{2}[A-Z0-9]{4}\\d{7}([A-Z0-9]?){0,16}$"
     );
 
     // BIC validation pattern
@@ -162,9 +158,9 @@ public class Iso20022ValidatorTool implements ToolHandler {
         // Extract and validate IBANs
         List<String> ibans = extractPattern(message, "<IBAN>([^<]+)</IBAN>");
         for (String iban : ibans) {
-            if (!IBAN_PATTERN.matcher(iban.replaceAll("\\s", "")).matches()) {
+            if (!Iban.isValid(iban)) {
                 issues.add(new ValidationIssue("ERROR", "INVALID_IBAN",
-                    "Invalid IBAN format: " + maskSensitive(iban), null));
+                    "Invalid IBAN: " + maskSensitive(iban), null));
                 isValid = false;
             }
         }

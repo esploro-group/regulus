@@ -8,6 +8,10 @@ API may change between minor versions.
 
 ### Fixed
 
+
+- `iso20022_validate` now checks IBAN country-specific lengths
+  and MOD 97-10 check digits, fixing false positives and rejection
+  of valid 32- and 33-character IBANs (#40).
 - `risk_score` and `iso20022_validate` now accept numeric and boolean
   strings where applicable and report invalid arguments by name and
   expected type instead of exposing Java cast errors (#45).
