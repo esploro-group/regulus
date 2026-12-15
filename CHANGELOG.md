@@ -6,6 +6,12 @@ API may change between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- `risk_score` and `iso20022_validate` now accept numeric and boolean
+  strings where applicable and report invalid arguments by name and
+  expected type instead of exposing Java cast errors (#45).
+
 ### Changed
 
 - **Moved to Esploro.** The repository is now `esploro-group/regulus`. The Maven

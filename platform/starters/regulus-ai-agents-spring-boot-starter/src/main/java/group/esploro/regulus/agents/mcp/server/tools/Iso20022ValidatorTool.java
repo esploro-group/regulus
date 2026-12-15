@@ -92,9 +92,15 @@ public class Iso20022ValidatorTool implements ToolHandler {
 
     @Override
     public ToolResult handle(Map<String, Object> arguments) {
-        String message = (String) arguments.get("message");
-        String messageType = (String) arguments.get("messageType");
-        boolean strictMode = (Boolean) arguments.getOrDefault("strictMode", false);
+        ToolArguments args = new ToolArguments(arguments);
+
+        String message = args.string("message");
+        String messageType = args.string("messageType");
+        boolean strictMode = args.bool("strictMode", false);
+
+        if (args.error() != null) {
+            return args.error();
+        }
 
         if (message == null || message.isBlank()) {
             return ToolResult.error("Message is required");

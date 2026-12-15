@@ -89,9 +89,15 @@ public class RiskScoringTool implements ToolHandler {
 
     @Override
     public ToolResult handle(Map<String, Object> arguments) {
-        String transactionId = (String) arguments.get("transactionId");
-        Number amountNum = (Number) arguments.get("amount");
-        String currency = (String) arguments.get("currency");
+        ToolArguments args = new ToolArguments(arguments);
+
+        String transactionId = args.string("transactionId");
+        Number amountNum = args.number("amount");
+        String currency = args.string("currency");
+
+        if (args.error() != null) {
+            return args.error();
+        }
 
         if (transactionId == null || amountNum == null || currency == null) {
             return ToolResult.error("transactionId, amount, and currency are required");
@@ -110,11 +116,15 @@ public class RiskScoringTool implements ToolHandler {
         }
 
         double amount = amountNum.doubleValue();
-        String senderCountry = (String) arguments.getOrDefault("senderCountry", "GB");
-        String receiverCountry = (String) arguments.getOrDefault("receiverCountry", "GB");
-        String paymentType = (String) arguments.getOrDefault("paymentType", "UNKNOWN");
-        boolean isFirstTransaction = (Boolean) arguments.getOrDefault("isFirstTransaction", false);
-        String customerSegment = (String) arguments.getOrDefault("customerSegment", "RETAIL");
+        String senderCountry = args.string("senderCountry", "GB");
+        String receiverCountry = args.string("receiverCountry", "GB");
+        String paymentType = args.string("paymentType", "UNKNOWN");
+        boolean isFirstTransaction = args.bool("isFirstTransaction", false);
+        String customerSegment = args.string("customerSegment", "RETAIL");
+
+        if (args.error() != null) {
+            return args.error();
+        }
 
         log.info("Calculating risk score for transaction: {} amount={} {}",
             transactionId, amount, currency);
