@@ -32,6 +32,7 @@ Patch release fixing two CI-breakers discovered after the `v0.2.0` merge.
 
 ### Fixed
 
+- `risk_score` reports invalid currency codes and missing FX rates instead of treating unrecognised amounts as GBP (#43).
 - **CLI audit verify** — `SealedAuditEvent` contains `Optional<String>` for the
   per-event signature slot; Jackson needs `jackson-datatype-jdk8` to
   (de)serialize it. Added the dependency to `regulus-cli` and

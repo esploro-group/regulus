@@ -17,6 +17,11 @@ public class RiskScoringTool implements ToolHandler {
 
     private static final Logger log = LoggerFactory.getLogger(RiskScoringTool.class);
 
+    // Illustrative rates, expressed as GBP per unit of the transaction currency.
+    private static final Map<String, Double> GBP_RATES = Map.of(
+        "GBP", 1.0, "EUR", 0.86, "USD", 0.79, "CHF", 0.90, "JPY", 0.0053
+    );
+
     // Risk thresholds
     private static final double HIGH_AMOUNT_GBP = 10000.0;
     private static final double VERY_HIGH_AMOUNT_GBP = 50000.0;
@@ -92,6 +97,18 @@ public class RiskScoringTool implements ToolHandler {
             return ToolResult.error("transactionId, amount, and currency are required");
         }
 
+        String code = currency.toUpperCase(Locale.ROOT);
+        Double rate = GBP_RATES.get(code);
+        if (rate == null) {
+            try {
+                Currency.getInstance(code);
+            } catch (IllegalArgumentException e) {
+                return ToolResult.error("currency '" + code + "' is not an ISO 4217 code");
+            }
+            return ToolResult.error("no FX rate for " + code + "; supported: " +
+                String.join(", ", new TreeSet<>(GBP_RATES.keySet())));
+        }
+
         double amount = amountNum.doubleValue();
         String senderCountry = (String) arguments.getOrDefault("senderCountry", "GB");
         String receiverCountry = (String) arguments.getOrDefault("receiverCountry", "GB");
@@ -104,7 +121,7 @@ public class RiskScoringTool implements ToolHandler {
 
         try {
             RiskAssessment assessment = calculateRisk(
-                transactionId, amount, currency,
+                transactionId, amount, currency, amount * rate,
                 senderCountry, receiverCountry, paymentType,
                 isFirstTransaction, customerSegment
             );
@@ -116,15 +133,12 @@ public class RiskScoringTool implements ToolHandler {
     }
 
     private RiskAssessment calculateRisk(
-            String transactionId, double amount, String currency,
+            String transactionId, double amount, String currency, double amountGbp,
             String senderCountry, String receiverCountry, String paymentType,
             boolean isFirstTransaction, String customerSegment) {
 
         List<RiskFactor> factors = new ArrayList<>();
         double totalScore = 0;
-
-        // Convert to GBP equivalent for thresholds
-        double amountGbp = convertToGbp(amount, currency);
 
         // Amount risk
         if (amountGbp >= VERY_HIGH_AMOUNT_GBP) {
@@ -215,18 +229,6 @@ public class RiskScoringTool implements ToolHandler {
                 "calculatedAt", Instant.now().toString()
             )
         );
-    }
-
-    private double convertToGbp(double amount, String currency) {
-        // Simplified FX rates (in production, use real-time rates)
-        return switch (currency.toUpperCase()) {
-            case "GBP" -> amount;
-            case "EUR" -> amount * 0.86;
-            case "USD" -> amount * 0.79;
-            case "CHF" -> amount * 0.90;
-            case "JPY" -> amount * 0.0053;
-            default -> amount; // Assume 1:1 for unknown currencies
-        };
     }
 
     // Risk factor record
