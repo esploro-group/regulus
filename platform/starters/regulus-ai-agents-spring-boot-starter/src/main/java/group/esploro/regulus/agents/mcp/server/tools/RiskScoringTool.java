@@ -12,6 +12,11 @@ import java.util.*;
 /**
  * Risk scoring tool for transaction analysis.
  * Calculates risk scores based on transaction attributes and patterns.
+ *
+ * <p>Illustrative only: a demonstration scorer for the MCP server, not a validated AML or
+ * sanctions model. Methodology and limitations:
+ * <a href="https://docs.esploro.group/regulus/reference/risk-score/">risk_score MCP tool</a>
+ * ({@code documentation/docs/reference/risk-score.md}).
  */
 public class RiskScoringTool implements ToolHandler {
 

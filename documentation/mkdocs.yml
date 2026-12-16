@@ -188,3 +188,4 @@ nav:
       - YAML configuration: reference/configuration.md
       - Gradle plugin tasks: reference/gradle-plugin.md
       - Migration from LangChain4j: reference/migration-langchain4j.md
+      - risk_score MCP tool: reference/risk-score.md
