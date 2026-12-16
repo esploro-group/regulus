@@ -92,6 +92,27 @@ class PiiPatternFilterTest {
         }
 
         @Test
+        @DisplayName("should not redact a 16-digit number that fails the Luhn check")
+        void shouldNotRedactLuhnFailure() {
+            // Same shape as a Visa test card, but the check digit is wrong,
+            // so it cannot be a real card number.
+            RedactionResult result = filter.redact("Card: 4111 1111 1111 1112");
+
+            assertThat(result.redactedContent()).doesNotContain("[CARD:");
+            assertThat(result.redactedContent()).contains("4111 1111 1111 1112");
+        }
+
+        @Test
+        @DisplayName("should not redact a 13-digit epoch-millisecond timestamp")
+        void shouldNotRedactEpochMillis() {
+            // 1734264000000 is a timestamp, not a card: it fails the Luhn check.
+            RedactionResult result = filter.redact("ts=1734264000000");
+
+            assertThat(result.hasRedactions()).isFalse();
+            assertThat(result.redactedContent()).isEqualTo("ts=1734264000000");
+        }
+
+        @Test
         @DisplayName("should not treat a 10-digit number as a card")
         void shouldNotRedactTenDigitNumber() {
             RedactionResult result = filter.redact("Ref: 0123456789");
