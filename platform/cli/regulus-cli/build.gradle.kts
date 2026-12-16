@@ -16,6 +16,8 @@ dependencies {
     // Audit-chain verification: depend on the leaf identity module + the
     // chain SPI from observability. Spring transitives are excluded so the
     // shadow jar stays small.
+    implementation(project(":platform:core:regulus-ai-compliance"))
+    implementation(project(":platform:core:regulus-ai-governance"))
     implementation(project(":platform:core:regulus-ai-identity"))
     implementation(project(":platform:core:regulus-ai-observability")) {
         exclude(group = "org.springframework")

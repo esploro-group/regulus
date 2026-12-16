@@ -102,7 +102,7 @@ Standard Picocli surface. `regulus --help <sub>` for per-subcommand help.
 |---|---|
 | `0` | Success. |
 | `1` | Generic failure (doctor checks failed, etc.). |
-| `2` | `init`: target directory exists; pass `--force` or pick a different name. |
+| `2` | `init`: target directory exists; pass `--force` or pick a different name, or unknown profile, framework or GRC adapter id. |
 
 ## Environment variables
 
