@@ -18,6 +18,9 @@ API may change between minor versions.
 - `risk_score` and `iso20022_validate` now accept numeric and boolean
   strings where applicable and report invalid arguments by name and
   expected type instead of exposing Java cast errors (#45).
+- The `card-number` PII rule only redacts numbers that pass the Luhn check, so
+  epoch-millisecond timestamps and long references are no longer masked as
+  cards (#52).
 
 ### Changed
 
