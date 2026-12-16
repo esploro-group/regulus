@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -49,6 +50,9 @@ public class PiiPatternFilter implements PrivacyFilter {
             StringBuffer sb = new StringBuffer();
 
             while (matcher.find()) {
+                if (!piiPattern.accepts(matcher.group())) {
+                    continue;
+                }
                 String replacement = piiPattern.replacement();
                 matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
 
@@ -116,11 +120,14 @@ public class PiiPatternFilter implements PrivacyFilter {
             // Payment card numbers (ISO/IEC 7812-1): 4-4-4-4 (16 digits),
             // Amex 4-6-5 (15 digits), and plain 13-19 digit runs.
             // Backreferences keep separators consistent within a grouped number.
+            // Only matches that pass the Luhn check are redacted, so timestamps
+            // and long references are left alone.
             new PiiPattern(
                 "card-number",
                 "PAYMENT_CARD",
                 Pattern.compile("\\b(?:\\d{4}([- ]?)\\d{4}\\1\\d{4}\\1\\d{4}|\\d{4}([- ]?)\\d{6}\\2\\d{5}|\\d{13,19})\\b"),
-                "[CARD:****-****-****-****]"
+                "[CARD:****-****-****-****]",
+                Luhn::isValid
             ),
 
             // UK Phone Number
@@ -174,10 +181,24 @@ public class PiiPatternFilter implements PrivacyFilter {
         );
     }
 
+    /**
+     * A PII rule. When {@code validator} is set, a regex match is only redacted
+     * if the validator accepts the matched text.
+     */
     public record PiiPattern(
         String name,
         String fieldType,
         Pattern pattern,
-        String replacement
-    ) {}
+        String replacement,
+        Predicate<String> validator
+    ) {
+
+        public PiiPattern(String name, String fieldType, Pattern pattern, String replacement) {
+            this(name, fieldType, pattern, replacement, null);
+        }
+
+        boolean accepts(String match) {
+            return validator == null || validator.test(match);
+        }
+    }
 }
