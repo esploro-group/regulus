@@ -98,6 +98,7 @@ nav:
       - Prerequisites: getting-started/prerequisites.md
       - ADK quickstart: getting-started/adk-quickstart.md
       - Your first compliant agent: getting-started/first-compliant-agent.md
+      - Other ADK languages: getting-started/other-languages.md
       - Multi-agent with A2A: getting-started/multi-agent-a2a.md
       - Deploy to Vertex AI Agent Engine: getting-started/vertex-deploy.md
   - Concepts:
@@ -188,3 +189,4 @@ nav:
       - YAML configuration: reference/configuration.md
       - Gradle plugin tasks: reference/gradle-plugin.md
       - Migration from LangChain4j: reference/migration-langchain4j.md
+      - risk_score MCP tool: reference/risk-score.md

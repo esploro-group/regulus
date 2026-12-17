@@ -46,6 +46,14 @@ subprojects {
             useJUnitPlatform()
         }
 
+        // Gradle 9 no longer loads the JUnit Platform launcher implicitly; declare it.
+        // The JUnit BOM keeps the launcher in step with junit-jupiter in modules that do not
+        // import the Spring Boot BOM.
+        dependencies {
+            "testImplementation"(platform("org.junit:junit-bom:5.10.2"))
+            "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+        }
+
         // Javadoc is best-effort while the API surfaces are stabilising.
         // Tightened back up post-1.0.
         tasks.withType<Javadoc>().configureEach {
@@ -56,10 +64,15 @@ subprojects {
     // Publish every platform/* module (incl. BOM) to Maven Central, EXCEPT:
     //   - the Gradle plugin module (uses plugin-publish for the Gradle Plugin Portal)
     //   - the CLI module (distributed as a fat jar via GitHub Releases; not a library)
+    //   - the control-plane server (an application, run as a fat jar; not a library)
     // The Vanniktech plugin handles bundle assembly, GPG signing, POST to the
     // Portal API, validation polling, and auto-release.
+    // Container projects (:platform, :platform:core, ...) have no sources and are
+    // not published: only the regulus-* modules and the BOM are.
     val isCli = path == ":platform:cli:regulus-cli"
-    if (isPlatform && !isGradlePlugin && !isCli) {
+    val isServer = path == ":platform:server:regulus-server"
+    val isLeafModule = name.startsWith("regulus-")
+    if (isPlatform && isLeafModule && !isGradlePlugin && !isCli && !isServer) {
         apply(plugin = "com.vanniktech.maven.publish")
 
         configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {

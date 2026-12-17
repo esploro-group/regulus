@@ -1,30 +1,33 @@
 /**
- * ADK {@code BasePlugin} implementations that comprise the Regulus compliance
- * plane. Every plugin in this module hooks into ADK's official extension
- * surface ({@code BasePlugin} + the {@code Before*}/{@code After*} callback
- * family) rather than working around it.
+ * The Regulus compliance controls as Google ADK plugins ({@code com.google.adk.plugins.BasePlugin}).
+ * Each overrides the ADK callbacks it needs and calls ADK-free decision logic, which
+ * {@link group.esploro.regulus.adk.plugins.RegulusControlPlane} also serves to ADK agents in other
+ * languages.
  *
- * <p>The six plugins:
+ * <p>The controls:
  * <ul>
- *   <li>{@link group.esploro.regulus.adk.plugins.RegulusPolicyPlugin}
- *   <li>{@link group.esploro.regulus.adk.plugins.RegulusPrivacyPlugin}
  *   <li>{@link group.esploro.regulus.adk.plugins.RegulusAuditPlugin}
  *   <li>{@link group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin}
- *   <li>{@link group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin}
+ *   <li>{@link group.esploro.regulus.adk.plugins.guard.RegulusIdentityExpiryGuard}
  *   <li>{@link group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin}
+ *   <li>{@link group.esploro.regulus.adk.plugins.RegulusPolicyPlugin}
+ *   <li>{@link group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin}
+ *   <li>{@link group.esploro.regulus.adk.plugins.RegulusPrivacyPlugin}
  * </ul>
  *
- * <p>Compose them into an ADK {@code App}:
+ * <p>Register them, in order, with a {@code Runner}:
  *
  * <pre>{@code
- * App app = App.builder("regulus-demo", rootAgent)
- *     .plugin(RegulusPolicyPlugin.fromProfile(profile))
- *     .plugin(RegulusPrivacyPlugin.withPatterns(NINO, IBAN, BIC, SORT_CODE).build())
- *     .plugin(RegulusKillSwitchPlugin.dualControl())
- *     .plugin(RegulusAuditPlugin.forProfile(profile).toKafka("audit.regulus.v1").build())
- *     .plugin(RegulusDataResidencyPlugin.allow("europe-west2"))
- *     .plugin(RegulusModelRiskPlugin.tier(Tier.STANDARD))
+ * RegulusPlugins regulus = RegulusPlugins.builder(ComplianceProfiles.compose(List.of("eu-ai-act", "uk-gdpr")))
+ *     .auditSink(AuditSink.jsonl(Path.of("audit.jsonl")))
+ *     .residency(RegulusDataResidencyPlugin.allow("europe-west2").withDeploymentRegion("europe-west2"))
+ *     .modelRisk(RegulusModelRiskPlugin.tier(Tier.STANDARD))
  *     .build();
+ * Runner runner = new InMemoryRunner(rootAgent, "regulus-demo", regulus.asList());
  * }</pre>
+ *
+ * <p>The order and the reasons for it are on {@link group.esploro.regulus.adk.plugins.RegulusPlugins}.
+ * Per-call inputs (purpose code, region, tenant, ...) are read from the session-state keys in
+ * {@link group.esploro.regulus.adk.plugins.RegulusState}.
  */
 package group.esploro.regulus.adk.plugins;

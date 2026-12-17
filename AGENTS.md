@@ -22,8 +22,15 @@ You need JDK 21. The Gradle wrapper (Gradle 8.14) is checked in; do not install 
 ./gradlew --no-daemon :platform:cli:regulus-cli:shadowJar
 java -jar platform/cli/regulus-cli/build/libs/regulus-cli-*-SNAPSHOT.jar --version
 
-# Build against a different ADK version (what the nightly job does)
-./gradlew assemble -PadkVersion=1.16.0
+# Build and test against a different ADK version (what the nightly job does)
+./gradlew build -x :platform:core:regulus-ai-persistence:test -PadkVersion=1.16.0
+
+# The control plane for other ADK languages, and the Python adapter against it
+./gradlew :platform:server:regulus-server:shadowJar
+REGULUS_SERVER_TOKEN=dev java -jar platform/server/regulus-server/build/libs/regulus-server-*.jar \
+    serve --profiles eu-ai-act,uk-gdpr,fca-sysc --deployment-region europe-west2 &
+pip install -e 'adapters/python[test]'
+(cd adapters/python && REGULUS_SERVER_URL=http://127.0.0.1:8787 REGULUS_SERVER_TOKEN=dev pytest)
 
 # Docs site (MkDocs Material), run in documentation/
 pip install mkdocs mkdocs-material mkdocs-material-extensions pymdown-extensions
@@ -48,15 +55,21 @@ board before working on that module.
 ## How CI runs
 
 - `ci.yml` (push and pull request to `main`): `build` job runs the Gradle command above plus the CLI
-  smoke test on JDK 21 (Temurin); `docs` job runs `mkdocs build --strict` in `documentation/`.
-- `nightly-adk.yml`: builds against the latest ADK release and files an `adk-drift` issue on failure.
+  smoke test on JDK 21 (Temurin); `python-adapter` job starts `regulus-server`, runs the Python
+  adapter's tests and example against it, and verifies the audit chain; `docs` job runs
+  `mkdocs build --strict` in `documentation/`.
+- `nightly-adk.yml`: reads the ADK versions from Maven Central's `maven-metadata.xml`, builds and
+  tests against the newest 1.x and the newest release, and files an `adk-drift` issue per failing
+  version.
 - `release.yml`: runs on `v*` tags; creates the GitHub Release with the CLI jar, pushes the GHCR demo
   image, and publishes to Maven Central and the Gradle Plugin Portal when the secrets are present.
 
 ## Layout
 
-- `platform/regulus-ai-bom/`: the BOM. ADK version is pinned here (`adkVersion`, overridable with
-  `-PadkVersion`), as are the Spring Boot and third-party versions.
+- `gradle.properties`: `adkVersion`, the one place the Google ADK version is set (overridable with
+  `-PadkVersion`).
+- `platform/regulus-ai-bom/`: the BOM. It reads `adkVersion` and pins the Spring Boot and
+  third-party versions.
 - `platform/core/`: libraries.
   - `regulus-ai-identity`, `regulus-ai-identity-bridge`: canonical `Identity`/`Principal` model and
     the bridge to the policy context types.
@@ -66,8 +79,11 @@ board before working on that module.
     ISO/IEC 42001, 23894, 23053) and the Statement of Applicability.
   - `regulus-ai-grc-adapters`: `GrcEvidenceAdapter` implementations (ServiceNow IRM, OneTrust,
     MetricStream, webhook, Kafka, stdout).
-  - `regulus-ai-adk-plugins`: the ADK `BasePlugin` classes (`Regulus*Plugin`), `DefaultPolicyEngine`
-    and `BuiltInPatterns` (PII regexes).
+  - `regulus-ai-adk-plugins`: the ADK `BasePlugin` classes (`Regulus*Plugin`) and their callbacks,
+    `RegulusPlugins` (builds them in order), `RegulusState` (session-state keys),
+    `RegulusControlPlane` (the same checks without ADK, used by the server), `AuditTrail`,
+    `DefaultPolicyEngine` and `BuiltInPatterns` (PII regexes). `RegulusControlsInRunnerTest` runs
+    every control inside a real ADK `Runner`.
   - `regulus-ai-adk-services`, `regulus-ai-adk-a2a`: ADK service extensions and the A2A envelope and
     signing SPI.
   - `regulus-ai-observability`: audit events and the SHA-256 hash chain (`regulus audit verify`).
@@ -80,8 +96,13 @@ board before working on that module.
 - `platform/dsl/`: Kotlin and YAML policy DSL parsers.
 - `platform/cli/regulus-cli/`: picocli CLI (`init`, `doctor`, `audit verify`). Scaffold templates are in
   `src/main/resources/templates/`.
+- `platform/server/regulus-server/`: `regulus-server serve`, the control plane over HTTP for ADK agents
+  in other languages. The API is `src/main/resources/openapi.yaml`. A fat jar; not published.
 - `platform/gradle-plugin/regulus-compliance-gradle-plugin/`: Gradle plugin `group.esploro.compliance`.
-- `examples/`: ADK examples (`adk-*`) and the older LangChain4j examples (`quickstart`, `agent-demo`).
+- `adapters/python/`: `regulus-adk`, the ADK Python plugin that calls `regulus-server` (Go and
+  TypeScript adapters are open issues). See ADR-013.
+- `examples/`: ADK examples (`adk-*`; `adk-quickstart` runs offline with a stub model) and the older
+  LangChain4j examples (`quickstart`, `agent-demo`).
 - `documentation/`: the MkDocs site. `docs/`: ADRs (`docs/decisions/`), architecture notes and guides.
 
 Tests live next to the code in each module's `src/test/java`, using JUnit 5 and AssertJ.

@@ -1,6 +1,8 @@
 package group.esploro.regulus.adk.plugins;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.regex.Pattern;
 
@@ -8,17 +10,36 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class BuiltInPatternsTest {
 
-    @Test
-    void ninoMatches() {
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, "AB123456C")).isTrue();
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, "QQ123456C")).isFalse(); // QQ disallowed
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, "AB12345C")).isFalse();  // too short
+    @ParameterizedTest(name = "valid NINO: {0}")
+    @ValueSource(strings = {"AB123456C", "JG103759A", "CE123456D"})
+    void ninoMatchesValid(String nino) {
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, nino)).isTrue();
+    }
+
+    @ParameterizedTest(name = "invalid NINO: {0}")
+    @ValueSource(strings = {
+            "GB123456A", "BG123456A", // GB/BG prefixes are not used (NIM39110)
+            "NK123456A", "KN123456A", "TN123456A", "NT123456A", "ZZ123456A", // other excluded prefixes
+            "AO123456B",  // O is never used as the second letter (NIM39110)
+            "QQ123456C",  // Q is never used as either letter (NIM39110)
+            "AB12345C",   // too short
+            "AB123456Z",  // final letter must be A-D
+            "DB123456C",  // D is never used as first letter (NIM39110)
+            "IB123456C"   // I is never used as first letter (NIM39110)
+    })
+    void ninoRejectsInvalid(String nino) {
+        // Invalid cases follow HMRC National Insurance Manual NIM39110.
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, nino)).isFalse();
     }
 
     @Test
     void ibanMatches() {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "GB82WEST12345698765432")).isTrue();
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "DE89370400440532013000")).isTrue();
+        // ISO 13616-1 paper format (groups of four) and lower-case input.
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "GB82 WEST 1234 5698 7654 32")).isTrue();
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "gb82west12345698765432")).isTrue();
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "DE89 3704 0044 0532 0130 00")).isTrue();
     }
 
     @Test

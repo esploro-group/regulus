@@ -1,6 +1,8 @@
 package group.esploro.regulus.cli.cmd;
 
 import group.esploro.regulus.cli.scaffold.Scaffold;
+import group.esploro.regulus.compliance.ComplianceProfiles;
+import group.esploro.regulus.governance.GovernanceFrameworks;
 import group.esploro.regulus.cli.scaffold.ScaffoldRequest;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -8,6 +10,7 @@ import picocli.CommandLine.Parameters;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
 
@@ -55,13 +58,11 @@ public final class InitCommand implements Callable<Integer> {
     private String javaPackage = "com.example.agent";
 
     @Option(names = "--regulus-version",
-            description = "Override the Regulus version pinned in the scaffold (default: " +
-                    Scaffold.DEFAULT_REGULUS_VERSION + ").")
+            description = "Override the Regulus version pinned in the scaffold (default: ${DEFAULT-VALUE}).")
     private String regulusVersion = Scaffold.DEFAULT_REGULUS_VERSION;
 
     @Option(names = "--adk-version",
-            description = "Override the ADK version pinned in the scaffold (default: " +
-                    Scaffold.DEFAULT_ADK_VERSION + ").")
+            description = "Override the ADK version pinned in the scaffold (default: ${DEFAULT-VALUE}).")
     private String adkVersion = Scaffold.DEFAULT_ADK_VERSION;
 
     @Option(names = "--dir", description = "Parent directory to create the project in (default: cwd).")
@@ -72,6 +73,13 @@ public final class InitCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
+        if (!allKnown("profile", profiles, ComplianceProfiles.all().keySet())
+                || !allKnown("framework", frameworks, GovernanceFrameworks.all().keySet())
+                || !allKnown("GRC adapter", List.of(grcAdapter), List.of("stdout", "kafka",
+                        "servicenow-irm", "onetrust-ai-gov", "metricstream", "webhook"))) {
+            return 2;
+        }
+
         ScaffoldRequest request = new ScaffoldRequest(
                 name,
                 parentDir,
@@ -84,6 +92,17 @@ public final class InitCommand implements Callable<Integer> {
                 adkVersion,
                 force);
         return new Scaffold().create(request);
+    }
+
+    private static boolean allKnown(String kind, List<String> given, Collection<String> known) {
+        for (String id : given) {
+            if (!known.contains(id)) {
+                System.err.println("regulus init: unknown " + kind + " '" + id
+                        + "'. Known: " + String.join(", ", known));
+                return false;
+            }
+        }
+        return true;
     }
 
     // For Gradle task delegation — bypasses Picocli, callers populate fields directly.

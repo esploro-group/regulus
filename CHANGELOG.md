@@ -6,6 +6,73 @@ API may change between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- **The Regulus controls run inside ADK.** Policy, privacy, audit, kill switch, model risk, data
+  residency and the identity-expiry guard implement ADK callbacks (#4). `RegulusPlugins` builds
+  them in a fixed order (audit, kill switch, identity expiry, residency, policy, model risk,
+  privacy); each control records its decision on the audit plugin, so blocked calls are audited.
+  A block is a refusal the model or user sees, citing the clause; a required confirmation on a
+  tool uses ADK `ToolConfirmation`; the kill switch also ends the invocation. Callers pass their
+  purpose code, tenant, region, token expiry and policy attributes in ADK session state
+  (`RegulusState`). `RegulusControlsInRunnerTest` runs every control in a real `Runner`.
+- Audit events are sealed on the SHA-256 hash chain as they are written; the new `jsonl` sink
+  (`AuditSink.jsonl`, `regulus.adk.audit.sink: jsonl`) writes a file `regulus audit verify` checks.
+  Calls to models missing from the registry are recorded (`model_unregistered`).
+- The Spring Boot starter creates an ADK `Runner` with the plugins registered when the application
+  defines a `BaseAgent` bean and no `Runner`; the session service's `location` is the deployment
+  region, and a location outside the residency allowlist stops start-up.
+- `examples/adk-quickstart` is a working agent that runs offline with a stub model.
+- `regulus-server` (`platform/server/regulus-server`): the controls and the audit chain over a
+  local HTTP API (OpenAPI 3.1), for ADK agents in other languages. Built as a fat jar; not
+  published. See ADR-013.
+- `adapters/python` (`regulus-adk`): a `google-adk` 2.x plugin that calls `regulus-server` and
+  fails closed, with an offline example agent. Not on PyPI yet.
+
+### Changed
+
+- Google ADK (Java) moves from 1.2.0 to 2.0.0. The version is set once, as `adkVersion` in
+  `gradle.properties`, and the BOM, the examples, the CLI scaffold (`--adk-version` default) and
+  the Gradle plugin's `adkVersion` default all read it. The `Plugin` callback signatures Regulus
+  uses are the same in 1.16.0 and 2.0.0; 1.16.0 already has `onRunErrorCallback`, the only
+  addition since 1.2.0 (#10).
+- The nightly ADK job reads versions from `maven-metadata.xml` instead of the search index (which
+  still reported 1.4.0), and builds and tests against the newest 1.x and the newest release (#9).
+- Workflows use the Node 24 majors of `checkout`, `setup-java`, `cache`, `setup-python` and
+  `github-script`.
+
+### Removed
+
+- **Breaking:** the deprecated `group.esploro.regulus.adk.plugins.PolicyContext` record and
+  `PolicyContextBridge.toAdkPlugin(...)`. `PolicyDecider.decide(...)` and `DefaultPolicyEngine`
+  now take `group.esploro.regulus.policy.model.PolicyContext`; the target of a call is carried in
+  the `PolicyDecider.TARGET_KIND` and `PolicyDecider.TARGET_ID` attributes. Build the context
+  from an `Identity` with `PolicyContextBridge.toPolicyModel(...)`. `regulus-ai-identity-bridge`
+  no longer depends on `regulus-ai-adk-plugins` (#13).
+- Every module declares `junit-platform-launcher` as `testRuntimeOnly`, clearing the Gradle 9
+  deprecation about implicit test-framework loading (#13).
+
+### Fixed
+
+- The starter no longer fails to start when no `GovernanceFramework` bean is defined.
+- The CLI and generated projects use the Regulus version from the CLI JAR manifest (#7).
+
+- The `eu-ai-act` profile keeps raw audit events for 184 days, up from 180, so that it covers the six-calendar-month minimum in Art. 19(1) and Art. 26(6) of Regulation (EU) 2024/1689 (#27).
+
+- `iso20022_validate` now checks IBAN country-specific lengths
+  and MOD 97-10 check digits, fixing false positives and rejection
+  of valid 32- and 33-character IBANs (#40).
+- `risk_score` and `iso20022_validate` now accept numeric and boolean
+  strings where applicable and report invalid arguments by name and
+  expected type instead of exposing Java cast errors (#45).
+- `risk_score` and `iso20022_validate` treat explicit JSON `null` as a
+  missing argument, so optional fields use their defaults instead of
+  producing type errors. Null required fields report the same required-argument
+  errors as missing fields, and other invalid types remain rejected (#56).
+- The `card-number` PII rule only redacts numbers that pass the Luhn check, so
+  epoch-millisecond timestamps and long references are no longer masked as
+  cards (#52).
+
 ### Changed
 
 - **Moved to Esploro.** The repository is now `esploro-group/regulus`. The Maven

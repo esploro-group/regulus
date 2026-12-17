@@ -9,9 +9,9 @@ javaPlatform {
 dependencies {
     api(platform("org.springframework.boot:spring-boot-dependencies:3.3.0"))
 
-    // ADK version is pinned in the BOM but overridable via -PadkVersion=X.
-    // The nightly workflow uses this to track ADK 1.+ for drift detection.
-    val adkVersion: String = providers.gradleProperty("adkVersion").getOrElse("1.2.0")
+    // ADK version comes from adkVersion in the root gradle.properties (the only place it
+    // is set); -PadkVersion=X overrides it. The nightly workflow uses that for drift detection.
+    val adkVersion: String = providers.gradleProperty("adkVersion").get()
 
     constraints {
         // Google Agent Development Kit — primary runtime

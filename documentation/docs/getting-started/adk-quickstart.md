@@ -5,18 +5,48 @@
     source and run `./gradlew publishToMavenLocal`; the build file below then
     resolves `0.2.0-SNAPSHOT` from `mavenLocal()`. See [Install the CLI](install-cli.md) and [#6](https://github.com/esploro-group/regulus/issues/6).
 
-    The Regulus ADK plugins do not run inside an agent yet ([#4](https://github.com/esploro-group/regulus/issues/4)), so the
-    agent below behaves the same as plain ADK. See [Project status](../status.md).
+An ADK agent with the Regulus controls running in its `Runner`, first as a ready-made example
+that runs offline, then as a project of your own. For Python agents, see
+[Other ADK languages](other-languages.md).
 
-From zero to an ADK + Regulus project in about 10 minutes.
+## 1. Run the example (offline, no API keys)
 
-If you've never used ADK before, this page also covers the ADK basics.
+From a clone of the repository:
 
-> **Faster path:** `regulus init` does all of step 1–4 below in one
-> command. See [Install the CLI](install-cli.md) then
-> [Show me — the diff](../show-me.md). This page is for manual setup.
+```bash
+./gradlew :examples:adk-quickstart:bootRun
+```
 
-## 1. Project setup
+The example is a Spring Boot console app with one `LlmAgent` and a scripted stand-in for Gemini.
+It runs five turns, each showing a control at work, then checks the audit chain:
+
+```text
+Regulus plugins on the ADK Runner, in order: regulus-audit -> regulus-kill-switch -> regulus-identity-expiry -> regulus-data-residency -> regulus-policy -> regulus-model-risk -> regulus-privacy
+
+1. PII is redacted before the model sees it
+   model saw: My NINO is <NINO_1> and my email is <EMAIL_1>. What is my balance?
+   agent: Your balance is 1200 GBP.
+2. A call with no purpose code is blocked (UK GDPR Art. 5(1)(b))
+   agent: Regulus blocked this call (regulus-policy: missing_purpose). ... [UK GDPR Art. 5(1)(b)]
+3. A call routed outside europe-west2 is refused
+   agent: Regulus blocked this call (regulus-data-residency: residency_violation). ... [GDPR Arts. 44-49]
+4. The kill switch stops the agent
+   agent: Regulus stopped this run (regulus-kill-switch: kill_switch_active). ... [EU AI Act Art. 14(4)(e)]
+5. Two operators switch it back off, and the agent runs again
+   agent: You said: Hello
+
+Audit chain: 13 events in build/regulus-audit.jsonl, hash chain verified
+```
+
+Check the same file with the CLI:
+
+```bash
+./gradlew :platform:cli:regulus-cli:shadowJar
+java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar \
+    audit verify examples/adk-quickstart/build/regulus-audit.jsonl
+```
+
+## 2. Your own project
 
 `build.gradle.kts`:
 
@@ -37,83 +67,84 @@ repositories {
 }
 
 dependencies {
-    implementation("com.google.adk:google-adk:1.2.0")
+    implementation("com.google.adk:google-adk:2.0.0")
     implementation(platform("group.esploro:regulus-ai-bom:0.2.0-SNAPSHOT")) // from mavenLocal() until released
     implementation("group.esploro:regulus-ai-adk-spring-boot-starter")
-    implementation("org.springframework.boot:spring-boot-starter-web")
+    implementation("org.springframework.boot:spring-boot-starter")
 }
 ```
-
-## 2. Configuration
 
 `src/main/resources/application.yaml`:
 
 ```yaml
 regulus:
   compliance:
-    profiles: [uk-gdpr]            # one profile is enough to start
+    profiles: [uk-gdpr]               # one profile is enough to start
   adk:
-    name: my-first-agent
+    name: my-first-agent              # the ADK app name
     session-service:
-      kind: in-memory               # vertex-ai or firestore for prod
+      kind: in-memory                 # vertex-ai or firestore for production
+      location: europe-west2          # must be inside residency.allowed-regions
     audit:
-      sink: stdout
+      sink: jsonl                     # stdout, jsonl or kafka
+      file: regulus-audit.jsonl
     residency:
       allowed-regions: [europe-west2]
     model-risk:
       tenant-tier: STANDARD
 ```
 
-## 3. The Spring Boot entrypoint
+The agent: define it as a bean. The starter builds the Regulus plugins from the YAML and creates
+an ADK `Runner` for the agent with them registered, in the
+[documented order](../plugins/index.md#order-and-how-a-block-is-reported).
 
 ```java
 @SpringBootApplication
 public class App {
-    public static void main(String[] args) {
-        SpringApplication.run(App.class, args);
-    }
-}
-```
-
-## 4. A minimal agent
-
-```java
-@Component
-class MyAgent {
+    public static void main(String[] args) { SpringApplication.run(App.class, args); }
 
     @Bean
-    LlmAgent rootAgent() {
+    BaseAgent rootAgent() {
         return LlmAgent.builder()
             .name("greeter")
-            .model("gemini-2.5-flash")
+            .model("gemini-2.5-flash")        // needs GOOGLE_API_KEY or Vertex AI credentials
             .instruction("Greet the user, then ask how you can help.")
             .build();
     }
 }
 ```
 
-## 5. Run
+Use the `Runner` bean, and pass the caller's details in session state (constants in
+`RegulusState`):
 
-```bash
-./gradlew bootRun
+```java
+@Component
+class Chat {
+    private final Runner runner;
+    Chat(Runner runner) { this.runner = runner; }
+
+    String ask(String userId, String text) {
+        Session session = runner.sessionService().createSession(runner.appName(), userId,
+            Map.<String, Object>of(RegulusState.PURPOSE_CODE, "customer-support",
+                   RegulusState.REGION, "europe-west2",
+                   RegulusState.TENANT_ID, "acme"), null).blockingGet();
+        Content message = Content.builder().role("user").parts(Part.fromText(text)).build();
+        return runner.runAsync(userId, session.id(), message)
+            .filter(e -> e.finalResponse())
+            .map(Event::stringifyContent)
+            .blockingLast("");
+    }
+}
 ```
 
-Today the app starts, but the Regulus ADK plugins are not registered with
-an ADK `Runner` and do not override any callback yet, so no audit lines
-appear for agent calls
-([#4](https://github.com/esploro-group/regulus/issues/4)).
-
-## What this is meant to do
-
-Once [#4](https://github.com/esploro-group/regulus/issues/4) lands, these
-~30 lines give you an ADK agent with policy guards, privacy redaction,
-audit emission, kill-switch readiness, model-risk gating, and residency
-pinned to the UK, each control a `BasePlugin` that the Spring
-auto-configuration hands to the ADK `Runner`.
+If you build your own `Runner`, the starter leaves it alone; inject the `RegulusPlugins` bean and
+pass `regulusPlugins.asList()` to `Runner.builder().plugins(...)`. Without Spring, build them
+with `RegulusPlugins.builder(profile)`; see [Plugins](../plugins/index.md#composing-them).
 
 ## Next
 
-- [Your first compliant agent](first-compliant-agent.md) — add more
-  profiles and see what changes.
-- [Multi-agent with A2A](multi-agent-a2a.md) — agents talking to agents.
-- [Deploy to Vertex AI Agent Engine](vertex-deploy.md) — production path.
+- [Your first compliant agent](first-compliant-agent.md): more profiles, and the failure modes
+  to try.
+- [Plugins](../plugins/index.md): what each control does and how a block is reported.
+- [Multi-agent with A2A](multi-agent-a2a.md) and
+  [Deploy to Vertex AI Agent Engine](vertex-deploy.md).

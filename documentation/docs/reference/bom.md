@@ -32,8 +32,12 @@ dependencies {
 
 ## What's pinned
 
-- `com.google.adk:google-adk:1.2.0`
-- `com.google.adk:google-adk-dev:1.2.0`
+- `com.google.adk:google-adk:2.0.0`
+- `com.google.adk:google-adk-dev:2.0.0`
+
+The ADK version is set once, as `adkVersion` in the root `gradle.properties`. Build against
+another release with `-PadkVersion=1.16.0`; the nightly job tests the newest 1.x and the newest
+release overall.
 - All `group.esploro:*` modules at the current Regulus version
 - Spring Boot 3.3
 - Resilience4j 2.2

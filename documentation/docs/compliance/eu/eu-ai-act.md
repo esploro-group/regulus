@@ -85,9 +85,10 @@ applies.
 - `RegulusAuditPlugin` emits structured events on every model and tool call,
   with the AI Act-required fields (model_id, model_version, ai_act_risk_tier,
   human_oversight_status).
-- `RegulusRetentionEventCompactor` retains raw events for **180 days** under
-  the `eu-ai-act` profile, summarises for 5 years thereafter (longer than the
-  Act's 6-month minimum, because most deployers also have GDPR / FCA / DORA
+- `RegulusRetentionEventCompactor` retains raw events for **184 days** under
+  the `eu-ai-act` profile, summarises for 5 years thereafter (184 days covers
+  the Act's six-calendar-month minimum in Art. 19(1) and Art. 26(6), and the
+  5-year summary is longer still, because most deployers also have GDPR / FCA / DORA
   retention that overrides).
 - `RegulusPolicyPlugin` enforces purpose binding and short-circuits to
   `RequireConfirmation` for high-risk model calls flagged with
@@ -176,7 +177,7 @@ App app = App.builder("annex-iii-agent", rootAgent)
    `RegulusModelRiskPlugin` configuration plus your written assessment.
 3. **"Demonstrate human oversight."** Show the kill-switch deactivation flow
    (dual control, recorded operators, audit trail).
-4. **"What's your retention?"** Point to `eu-ai-act` profile retention (180
+4. **"What's your retention?"** Point to `eu-ai-act` profile retention (184
    days raw, 5 years summary) and the compactor task.
 5. **"How do you find a specific event from six months ago?"** Show subject-
    linked query (the audit schema's `subject_id` field).

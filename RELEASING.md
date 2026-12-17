@@ -159,7 +159,10 @@ every change as it lands. (We don't auto-generate; we curate.)
 # - Rename ## [Unreleased] heading to ## [X.Y.Z] — YYYY-MM-DD
 # - Add a fresh empty ## [Unreleased] section above it
 # - Update the link references at the bottom
-git add CHANGELOG.md
+# Edit SECURITY.md:
+# - Update the Supported versions table so the new minor line is the
+#   supported one and older lines are marked unsupported (see #76)
+git add CHANGELOG.md SECURITY.md
 git commit -m "Release vX.Y.Z"
 git push origin main
 ```
@@ -258,8 +261,8 @@ Before every tag:
 - [ ] `./gradlew build` runs cleanly locally.
 - [ ] `./gradlew :platform:cli:regulus-cli:shadowJar` produces a jar
       that runs (`java -jar build/libs/regulus-cli-*.jar --version`).
-- [ ] **Verify ADK 1.2.0 is available on Maven Central:**
-      `curl -sf https://repo1.maven.org/maven2/com/google/adk/google-adk/1.2.0/`
+- [ ] **Verify the pinned ADK version (`adkVersion` in `gradle.properties`) is on Maven Central:**
+      `curl -sf https://repo1.maven.org/maven2/com/google/adk/google-adk/$(grep ^adkVersion= gradle.properties | cut -d= -f2)/`
       (returns 200; the page may be a directory listing or 404 redirect).
       The nightly workflow tracks the latest version; if `adk-drift`
       issues are open, decide whether to release against the pinned

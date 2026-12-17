@@ -1,12 +1,7 @@
 /**
- * Bridges the canonical {@link group.esploro.regulus.identity.Identity} into the
- * two legacy {@code PolicyContext} shapes that policy guards and ADK plugins
- * currently consume.
- *
- * <p>Long-term direction: {@link group.esploro.regulus.policy.model.PolicyContext}
- * is the surviving type; {@link group.esploro.regulus.adk.plugins.PolicyContext}
- * is {@code @Deprecated} and will be removed once callers migrate. This module
- * is the one place that knows both shapes — keeping the dependency from leaking
- * into every consumer of {@code regulus-ai-identity}.
+ * Bridges the canonical {@link group.esploro.regulus.identity.Identity} into
+ * {@link group.esploro.regulus.policy.model.PolicyContext}, the input that policy
+ * guards and the ADK {@code PolicyDecider} consume. Kept in its own module so
+ * {@code regulus-ai-identity} stays a leaf.
  */
 package group.esploro.regulus.identity.bridge;

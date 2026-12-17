@@ -17,16 +17,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
       - name: Cache Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
@@ -50,12 +50,81 @@ jobs:
           test -n "$JAR" || { echo "No fat jar found"; exit 1; }
           java -jar "$JAR" --version
 
+  python-adapter:
+    # The Python ADK adapter against a real regulus-server: unit tests, the
+    # server-backed tests, the offline example agent, and the audit chain check.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build regulus-server and the CLI
+        run: ./gradlew --no-daemon :platform:server:regulus-server:shadowJar :platform:cli:regulus-cli:shadowJar
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install the adapter
+        run: pip install -e 'adapters/python[test]'
+
+      - name: Start regulus-server
+        env:
+          REGULUS_SERVER_TOKEN: ci-token
+        run: |
+          mkdir -p build
+          nohup java -jar platform/server/regulus-server/build/libs/regulus-server-*.jar serve \
+            --profiles eu-ai-act,uk-gdpr,fca-sysc --deployment-region europe-west2 \
+            --audit-file build/regulus-python-audit.jsonl > build/regulus-server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8787/v1/health && exit 0
+            sleep 1
+          done
+          cat build/regulus-server.log
+          exit 1
+
+      - name: Tests (unit and against the server)
+        working-directory: adapters/python
+        env:
+          REGULUS_SERVER_URL: http://127.0.0.1:8787
+          REGULUS_SERVER_TOKEN: ci-token
+        run: pytest -v
+
+      - name: Example agent (offline, stub model)
+        env:
+          REGULUS_SERVER_TOKEN: ci-token
+        run: python adapters/python/examples/quickstart.py
+
+      - name: Verify the audit chain the server wrote
+        run: |
+          JAR=$(ls platform/cli/regulus-cli/build/libs/regulus-cli-*.jar | grep -v sources | grep -v javadoc | head -1)
+          java -jar "$JAR" audit verify build/regulus-python-audit.jsonl
+
+      - name: Server log
+        if: always()
+        run: cat build/regulus-server.log || true
+
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 

@@ -96,23 +96,4 @@ class OidcIdentityEndToEndTest {
                 .contains("agent-operator")
                 .contains("regulus.killswitch.requester");
     }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void deprecatedAdkPluginPolicyContextStillDerivesCorrectly() throws AuthenticationException {
-        var adapter = new OidcIdentityAdapter();
-        var identity = adapter.authenticate(new RequestContext("https", Map.of(), Optional.empty(),
-                Map.of(OidcIdentityAdapter.SPRING_AUTH_KEY, realisticJwt())));
-
-        var adkCtx = PolicyContextBridge.toAdkPlugin(identity, "retail-support", null, "model", "gemini-1.5");
-
-        assertThat(adkCtx.purposeCode()).isEqualTo("retail-support");
-        assertThat(adkCtx.subjectId()).isEqualTo("u-42");
-        assertThat(adkCtx.actor()).isEqualTo("u-42");
-        assertThat(adkCtx.targetKind()).isEqualTo("model");
-        assertThat(adkCtx.targetId()).isEqualTo("gemini-1.5");
-        assertThat(adkCtx.attributes())
-                .containsEntry("regulus.tenant", "acme-bank")
-                .containsEntry("regulus.jurisdiction", "EU_UK");
-    }
 }

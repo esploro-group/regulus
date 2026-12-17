@@ -47,7 +47,7 @@ my-agent/
 | `--region` | `europe-west2` | Residency region pinned in `application.yaml`. |
 | `--package` | `com.example.agent` | Java package for `AgentApplication`. |
 | `--regulus-version` | bundled | Regulus version pinned in `build.gradle.kts`. |
-| `--adk-version` | `1.2.0` | ADK version pinned in `build.gradle.kts`. |
+| `--adk-version` | `2.0.0` (the ADK version this CLI was built against) | ADK version pinned in `build.gradle.kts`. |
 | `--dir` | `.` | Parent directory to create the project under. |
 | `--force` | `false` | Overwrite the target directory if it exists. |
 
@@ -92,17 +92,56 @@ regulus doctor: OK
 
 Exit codes: `0` if all checks pass, `1` otherwise.
 
+### `regulus audit verify <chain.jsonl>`
+
+Verifies the integrity of an audit chain offline. This is the command an
+auditor or security architect runs against a copy of a production audit log
+to confirm tamper-evidence — no Regulus runtime is required.
+
+**Input.** `chain.jsonl` is a JSON Lines file with one sealed audit event per
+line. Each line is a `SealedAuditEvent`: the wrapped `AuditEvent` plus its
+zero-based `chainIndex`, the SHA-256 hash of the previous event
+(`previousEventHash`), this event's hash (`eventHash`), and optional
+signature metadata. Regulus writes this format when
+`regulus.ai.observability.audit.integrity.enabled=true`. Blank lines are
+ignored.
+
+**What it checks.** For every event in order: `chainIndex` is contiguous,
+`previousEventHash` links to the predecessor's `eventHash`, and the
+recomputed SHA-256 hash of the event matches the stored `eventHash`.
+
+```bash
+regulus audit verify ./prod-audit-2026-05-22.jsonl
+```
+
+Output on success:
+
+```
+regulus audit verify: OK (12473 events)
+```
+
+Output when the chain is broken:
+
+```
+regulus audit verify: FAILED — chain integrity broken
+```
+
+Exit codes for this subcommand: `0` = chain verified, `1` = chain integrity
+broken, `2` = file not found, I/O error, or a line that does not parse (the
+error is printed to stderr with the offending line number).
+
 ### `regulus --version` / `--help`
 
-Standard Picocli surface. `regulus --help <sub>` for per-subcommand help.
+Standard Picocli surface. Use `regulus <sub> --help` for per-subcommand
+help, for example `regulus init --help` or `regulus audit verify --help`.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | Success. |
-| `1` | Generic failure (doctor checks failed, etc.). |
-| `2` | `init`: target directory exists; pass `--force` or pick a different name. |
+| `0` | Success: command completed (`init` scaffolded the project; `audit verify` chain verified). |
+| `1` | Generic failure (`doctor` checks failed; `audit verify` chain integrity broken). |
+| `2` | Usage or input error: `init` target directory exists (pass `--force` or pick a different name), unknown profile/framework/GRC adapter id, or for `audit verify` a missing file, I/O error or unparseable line. |
 
 ## Environment variables
 

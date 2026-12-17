@@ -16,7 +16,7 @@ regulusCompliance {
     profiles = listOf("eu-ai-act", "uk-gdpr", "fca-sysc")
     policySources = listOf("src/main/resources/policies")
     matrixOutput = "build/regulus/coverage-matrix.md"
-    adkVersion = "1.2.0"
+    adkVersion = "2.0.0" // defaults to the ADK version the plugin was built against
 }
 ```
 

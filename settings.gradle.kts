@@ -43,6 +43,9 @@ include(
     // CLI
     "platform:cli:regulus-cli",
 
+    // Local control plane: the Regulus controls over HTTP for ADK agents in other languages
+    "platform:server:regulus-server",
+
     // Examples — ADK-first
     "examples:adk-quickstart",
     "examples:adk-multi-agent-a2a",

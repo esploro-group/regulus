@@ -1,25 +1,36 @@
 package group.esploro.regulus.adk.plugins;
 
+import com.google.adk.agents.CallbackContext;
+import com.google.adk.models.LlmRequest;
+import com.google.adk.models.LlmResponse;
 import com.google.adk.plugins.BasePlugin;
+import com.google.genai.types.Content;
+import com.google.genai.types.Part;
+import io.reactivex.rxjava3.core.Maybe;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Detects and masks PII in prompts before they reach the model, and re-redacts
- * model output before it lands in audit or downstream sinks.
+ * Detects and masks PII in prompts before they reach the model, and in model output before it
+ * reaches the caller or the session.
  *
  * <p>Hooks used:
  * <ul>
- *   <li>{@code BeforeModelCallback} — mutates the LLM request to replace
- *       matched patterns with stable tokens (e.g. {@code <NINO_1>}). Token
- *       mapping is held per-invocation so the original is never persisted.</li>
- *   <li>{@code AfterModelCallback} — replays redaction on streamed output
- *       before it is handed to the next plugin or returned to the caller.</li>
+ *   <li>{@code beforeModelCallback}: rewrites the text parts of the request in place, replacing
+ *       matches with stable tokens (e.g. {@code <NINO_1>}); returns nothing, so the call goes on
+ *       with the redacted request. Token numbering is per request; originals are not kept.</li>
+ *   <li>{@code afterModelCallback}: redacts the response text and returns the redacted response.
+ *       Because ADK stops at the first plugin that returns a value, this plugin goes after the
+ *       audit plugin (which only observes); see {@link RegulusPlugins}.</li>
  * </ul>
  *
+ * <p>Each redaction is written to the audit trail with counts per pattern, never the matched text.
+ *
  * <p>Default patterns shipped: UK NINO, IBAN, BIC, UK sort code, UK bank
- * account number, UK postcode, email address. Add custom patterns via
+ * account number, UK postcode, email address, NHS number. Add custom patterns via
  * {@link Builder#pattern(String, Pattern)}.
  *
  * <p>Maps to: GDPR / UK GDPR Art. 25 (privacy by design), Art. 5(1)(c)
@@ -27,6 +38,9 @@ import java.util.regex.Pattern;
  * insofar as training data is concerned — Regulus addresses inference-time).
  */
 public final class RegulusPrivacyPlugin extends BasePlugin {
+
+    public static final String NAME = "regulus-privacy";
+    static final String CLAUSE = "UK GDPR Art. 25";
 
     public enum BuiltInPattern {
         NINO,
@@ -40,10 +54,12 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
     }
 
     private final List<NamedPattern> patterns;
+    private final Redactor redactor;
 
     private RegulusPrivacyPlugin(List<NamedPattern> patterns) {
-        super("regulus-privacy");
+        super(NAME);
         this.patterns = List.copyOf(patterns);
+        this.redactor = new Redactor(this.patterns);
     }
 
     public static Builder withPatterns(BuiltInPattern... built) {
@@ -53,12 +69,79 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
     }
 
     public List<NamedPattern> patterns() { return patterns; }
+    public Redactor redactor() { return redactor; }
+
+    /** The audit decision for a set of redactions (an allow: the call proceeds, redacted). */
+    public static ControlDecision redactionDecision(Map<String, Integer> counts) {
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        return ControlDecision.allow(NAME, "pii_redacted", "Redacted " + total + " PII match(es).", CLAUSE);
+    }
+
+    // ── ADK callbacks ────────────────────────────────────────────────────────
+
+    @Override
+    public Maybe<LlmResponse> beforeModelCallback(CallbackContext callbackContext, LlmRequest.Builder llmRequest) {
+        return Maybe.defer(() -> {
+            Redactor.Scope scope = redactor.newScope();
+            List<Content> contents = llmRequest.build().contents();
+            List<Content> redacted = new ArrayList<>(contents.size());
+            boolean changed = false;
+            for (Content content : contents) {
+                Content r = redact(content, scope);
+                changed |= r != content;
+                redacted.add(r);
+            }
+            if (changed) {
+                llmRequest.contents(redacted);
+                CallContext ctx = AdkSupport.context(callbackContext);
+                AdkSupport.record(callbackContext.invocationContext(), ctx, "model",
+                        AdkSupport.modelId(callbackContext, llmRequest),
+                        redactionDecision(scope.counts()), Map.of("redactions", scope.counts()));
+            }
+            return Maybe.empty();
+        });
+    }
+
+    @Override
+    public Maybe<LlmResponse> afterModelCallback(CallbackContext callbackContext, LlmResponse llmResponse) {
+        return Maybe.defer(() -> {
+            if (llmResponse.content().isEmpty()) return Maybe.empty();
+            Redactor.Scope scope = redactor.newScope();
+            Content original = llmResponse.content().get();
+            Content redacted = redact(original, scope);
+            if (redacted == original) return Maybe.empty();
+            CallContext ctx = AdkSupport.context(callbackContext);
+            AdkSupport.record(callbackContext.invocationContext(), ctx, "model_output",
+                    AdkSupport.agentModel(callbackContext.invocationContext()),
+                    redactionDecision(scope.counts()), Map.of("redactions", scope.counts()));
+            return Maybe.just(AdkSupport.withContent(llmResponse, redacted));
+        });
+    }
+
+    /** Returns {@code content} itself if nothing matched, else a copy with redacted text parts. */
+    private static Content redact(Content content, Redactor.Scope scope) {
+        List<Part> parts = content.parts().orElse(List.of());
+        List<Part> out = new ArrayList<>(parts.size());
+        boolean changed = false;
+        for (Part part : parts) {
+            if (part.text().isPresent()) {
+                RedactionResult r = scope.redact(part.text().get());
+                if (r.changed()) {
+                    out.add(part.toBuilder().text(r.text()).build());
+                    changed = true;
+                    continue;
+                }
+            }
+            out.add(part);
+        }
+        return changed ? content.toBuilder().parts(out).build() : content;
+    }
 
     public record NamedPattern(String name, Pattern pattern) {}
 
     public static final class Builder {
 
-        private final java.util.List<NamedPattern> patterns = new java.util.ArrayList<>();
+        private final List<NamedPattern> patterns = new ArrayList<>();
 
         public Builder builtin(BuiltInPattern p) {
             patterns.add(new NamedPattern(p.name(), BuiltInPatterns.regex(p)));

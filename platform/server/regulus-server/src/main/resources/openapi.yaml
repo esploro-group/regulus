@@ -1,0 +1,320 @@
+openapi: 3.1.0
+info:
+  title: Regulus control plane
+  version: v1
+  summary: The Regulus controls for ADK agents in any language.
+  description: |
+    `regulus-server serve` runs the Java Regulus controls (kill switch, identity expiry,
+    data residency, policy, model risk, PII redaction) and the hash-chained audit trail
+    behind this API. Language adapters (for example `adapters/python`) call it from their
+    ADK plugin callbacks, so every language gets the same decisions and one audit chain.
+
+    Adapters must fail closed: if the server cannot be reached, or answers with anything
+    other than 200, treat the call as blocked.
+
+    All JSON uses snake_case. With a token configured (`--token` or `REGULUS_SERVER_TOKEN`),
+    every endpoint except `/v1/health` and `/v1/openapi.yaml` needs
+    `Authorization: Bearer <token>`.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:8787
+security:
+  - bearer: []
+  - {}
+paths:
+  /v1/health:
+    get:
+      operationId: health
+      security: []
+      summary: Liveness and the controls the server runs, in order.
+      responses:
+        "200":
+          description: The server is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /v1/openapi.yaml:
+    get:
+      operationId: openapi
+      security: []
+      summary: This document.
+      responses:
+        "200":
+          description: The OpenAPI document.
+          content:
+            application/yaml: {}
+  /v1/check:
+    post:
+      operationId: check
+      summary: Run the controls for one step of an agent run.
+      description: |
+        Runs the controls for `phase` in the same order as the Java plugins and records the
+        decision on the audit chain. The first control that does not allow the call wins.
+
+        | phase | controls |
+        |---|---|
+        | `run` | kill switch |
+        | `agent` | kill switch, data residency |
+        | `model` | kill switch, identity expiry, policy, model risk, PII redaction of `texts` |
+        | `tool` | kill switch, identity expiry, policy (with confirmation) |
+        | `model_output` | PII redaction of `texts` |
+
+        For `model` and `model_output`, send every text part in `texts`; when the decision is
+        `allow`, replace the parts with the returned `texts` (same order and length).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckRequest"
+      responses:
+        "200":
+          description: The decision. Inspect `decision`; a 200 does not mean allowed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckResponse"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/audit/events:
+    post:
+      operationId: recordAuditEvent
+      summary: Append something the agent did (agent start, model call, tool call, error) to the audit chain.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditEventRequest"
+      responses:
+        "200":
+          description: The event is on the chain.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditRef"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /v1/kill-switch/{scope}:
+    parameters:
+      - $ref: "#/components/parameters/Scope"
+    get:
+      operationId: killSwitchStatus
+      summary: Whether the kill switch for a scope is active.
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchState"
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /v1/kill-switch/{scope}/activate:
+    parameters:
+      - $ref: "#/components/parameters/Scope"
+    post:
+      operationId: killSwitchActivate
+      summary: Stop every agent run in the scope. One operator is enough.
+      requestBody: { $ref: "#/components/requestBodies/Operator" }
+      responses:
+        "200":
+          description: Active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchState"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/kill-switch/{scope}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/Scope"
+    post:
+      operationId: killSwitchRequestDeactivate
+      summary: Ask to lift the kill switch. A second, different operator must confirm.
+      requestBody: { $ref: "#/components/requestBodies/Operator" }
+      responses:
+        "200":
+          description: The request is recorded; `pending_confirmation` says whether it still needs confirming.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchState"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /v1/kill-switch/{scope}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/Scope"
+    post:
+      operationId: killSwitchConfirmDeactivate
+      summary: Confirm a pending deactivation. The operator must differ from the requester.
+      requestBody: { $ref: "#/components/requestBodies/Operator" }
+      responses:
+        "200":
+          description: Lifted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchState"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    Scope:
+      name: scope
+      in: path
+      required: true
+      description: "`global`, `app:<app_name>`, `tenant:<tenant_id>` or `agent:<agent_name>` (URL-encode the colon if your client needs to)."
+      schema:
+        type: string
+  requestBodies:
+    Operator:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [operator]
+            properties:
+              operator: { type: string, description: Who is acting. }
+              reason: { type: string }
+  responses:
+    Error:
+      description: The request failed. Adapters treat this as a block.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, message]
+            properties:
+              error:
+                type: string
+                enum: [bad_request, unauthorized, forbidden, not_found, conflict, unavailable]
+              message: { type: string }
+  schemas:
+    Health:
+      type: object
+      required: [status, version, profile, controls]
+      properties:
+        status: { type: string, const: ok }
+        version: { type: string }
+        profile: { type: string, description: The composed compliance profile id. }
+        controls:
+          type: array
+          items: { type: string }
+          description: The control names, in the order they run.
+    CallContext:
+      type: object
+      description: |
+        Who is calling and why. Adapters fill it from the ADK session and session state
+        (the `regulus.*` state keys), exactly as the Java plugins do.
+      properties:
+        app_name: { type: string }
+        agent_name: { type: string }
+        tenant_id: { type: string }
+        user_id: { type: string }
+        session_id: { type: string }
+        invocation_id: { type: string }
+        purpose_code: { type: string, description: "Session state `regulus.purpose_code`." }
+        subject_id: { type: string, description: "Session state `regulus.subject_id`." }
+        region: { type: string, description: "Session state `regulus.region`." }
+        identity_expires_at:
+          type: string
+          format: date-time
+          description: "Session state `regulus.identity.expires_at`. Send `1970-01-01T00:00:00Z` if the value cannot be parsed, so the call fails closed."
+        attributes:
+          type: object
+          additionalProperties: { type: string }
+          description: "Session state under `regulus.attr.`, without the prefix."
+    CheckRequest:
+      type: object
+      required: [phase, context]
+      properties:
+        phase:
+          type: string
+          enum: [run, agent, model, tool, model_output]
+        context: { $ref: "#/components/schemas/CallContext" }
+        target:
+          type: string
+          description: The model id (model, model_output), tool name (tool) or agent name (agent).
+        texts:
+          type: array
+          items: { type: string }
+          description: Text parts to redact (model, model_output).
+        confirmation:
+          type: string
+          enum: [none, confirmed, declined]
+          default: none
+          description: For `tool`, the human's answer to an earlier `require_confirmation`.
+    CheckResponse:
+      type: object
+      required: [decision, texts, redactions]
+      properties:
+        decision:
+          type: string
+          enum: [allow, block, require_confirmation, halt]
+          description: |
+            `block`: refuse this call and carry on. `require_confirmation`: ask a human
+            (ADK tool confirmation) and check again with `confirmation`. `halt`: refuse
+            and end the invocation.
+        control: { type: string, description: The control that decided, e.g. regulus-policy. }
+        code: { type: string, description: A stable reason code, e.g. missing_purpose. }
+        reason: { type: string }
+        clause: { type: string, description: The regulation clause the control enforces. }
+        message:
+          type: string
+          description: The refusal text to show the model or user, when not allowed.
+        texts:
+          type: array
+          items: { type: string }
+        redactions:
+          type: object
+          additionalProperties: { type: integer }
+          description: Redaction counts by pattern name.
+        audit: { $ref: "#/components/schemas/AuditRef" }
+    AuditEventRequest:
+      type: object
+      required: [type, operation]
+      properties:
+        context: { $ref: "#/components/schemas/CallContext" }
+        type:
+          type: string
+          enum: [llm_call, agent_invocation, tool_execution, policy_evaluation, policy_violation, privacy_redaction, kill_switch_activated, kill_switch_deactivated, mcp_call, a2a_call, data_access, consent_check, error]
+        operation: { type: string, examples: [agent.start, model.call, tool.call, model.error] }
+        resource: { type: string }
+        outcome:
+          type: string
+          enum: [success, failure, blocked, partial]
+          default: success
+        message: { type: string }
+        details:
+          type: object
+          additionalProperties: true
+    AuditRef:
+      type: object
+      description: Where the event sits on the hash chain.
+      required: [chain_index, event_hash]
+      properties:
+        chain_index: { type: integer }
+        event_hash: { type: string }
+        prev_event_hash: { type: string }
+    KillSwitchState:
+      type: object
+      required: [scope, active]
+      properties:
+        scope: { type: string }
+        active: { type: boolean }
+        pending_confirmation: { type: boolean }

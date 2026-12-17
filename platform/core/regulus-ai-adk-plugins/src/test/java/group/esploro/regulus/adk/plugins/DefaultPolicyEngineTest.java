@@ -2,25 +2,18 @@ package group.esploro.regulus.adk.plugins;
 
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
+import group.esploro.regulus.policy.model.PolicyContext;
 import org.junit.jupiter.api.Test;
-
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Tests the pure-Java decision engine without instantiating the
- * ADK-bound {@code RegulusPolicyPlugin}. This module's plugin classes
- * extend ADK's {@code BasePlugin} which requires the ADK runtime on the
- * classpath — present in CI, not necessarily locally.
- */
+/** Tests the pure-Java decision engine without going through an ADK callback. */
 class DefaultPolicyEngineTest {
 
     @Test
     void missingPurposeBlockedUnderGdpr() {
         ComplianceProfile gdpr = ComplianceProfiles.byId("gdpr");
-        PolicyContext ctx = new PolicyContext(
-                null, "subj-1", "user:1", "model", "gemini-2.5-flash", Map.of());
+        PolicyContext ctx = modelCall(null, "gemini-2.5-flash").build();
 
         PolicyDecision decision = DefaultPolicyEngine.evaluate(gdpr, ctx);
 
@@ -33,8 +26,7 @@ class DefaultPolicyEngineTest {
     @Test
     void validPurposeAllowsUnderGdpr() {
         ComplianceProfile gdpr = ComplianceProfiles.byId("gdpr");
-        PolicyContext ctx = new PolicyContext(
-                "claims-triage", "subj-1", "user:1", "model", "gemini-2.5-flash", Map.of());
+        PolicyContext ctx = modelCall("claims-triage", "gemini-2.5-flash").build();
 
         PolicyDecision decision = DefaultPolicyEngine.evaluate(gdpr, ctx);
 
@@ -44,13 +36,9 @@ class DefaultPolicyEngineTest {
     @Test
     void automatedLegalEffectRequiresConfirmationUnderGdpr() {
         ComplianceProfile gdpr = ComplianceProfiles.byId("gdpr");
-        PolicyContext ctx = new PolicyContext(
-                "credit-decision",
-                "subj-1",
-                "user:1",
-                "model",
-                "gemini-2.5-pro",
-                Map.of("automated_legal_effect", "true"));
+        PolicyContext ctx = modelCall("credit-decision", "gemini-2.5-pro")
+                .attribute("automated_legal_effect", "true")
+                .build();
 
         PolicyDecision decision = DefaultPolicyEngine.evaluate(gdpr, ctx);
 
@@ -62,18 +50,35 @@ class DefaultPolicyEngineTest {
     @Test
     void vulnerableCustomerRequiresConfirmationUnderFcaSysc() {
         ComplianceProfile fca = ComplianceProfiles.byId("fca-sysc");
-        PolicyContext ctx = new PolicyContext(
-                "retail-mortgage-advice",
-                "subj-1",
-                "user:1",
-                "model",
-                "gemini-2.5-pro",
-                Map.of("vulnerable_customer", "true"));
+        PolicyContext ctx = modelCall("retail-mortgage-advice", "gemini-2.5-pro")
+                .attribute("vulnerable_customer", "true")
+                .build();
 
         PolicyDecision decision = DefaultPolicyEngine.evaluate(fca, ctx);
 
         assertThat(decision).isInstanceOf(PolicyDecision.RequireConfirmation.class);
         PolicyDecision.RequireConfirmation rc = (PolicyDecision.RequireConfirmation) decision;
         assertThat(rc.code()).isEqualTo("vulnerable_customer");
+    }
+
+    @Test
+    void automatedLegalEffectOnToolCallIsNotAnArt22Decision() {
+        ComplianceProfile gdpr = ComplianceProfiles.byId("gdpr");
+        PolicyContext ctx = PolicyContext.builder()
+                .purposeCode("credit-decision")
+                .attribute(PolicyDecider.TARGET_KIND, "tool")
+                .attribute(PolicyDecider.TARGET_ID, "lookup_rates")
+                .attribute("automated_legal_effect", "true")
+                .build();
+
+        assertThat(DefaultPolicyEngine.evaluate(gdpr, ctx)).isInstanceOf(PolicyDecision.Allow.class);
+    }
+
+    private static PolicyContext.Builder modelCall(String purposeCode, String modelId) {
+        return PolicyContext.builder()
+                .purposeCode(purposeCode)
+                .userId("user:1")
+                .attribute(PolicyDecider.TARGET_KIND, "model")
+                .attribute(PolicyDecider.TARGET_ID, modelId);
     }
 }

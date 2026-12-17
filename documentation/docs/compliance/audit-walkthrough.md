@@ -7,7 +7,7 @@ reference customers for a day. Names changed, structure preserved.
 
 A UK retail bank rolling out an FCA-authorised mortgage-advice agent. Stack:
 
-- ADK 1.2.0, Java 21, Spring Boot 3.3
+- ADK 2.0.0, Java 21, Spring Boot 3.3
 - Vertex AI Gemini 2.5 Pro, pinned to `europe-west2`, CMEK applied
 - Regulus profiles: `eu-ai-act, uk-gdpr, fca-sysc, pra-ss1-23, pra-ss2-21`
 - Audit to Kafka topic `audit.mortgage.v1`, 5 + 7 year retention

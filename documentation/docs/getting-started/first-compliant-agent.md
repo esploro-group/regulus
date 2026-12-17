@@ -6,9 +6,6 @@
     repositories, and use version `0.2.0-SNAPSHOT` instead of the version shown
     below. See [Install the CLI](install-cli.md) and [#6](https://github.com/esploro-group/regulus/issues/6).
 
-    The Regulus ADK plugins do not run inside an agent yet ([#4](https://github.com/esploro-group/regulus/issues/4)). See
-    [Project status](../status.md).
-
 You already have an ADK agent. This page shows how to drop Regulus in
 without ripping anything out.
 
@@ -20,7 +17,7 @@ quickstart](adk-quickstart.md) — or an existing app of your own.
 ## 1. Add the dependencies
 
 ```kotlin
-implementation(platform("group.esploro:regulus-ai-bom:0.1.0"))
+implementation(platform("group.esploro:regulus-ai-bom:0.2.0-SNAPSHOT"))
 implementation("group.esploro:regulus-ai-adk-spring-boot-starter")
 ```
 
@@ -31,8 +28,13 @@ regulus:
   compliance:
     profiles: [uk-gdpr, fca-sysc]    # pick the ones that apply to you
   adk:
+    name: my-agent
+    session-service:
+      kind: in-memory
+      location: europe-west2          # must be inside residency.allowed-regions
     audit:
-      sink: stdout                    # kafka for prod
+      sink: jsonl                     # stdout or kafka too
+      file: regulus-audit.jsonl
     residency:
       allowed-regions: [europe-west2]
     kill-switch:
@@ -42,74 +44,88 @@ regulus:
       tenant-tier: REGULATED
 ```
 
-Run the app. Six Regulus plugins are now active.
+Run the app. With a `BaseAgent` bean defined, the starter creates an ADK `Runner` with the
+Regulus plugins registered, in the
+[documented order](../plugins/index.md#order-and-how-a-block-is-reported).
 
-## 3. Tag your requests
+## 3. Tell Regulus about each call
 
-The plugins consume context fields. Populate them on the inbound side of
-your application — typically a Spring filter or interceptor:
+The plugins read the caller's context from ADK session state. Set it when you create the
+session, or per turn with the `stateDelta` argument of `Runner.runAsync`. Typically the values
+come from your authentication context or request headers:
 
 ```java
-@Component
-class RegulusContextFilter implements Filter {
-    @Override
-    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
-            throws IOException, ServletException {
-        HttpServletRequest http = (HttpServletRequest) req;
-        // pull these from your auth context, headers, or session:
-        PolicyContextHolder.set(new PolicyContext(
-            http.getHeader("X-Purpose-Code"),
-            http.getHeader("X-Subject-Id"),
-            "user:" + http.getRemoteUser(),
-            "model",
-            null,
-            Map.of(
-                "smf_holder", http.getHeader("X-SMF-Holder"),
-                "consumer_duty_outcome", http.getHeader("X-Consumer-Duty-Outcome"),
-                "vulnerable_customer", Optional.ofNullable(http.getHeader("X-Vulnerable")).orElse("false")
-            )));
-        try { chain.doFilter(req, res); } finally { PolicyContextHolder.clear(); }
-    }
-}
+Map<String, Object> state = Map.of(
+    RegulusState.PURPOSE_CODE, request.getHeader("X-Purpose-Code"),      // purpose binding
+    RegulusState.SUBJECT_ID, customerId,                                  // the data subject
+    RegulusState.TENANT_ID, tenantId,                                     // also a kill-switch scope
+    RegulusState.REGION, "europe-west2",                                  // checked by residency
+    RegulusState.IDENTITY_EXPIRES_AT, token.getExpiresAt().toString(),    // checked by the expiry guard
+    RegulusState.ATTRIBUTE_PREFIX + "vulnerable_customer", vulnerable ? "true" : "false");
+Session session = runner.sessionService()
+    .createSession(runner.appName(), userId, state, null).blockingGet();
 ```
 
-(`PolicyContextHolder` is the Regulus-provided ThreadLocal binding for
-non-async paths; for reactive / virtual-threads paths use the
-`ContextPropagation` integration documented under Operations.)
+`Map.of` rejects nulls, so leave a key out rather than passing `null`; a blank value is
+treated as absent. An expiry that cannot be parsed counts as
+expired.
 
 ## 4. Watch the audit log
 
-You should now see structured events for each request:
+Each step of a run writes an event to the hash-chained audit trail: `agent.start`,
+`model.call`, `tool.call`, and a `decision.<phase>` event for every block, confirmation or
+redaction. A blocked model call, as written by the `jsonl` sink:
 
-```
+```json
 {
-  "event_id": "...",
-  "actor": "user:42",
-  "purpose_code": "mortgage-advice",
-  "smf_holder": "SMF24:Jane Smith",
-  "consumer_duty_outcome": "support",
-  "model_id": "gemini-2.5-flash",
-  ...
+  "event": {
+    "type": "POLICY_VIOLATION",
+    "timestamp": "2026-12-16T21:31:38.353733672Z",
+    "correlationId": "e-5f1c...",
+    "userId": "u1",
+    "agentId": "assistant",
+    "operation": "decision.model",
+    "resource": "gemini-2.5-flash",
+    "outcome": "BLOCKED",
+    "message": "Purpose code is required under UK GDPR + DPA 2018 + FCA SYSC + Consumer Duty",
+    "details": {
+      "clause": "UK GDPR Art. 5(1)(b)",
+      "code": "missing_purpose",
+      "control": "regulus-policy",
+      "decision": "block",
+      "phase": "model",
+      "profile": "uk-gdpr+fca-sysc"
+    },
+    "metadata": { "app": "my-agent", "region": "europe-west2", "session_id": "...", "tenant_id": "acme" }
+  },
+  "chainIndex": 1,
+  "previousEventHash": "b059...",
+  "eventHash": "99cc..."
 }
 ```
 
+Check a file with `regulus audit verify regulus-audit.jsonl`.
+
 ## 5. Test failure modes
 
-- Strip the `X-Purpose-Code` header → request blocked with
-  `Block(missing_purpose, ..., Art. 5(1)(b))`.
-- Set `X-Vulnerable: true` → request routed through `RequireConfirmation`.
-- Try to call a `REGULATED`-tier model from a `STANDARD` tenant → blocked.
+- Leave out `regulus.purpose_code` → the model call is refused with `missing_purpose`
+  (UK GDPR Art. 5(1)(b)).
+- Set `regulus.attr.vulnerable_customer` to `true` under `fca-sysc` → a tool call asks for a
+  human through ADK `ToolConfirmation` and runs once confirmed; a model call is refused.
+- Set `regulus.region` to `us-central1` → the agent is refused with `residency_violation`.
+- Set `regulus.identity.expires_at` to a time in the past → calls are refused by the
+  identity-expiry guard.
+- Set `model-risk.tenant-tier` to `STANDARD` and use a `REGULATED`-tier model (for example
+  `gemini-2.5-pro`) → the model call is refused by model risk.
 
 ## What changed
 
-The agent's behaviour didn't change — it still does its work. What
-changed is the *envelope*: every action is policy-checked, redacted,
-audited, and residency-pinned. If a regulator turns up tomorrow, every
-question has an artefact to point at.
+The agent's behaviour didn't change: it still does its work. What changed is the envelope:
+every step is checked against the profile, PII is redacted before the model sees it, and every
+decision is on a verifiable audit trail.
 
 ## Next
 
-- [Multi-agent with A2A](multi-agent-a2a.md) — extend the envelope across
-  agent hops.
-- [Deploy to Vertex AI Agent Engine](vertex-deploy.md) — production hardening.
-- [Compliance pages](../compliance/index.md) — pick more profiles.
+- [Multi-agent with A2A](multi-agent-a2a.md): extend the envelope across agent hops.
+- [Deploy to Vertex AI Agent Engine](vertex-deploy.md): production hardening.
+- [Compliance pages](../compliance/index.md): pick more profiles.

@@ -1,11 +1,13 @@
 # RegulusDataResidencyPlugin
 
-!!! warning "Status: not wired into ADK yet"
-    This page describes the intended behaviour. Today the plugin class exists and
-    holds its configuration, but it does not override any ADK callback, and nothing
-    registers it with an ADK `Runner`, so it has no effect on an agent yet. The
-    decision logic it will call is implemented and unit-tested. Tracked in
-    [#4](https://github.com/esploro-group/regulus/issues/4); see [Project status](../status.md).
+!!! note "Status: runs inside ADK"
+    The plugin runs in `beforeAgentCallback`. The call's region (session state `regulus.region`,
+    else the deployment region) must be in the allowlist, or the agent is refused
+    (`residency_violation`); with no region at all it fails closed (`residency_region_unknown`).
+    `withDeploymentRegion` refuses a region outside the allowlist at start-up; the Spring Boot
+    starter passes the session service's `location`. The `Regulus*` session, memory and artifact
+    services check their own regions at construction. Not yet: the model endpoint's region is
+    not checked on each call. See [Project status](../status.md).
 
 ## In one sentence
 

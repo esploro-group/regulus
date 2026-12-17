@@ -23,7 +23,7 @@ class ScaffoldTest {
                 "europe-west2",
                 "com.example.agent",
                 "0.1.0",
-                "1.2.0",
+                Scaffold.DEFAULT_ADK_VERSION,
                 /* force */ false);
 
         int rc = new Scaffold().create(req);
@@ -49,11 +49,11 @@ class ScaffoldTest {
                 "my-agent", tempDir,
                 List.of("eu-ai-act"), List.of(), "stdout",
                 "europe-west2", "com.example.agent",
-                "0.1.0", "1.2.0", false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
 
         String build = Files.readString(tempDir.resolve("my-agent/build.gradle.kts"));
         assertThat(build).contains("group.esploro:regulus-ai-bom:0.1.0");
-        assertThat(build).contains("com.google.adk:google-adk:1.2.0");
+        assertThat(build).contains("com.google.adk:google-adk:" + Scaffold.DEFAULT_ADK_VERSION);
         assertThat(build).contains("group.esploro:regulus-ai-adk-spring-boot-starter");
     }
 
@@ -65,7 +65,7 @@ class ScaffoldTest {
                 List.of("nist-ai-rmf", "iso-42001"),
                 "stdout", "europe-west2",
                 "com.example.agent",
-                "0.1.0", "1.2.0", false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
 
         String yaml = Files.readString(tempDir.resolve("my-agent/src/main/resources/application.yaml"));
         assertThat(yaml).contains("[eu-ai-act, uk-gdpr]");
@@ -80,7 +80,7 @@ class ScaffoldTest {
                 List.of("eu-ai-act"), List.of(),
                 "stdout", "europe-west2",
                 "com.tenant.bank.agent",
-                "0.1.0", "1.2.0", false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
 
         Path appFile = tempDir.resolve("my-agent/src/main/java/com/tenant/bank/agent/AgentApplication.java");
         assertThat(appFile).exists();
@@ -94,13 +94,13 @@ class ScaffoldTest {
                 "my-agent", tempDir,
                 List.of("eu-ai-act"), List.of(),
                 "stdout", "europe-west2", "com.example.agent",
-                "0.1.0", "1.2.0", false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
 
         int rc = new Scaffold().create(new ScaffoldRequest(
                 "my-agent", tempDir,
                 List.of("eu-ai-act"), List.of(),
                 "stdout", "europe-west2", "com.example.agent",
-                "0.1.0", "1.2.0", /* force */ false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, /* force */ false));
 
         assertThat(rc).isEqualTo(2);
     }
@@ -111,7 +111,7 @@ class ScaffoldTest {
                 "my-agent", tempDir,
                 List.of("eu-ai-act"), List.of(),
                 "stdout", "europe-west2", "com.example.agent",
-                "0.1.0", "1.2.0", false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
         String yaml = Files.readString(tempDir.resolve("my-agent/src/main/resources/application.yaml"));
         assertThat(yaml).contains("stdout: true");
     }
@@ -123,7 +123,7 @@ class ScaffoldTest {
                 List.of("eu-ai-act"), List.of(),
                 "servicenow-irm",
                 "europe-west2", "com.example.agent",
-                "0.1.0", "1.2.0", false));
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
         String yaml = Files.readString(tempDir.resolve("my-agent/src/main/resources/application.yaml"));
         assertThat(yaml).contains("servicenow-irm:");
         assertThat(yaml).contains("enabled: true");

@@ -1,6 +1,14 @@
 spring:
   application:
     name: regulus-adk-quickstart
+  main:
+    # The quickstart is a console demo: it runs the turns in QuickstartDemo and exits.
+    web-application-type: none
+    banner-mode: off
+
+logging:
+  level:
+    root: WARN
 
 regulus:
   compliance:
@@ -11,11 +19,12 @@ regulus:
   adk:
     name: quickstart-agent
     session-service:
-      kind: vertex-ai
-      project-id: ${GOOGLE_CLOUD_PROJECT:my-project}
+      kind: in-memory
+      # The deployment region; must be in residency.allowed-regions or the app will not start.
       location: europe-west2
     audit:
-      sink: stdout
+      sink: jsonl
+      file: build/regulus-audit.jsonl
     kill-switch:
       enabled: true
       dual-control: true
@@ -24,12 +33,3 @@ regulus:
         - europe-west2
     model-risk:
       tenant-tier: STANDARD
-
-server:
-  port: 8080
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info,metrics

@@ -1,0 +1,154 @@
+package group.esploro.regulus.agents.mcp.server.tools;
+
+import group.esploro.regulus.agents.mcp.server.McpServer.ToolResult;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class Iso20022ValidatorToolTest {
+
+    private final Iso20022ValidatorTool tool =
+            new Iso20022ValidatorTool();
+
+    private ToolResult validate(Object strictMode) {
+        return tool.handle(Map.of(
+                "message", "<Document/>",
+                "messageType", "pacs.008",
+                "strictMode", strictMode
+        ));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void acceptsBooleanStrictMode(boolean strictMode) {
+        ToolResult result = validate(strictMode);
+
+        assertThat(result.isError()).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void acceptsStringStrictMode(boolean strictMode) {
+        ToolResult expected = validate(strictMode);
+        ToolResult actual = validate(String.valueOf(strictMode));
+
+        assertThat(actual).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"yes", "no", "invalid", "1"})
+    void rejectsInvalidStrictMode(String strictMode) {
+        ToolResult result = validate(strictMode);
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content().getFirst().data().toString())
+                .contains("strictMode", "boolean");
+    }
+
+    @Test
+    void defaultsToFalseWhenStrictModeIsMissing() {
+        ToolResult result = tool.handle(Map.of(
+                "message", "<Document/>",
+                "messageType", "pacs.008"
+        ));
+
+        assertThat(result).isEqualTo(validate(false));
+    }
+
+    @Test
+    void defaultsToFalseWhenStrictModeIsNull() {
+        Map<String, Object> arguments = new HashMap<>(Map.of(
+                "message", "<Document/>",
+                "messageType", "pacs.008"
+        ));
+        arguments.put("strictMode", null);
+
+        ToolResult result = tool.handle(arguments);
+
+        assertThat(result).isEqualTo(validate(false));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "message, Message is required",
+            "messageType, Message type is required"
+    })
+    void rejectsNullRequiredArgumentLikeMissingArgument(String name, String error) {
+        Map<String, Object> arguments = new HashMap<>(Map.of(
+                "message", "<Document/>",
+                "messageType", "pacs.008"
+        ));
+        arguments.remove(name);
+        ToolResult missing = tool.handle(arguments);
+        arguments.put(name, null);
+
+        ToolResult explicitNull = tool.handle(arguments);
+
+        assertThat(missing).isEqualTo(ToolResult.error(error));
+        assertThat(explicitNull).isEqualTo(missing);
+    }
+
+    private ToolResult validateIban(String iban) {
+        String message = """
+        <CstmrCdtTrfInitn>
+            <GrpHdr></GrpHdr>
+            <PmtInf>
+                <CdtTrfTxInf>
+                    <CdtrAcct>
+                        <Id>
+                            <IBAN>%s</IBAN>
+                        </Id>
+                    </CdtrAcct>
+                </CdtTrfTxInf>
+            </PmtInf>
+        </CstmrCdtTrfInitn>
+        """.formatted(iban);
+
+        return tool.handle(Map.of(
+                "message", message,
+                "messageType", "pain.001"
+        ));
+    }
+
+    // ISO 13616-1 and ISO/IEC 7064 MOD 97-10.
+// Country lengths and examples from SWIFT IBAN Registry,
+// Release 103, September 2026.
+    @ParameterizedTest
+    @CsvSource({
+            "GB82WEST12345698765432, true",
+            "GB83WEST12345698765432, false",
+            "GB82WEST12345698765431, false",
+            "LC55HEMM000100010012001200023015, true",
+            "RU0204452560040702810412345678901, true",
+            "RU0304452522540817810538091310419, true",
+            "GB82 WEST 1234 5698 7654 32, true",
+            "gb82west12345698765432, true"
+    })
+    void validatesIban(String iban, boolean expectedValid) {
+        ToolResult result = validateIban(iban);
+
+        assertThat(result.isError()).isFalse();
+
+        var validation = (Map<?, ?>) result.content().getFirst().data();
+
+        assertThat(validation.get("valid")).isEqualTo(expectedValid);
+    }
+
+    @Test
+    void rejectsValidChecksumWithWrongCountryLength() {
+        // Passes MOD 97 but has 21 characters. GB requires 22.
+        ToolResult result = validateIban("GB88WEST1234569876543");
+
+        assertThat(result.isError()).isFalse();
+
+        var validation = (Map<?, ?>) result.content().getFirst().data();
+
+        assertThat(validation.get("valid")).isEqualTo(false);
+    }
+}

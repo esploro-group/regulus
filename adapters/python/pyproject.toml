@@ -1,0 +1,40 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "regulus-adk"
+version = "0.1.0.dev0"
+description = "Regulus compliance controls for Google ADK Python agents, enforced by the Regulus control plane."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Esploro Group" }]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Security",
+]
+dependencies = [
+  "google-adk>=2.0,<3",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[project.urls]
+Homepage = "https://github.com/esploro-group/regulus"
+Documentation = "https://github.com/esploro-group/regulus/tree/main/adapters/python"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/regulus_adk"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+  "server: needs a running regulus-server (set REGULUS_SERVER_URL)",
+]

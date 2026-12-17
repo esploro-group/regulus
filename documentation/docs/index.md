@@ -8,8 +8,9 @@ audit trail, GRC evidence adapters, and ADK plugins for policy, privacy,
 audit, kill switch, model risk and data residency.
 
 !!! warning "Status: pre-1.0, not published yet"
-    Regulus is not on Maven Central yet, and the ADK plugins do not run
-    inside an agent yet ([#4](https://github.com/esploro-group/regulus/issues/4)).
+    Regulus is not on Maven Central yet. The ADK plugins run inside an ADK
+    `Runner` (Java), and Python ADK agents use the same controls through
+    `regulus-server` ([Other ADK languages](getting-started/other-languages.md)).
     Parts of this site describe the target design. Read
     [Project status](status.md) first: it lists what works today, what is
     in progress, and the issue tracking each gap.

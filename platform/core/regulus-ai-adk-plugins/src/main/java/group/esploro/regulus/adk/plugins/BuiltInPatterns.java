@@ -8,8 +8,12 @@ final class BuiltInPatterns {
 
     static Pattern regex(RegulusPrivacyPlugin.BuiltInPattern p) {
         return switch (p) {
-            case NINO              -> Pattern.compile("\\b[A-CEGHJ-PR-TW-Z]{2}\\d{6}[A-D]\\b");
-            case IBAN              -> Pattern.compile("\\b[A-Z]{2}\\d{2}[A-Z0-9]{1,30}\\b");
+            // HMRC NIM39110: D,F,I,Q,U,V never used; O never used as 2nd letter;
+            // excluded prefixes BG,GB,KN,NK,NT,TN,ZZ. Final letter A-D.
+            case NINO              -> Pattern.compile("\\b(?!BG|GB|KN|NK|NT|TN|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\\d{6}[A-D]\\b");
+            // ISO 13616-1: compact and space-separated paper format, case-insensitive.
+            // Groups of four with a final 1-4 group, so a trailing word is not consumed.
+            case IBAN              -> Pattern.compile("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,} ?[A-Z0-9]{1,4}\\b", Pattern.CASE_INSENSITIVE);
             case BIC               -> Pattern.compile("\\b[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?\\b");
             case SORT_CODE         -> Pattern.compile("\\b\\d{2}-\\d{2}-\\d{2}\\b");
             case UK_ACCOUNT_NUMBER -> Pattern.compile("\\b\\d{8}\\b");

@@ -1,11 +1,14 @@
 # RegulusKillSwitchPlugin
 
-!!! warning "Status: not wired into ADK yet"
-    This page describes the intended behaviour. Today the plugin class exists and
-    holds its configuration, but it does not override any ADK callback, and nothing
-    registers it with an ADK `Runner`, so it has no effect on an agent yet. The
-    decision logic it will call is implemented and unit-tested. Tracked in
-    [#4](https://github.com/esploro-group/regulus/issues/4); see [Project status](../status.md).
+!!! note "Status: runs inside ADK"
+    The plugin runs in `beforeRunCallback`, `beforeAgentCallback`, `beforeModelCallback` and
+    `beforeToolCallback`. It checks the scopes `global`, `app:<app>`, `tenant:<tenant>` (from
+    session state `regulus.tenant_id`) and `agent:<agent>`. An active switch returns a refusal
+    and ends the invocation, so a switch flipped mid-run stops the next model or tool call.
+    Lifting a switch needs a second, different operator (`KillSwitchStore.requestDeactivate`, then
+    `confirmDeactivate`). Not yet: the plugin does not use the identity-gated dual control in
+    `regulus-ai-kill-switch` or ADK `ToolConfirmation` for deactivation, and the store does not
+    record who activated a switch ([#87](https://github.com/esploro-group/regulus/issues/87)). See [Project status](../status.md).
 
 ## In one sentence
 
