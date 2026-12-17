@@ -54,7 +54,7 @@ auditor knows what "redacted" does and does not mean.
 | `UK_ACCOUNT_NUMBER` | Eight-digit UK bank account number | UK bank account number convention | Any eight-digit number matches, including dates such as `20261214`; no bank-account validation. |
 | `UK_POSTCODE` | Royal Mail postcode, e.g. `SW1A 1AA`, with or without a space; case-insensitive | Royal Mail postcode format | Shape match only — no postcode-directory lookup, so a lookalike with a valid shape can match. Lower- and mixed-case input (e.g. `sw1a 1aa`) is now matched ([#101](https://github.com/esploro-group/regulus/issues/101)). |
 | `EMAIL` | Common email address shape, e.g. `test@example.com` | RFC 5322 (address shape, simplified) | Deliberately permissive shape match; unusual but valid addresses may be missed and lookalike strings may match. |
-| `NHS_NUMBER` | NHS Number, e.g. `9434765919`, with optional single spaces | NHS Data Dictionary | Any ten digits match; the **modulus-11 check digit is not verified**, so `9434765918` matches although `9434765919` is the valid number. |
+| `NHS_NUMBER` | NHS Number, e.g. `9434765919`, with optional single spaces | NHS Data Dictionary | The **modulus-11 check digit is verified** ([#103](https://github.com/esploro-group/regulus/issues/103)): `9434765919` matches but `9434765918` does not. Other check digits (e.g. a valid-looking 10-digit date or reference) can still match if they happen to satisfy modulus-11. |
 
 Card numbers are not among this plugin's built-in patterns; they are handled
 by the Spring privacy filter (`PiiPatternFilter`). Its `card-number` rule

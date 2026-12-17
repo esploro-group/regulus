@@ -11,6 +11,7 @@ import io.reactivex.rxjava3.core.Maybe;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -137,14 +138,28 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
         return changed ? content.toBuilder().parts(out).build() : content;
     }
 
-    public record NamedPattern(String name, Pattern pattern) {}
+    /**
+     * A detection rule. When {@code validator} is set, a regex match is only redacted if the
+     * validator accepts the matched text (e.g. an NHS Number modulus-11 check).
+     */
+    public record NamedPattern(String name, Pattern pattern, Predicate<String> validator) {
+
+        public NamedPattern(String name, Pattern pattern) {
+            this(name, pattern, null);
+        }
+
+        boolean accepts(String match) {
+            return validator == null || validator.test(match);
+        }
+    }
 
     public static final class Builder {
 
         private final List<NamedPattern> patterns = new ArrayList<>();
 
         public Builder builtin(BuiltInPattern p) {
-            patterns.add(new NamedPattern(p.name(), BuiltInPatterns.regex(p)));
+            Predicate<String> validator = p == BuiltInPattern.NHS_NUMBER ? NhsNumber::isValid : null;
+            patterns.add(new NamedPattern(p.name(), BuiltInPatterns.regex(p), validator));
             return this;
         }
 

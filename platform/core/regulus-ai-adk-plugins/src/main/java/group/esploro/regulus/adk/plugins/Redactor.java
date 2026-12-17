@@ -47,8 +47,12 @@ public final class Redactor {
             }
             List<Match> matches = new ArrayList<>();
             for (int i = 0; i < patterns.size(); i++) {
-                Matcher m = patterns.get(i).pattern().matcher(text);
+                RegulusPrivacyPlugin.NamedPattern named = patterns.get(i);
+                Matcher m = named.pattern().matcher(text);
                 while (m.find()) {
+                    if (!named.accepts(m.group())) {
+                        continue;
+                    }
                     if (m.end() > m.start()) {
                         matches.add(new Match(m.start(), m.end(), i));
                     }
