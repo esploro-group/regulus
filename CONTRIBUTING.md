@@ -125,7 +125,7 @@ java -jar platform/cli/regulus-cli/build/libs/regulus-cli-*-SNAPSHOT.jar --versi
 ```
 
 The Gradle wrapper (8.14) is checked in — use `./gradlew`, do not install Gradle
-separately. See [AGENTS.md](../AGENTS.md) for the canonical command list and the
+separately. See [AGENTS.md](AGENTS.md) for the canonical command list and the
 Docker fallback if you have no local JDK 21.
 
 ### 4. IDE Setup
