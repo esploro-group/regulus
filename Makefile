@@ -11,8 +11,8 @@ help:
 	@echo "  build       - Build all modules"
 	@echo "  test        - Run all tests"
 	@echo "  clean       - Clean build outputs"
-	@echo "  lint        - Run code formatting checks"
-	@echo "  check       - Run all checks (lint + test)"
+	@echo "  lint        - Formatter not configured yet (fails with a clear message)"
+	@echo "  check       - Run all available checks (test)"
 	@echo "  deps        - Show dependency tree"
 	@echo ""
 	@echo "Quick Start:"
@@ -63,14 +63,18 @@ clean:
 	./gradlew clean
 
 # Lint and formatting
+# No formatter is configured yet (see AGENTS.md); fail clearly rather than
+# reporting a false success. Remove these targets once Spotless is wired up.
 lint:
-	./gradlew spotlessCheck || echo "Spotless not configured yet"
+	@echo "No formatter is configured yet - nothing to lint." >&2
+	@exit 1
 
 format:
-	./gradlew spotlessApply || echo "Spotless not configured yet"
+	@echo "No formatter is configured yet - nothing to format." >&2
+	@exit 1
 
-# Combined checks
-check: lint test
+# Combined checks (lint is excluded until a formatter is configured)
+check: test
 
 # Dependency management
 deps:
@@ -83,7 +87,7 @@ refresh:
 dev-setup:
 	@echo "Setting up local development environment..."
 	@mkdir -p .gradle-cache
-	./gradlew wrapper --gradle-version 8.5
+	@echo "Using the checked-in Gradle wrapper (see gradle/wrapper/gradle-wrapper.properties)."
 	./gradlew build -x test
 	@echo "Development environment ready!"
 
