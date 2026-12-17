@@ -159,7 +159,10 @@ every change as it lands. (We don't auto-generate; we curate.)
 # - Rename ## [Unreleased] heading to ## [X.Y.Z] — YYYY-MM-DD
 # - Add a fresh empty ## [Unreleased] section above it
 # - Update the link references at the bottom
-git add CHANGELOG.md
+# Edit SECURITY.md:
+# - Update the Supported versions table so the new minor line is the
+#   supported one and older lines are marked unsupported (see #76)
+git add CHANGELOG.md SECURITY.md
 git commit -m "Release vX.Y.Z"
 git push origin main
 ```

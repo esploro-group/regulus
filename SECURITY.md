@@ -4,7 +4,13 @@
 
 **Do not open a public GitHub issue for a security vulnerability.**
 
-Email `hello@esploro.group` with:
+The preferred route is GitHub's private vulnerability reporting: open the
+[Report a vulnerability](https://github.com/esploro-group/regulus/security/advisories/new)
+form under the Security tab. It gives you an encrypted, tracked channel and
+lets us draft a coordinated advisory with you. If you cannot use GitHub for
+this, email `hello@esploro.group` as a fallback.
+
+Either way, please include:
 
 - A description of the vulnerability and its impact.
 - Steps to reproduce, ideally with a minimal proof-of-concept.
@@ -48,8 +54,8 @@ versions.
 
 | Version | Supported |
 |---|---|
-| `0.1.x` | ✅ Yes |
-| `< 0.1.0` | ❌ No |
+| `0.2.x` | ✅ Yes |
+| `< 0.2` | ❌ No |
 
 ## Severity rubric
 
