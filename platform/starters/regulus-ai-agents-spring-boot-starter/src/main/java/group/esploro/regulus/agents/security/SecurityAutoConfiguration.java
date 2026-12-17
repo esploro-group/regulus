@@ -2,13 +2,16 @@ package group.esploro.regulus.agents.security;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.actuate.endpoint.SanitizingFunction;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -132,5 +135,20 @@ public class SecurityAutoConfiguration {
     public WebClient.Builder mtlsWebClientBuilder(MtlsWebClientCustomizer customizer) {
         log.info("Creating mTLS-enabled WebClient builder");
         return customizer.createBuilder();
+    }
+
+    /**
+     * Masks the API keys and mTLS store passwords in Actuator's {@code env} and
+     * {@code configprops} output, whatever the endpoint's {@code show-values} setting.
+     * Active only when Actuator is on the classpath.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(SanitizingFunction.class)
+    static class SecretSanitizationConfiguration {
+
+        @Bean
+        public SanitizingFunction regulusSecuritySecretSanitizingFunction() {
+            return new RegulusSecretSanitizingFunction();
+        }
     }
 }

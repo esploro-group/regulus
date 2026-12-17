@@ -62,3 +62,97 @@ Default: `regulus-agent`. The agent name registered on the ADK `App`.
 |---|---|---|
 | `enabled` | `false` | Enables the optional `google-adk-dev` UI |
 | `port` | `8081` | |
+
+## `regulus.grc.*`
+
+GRC adapters are opt-in. Each enabled adapter is health-checked at startup; a failed
+check fails the context.
+
+| Property | Default | Notes |
+|---|---|---|
+| `regulus.grc.stdout` | `false` | Logs each envelope to stdout |
+| `regulus.grc.servicenow-irm.enabled` | `false` | |
+| `regulus.grc.servicenow-irm.base-uri` | — | Required when enabled |
+| `regulus.grc.servicenow-irm.username` | — | Used when `bearer-token` is absent |
+| `regulus.grc.servicenow-irm.password` | — | Secret; see below |
+| `regulus.grc.servicenow-irm.bearer-token` | — | Secret; takes precedence over username/password |
+| `regulus.grc.onetrust-ai-gov.enabled` | `false` | |
+| `regulus.grc.onetrust-ai-gov.base-uri` | — | Required when enabled |
+| `regulus.grc.onetrust-ai-gov.api-key` | — | Secret; see below |
+| `regulus.grc.metricstream.enabled` | `false` | |
+| `regulus.grc.metricstream.base-uri` | — | Required when enabled |
+| `regulus.grc.metricstream.auth-token` | — | Secret; see below |
+| `regulus.grc.metricstream.intake-app-name` | `AIControlEvidence` | |
+| `regulus.grc.webhook.enabled` | `false` | |
+| `regulus.grc.webhook.endpoint` | — | Required when enabled |
+| `regulus.grc.webhook.hmac-key-hex` | — | Secret (hex-encoded HMAC-SHA256 key); see below |
+
+## Secrets
+
+Credentials are never written to `application.yml`. Supply them from a secret manager
+through any of the three sources below; the property name is the same in every case.
+You can use environment variables (`REGULUS_GRC_WEBHOOK_HMAC_KEY_HEX` is bound to
+`regulus.grc.webhook.hmac-key-hex`).
+
+| Property | What it is |
+|---|---|
+| `regulus.grc.servicenow-irm.password` | ServiceNow IRM basic-auth password |
+| `regulus.grc.servicenow-irm.bearer-token` | ServiceNow IRM OAuth2 access token |
+| `regulus.grc.onetrust-ai-gov.api-key` | OneTrust AI Governance API key |
+| `regulus.grc.metricstream.auth-token` | MetricStream bearer token |
+| `regulus.grc.webhook.hmac-key-hex` | Hex-encoded HMAC-SHA256 secret for webhook signing |
+| `regulus.ai.security.api-key.valid-keys` | Accepted API keys for the inbound `ApiKeyFilter` |
+| `regulus.ai.security.mtls.trust-store-password` | Password of the mTLS trust store |
+| `regulus.ai.security.mtls.key-store-password` | Password of the mTLS key store |
+
+All of them are masked as `******` in `/actuator/configprops` and `/actuator/env`,
+regardless of the endpoint's `show-values` setting, as long as the source is in the
+environment. Masking is keyed on the property name, so it works for values supplied
+through any source below.
+
+### 1. Mounted files (`configtree:`)
+
+The Kubernetes Secret volume pattern: each file name is the property name and the file
+content is the value. Point Spring Boot at the mount directory:
+
+```yaml
+spring:
+  config:
+    import: configtree:/etc/regulus/secrets/
+```
+
+With a Secret volume mounted at `/etc/regulus/secrets`, writing the files
+`regulus.grc.onetrust-ai-gov.api-key` and `regulus.ai.security.api-key.valid-keys[0]`
+supplies the OneTrust key and the first accepted API key. Keep the volume
+`readOnly: true`.
+
+### 2. Environment variables
+
+Kubernetes `secretKeyRef` (or your platform's equivalent) injects the variables; relaxed
+binding maps them to the property names:
+
+```yaml
+env:
+  - name: REGULUS_GRC_METRICSTREAM_AUTH_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: regulus-secrets
+        key: metricstream-auth-token
+```
+
+For list properties use the indexed form, e.g. `REGULUS_AI_SECURITY_API_KEY_VALID_KEYS_0`.
+
+### 3. Secret manager through Spring Cloud
+
+Spring Cloud Vault, Google Cloud Secret Manager and AWS Secrets Manager all integrate
+with Spring Boot's `spring.config.import`. For example with Spring Cloud Vault:
+
+```yaml
+spring:
+  config:
+    import: vault://secret/regulus
+```
+
+See [Production hardening](../advanced/production-hardening.md#secrets-management) for
+the Vault configuration. The starter does not depend on any Spring Cloud module; add the
+one matching your secret manager.

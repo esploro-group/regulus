@@ -28,6 +28,13 @@ API may change between minor versions.
   published. See ADR-013.
 - `adapters/python` (`regulus-adk`): a `google-adk` 2.x plugin that calls `regulus-server` and
   fails closed, with an offline example agent. Not on PyPI yet.
+- GRC and API-key secrets are masked as `******` in `/actuator/configprops` and `/actuator/env`
+  whatever the endpoint's `show-values` setting, and never appear in logs or exception messages.
+  The masking is a `SanitizingFunction` in each Spring Boot starter, keyed on the property name
+  so it covers values supplied as environment variables or mounted files
+  (`spring.config.import=configtree:`). The secret properties and the three supported sources
+  (mounted files, environment variables, a Spring Cloud secret manager) are listed under
+  [Secrets](documentation/docs/reference/configuration.md#secrets) (#66).
 
 ### Changed
 

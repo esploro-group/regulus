@@ -30,7 +30,9 @@ import group.esploro.regulus.grc.adapter.ServiceNowIrmAdapter;
 import group.esploro.regulus.grc.adapter.StdoutAdapter;
 import group.esploro.regulus.grc.adapter.WebhookAdapter;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.actuate.endpoint.SanitizingFunction;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -262,5 +264,24 @@ public class RegulusAdkAutoConfiguration {
             return null; // No governance configured + no adapters => no plugin.
         }
         return RegulusGovernanceEvidencePlugin.forFramework(framework, adapters, auditSink);
+    }
+
+    // ──────────────────────────────────────────────────────────────────
+    // Secret masking in Actuator (optional: only when Actuator is present)
+    // ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Masks the GRC credentials in Actuator's {@code env} and {@code configprops} output,
+     * whatever the endpoint's {@code show-values} setting. Active only when Actuator is on
+     * the classpath.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(SanitizingFunction.class)
+    static class SecretSanitizationConfiguration {
+
+        @Bean
+        public SanitizingFunction regulusGrcSecretSanitizingFunction() {
+            return new RegulusSecretSanitizingFunction();
+        }
     }
 }

@@ -22,6 +22,8 @@ dependencies {
     api("com.google.adk:google-adk")
     // Optional dev UI bridge — surfaced when regulus.adk.dev-server.enabled=true
     compileOnly("com.google.adk:google-adk-dev")
+    // Actuator is optional — secret masking activates only when it is on the classpath
+    compileOnly("org.springframework.boot:spring-boot-starter-actuator")
 
     // Regulus ADK extension surface
     api(project(":platform:core:regulus-ai-adk-plugins"))
@@ -32,4 +34,6 @@ dependencies {
     api(project(":platform:core:regulus-ai-grc-adapters"))
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-web")
+    testImplementation("org.springframework.boot:spring-boot-starter-actuator")
 }
