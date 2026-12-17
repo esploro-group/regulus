@@ -55,13 +55,14 @@ auditor knows what "redacted" does and does not mean.
 | `EMAIL` | Common email address shape, e.g. `test@example.com` | RFC 5322 (address shape, simplified) | Deliberately permissive shape match; unusual but valid addresses may be missed and lookalike strings may match. |
 | `NHS_NUMBER` | NHS Number, e.g. `9434765919`, with optional single spaces | NHS Data Dictionary | Any ten digits match; the **modulus-11 check digit is not verified**, so `9434765918` matches although `9434765919` is the valid number. |
 
-Two related gaps are tracked on the Spring privacy filter rather than this
-plugin, but matter to a full audit: the `card-number` rule originally matched
-only 16-digit PANs and missed 15/19-digit cards ([#42](https://github.com/esploro-group/regulus/issues/42)),
-and it does not run a Luhn check, so a 13–19 digit timestamp can be mistaken
-for a card ([#52](https://github.com/esploro-group/regulus/issues/52)). A
-single shared pattern catalogue for both the plugin and the filter is tracked
-in [#47](https://github.com/esploro-group/regulus/issues/47).
+Card numbers are not among this plugin's built-in patterns; they are handled
+by the Spring privacy filter (`PiiPatternFilter`). Its `card-number` rule
+matches 13–19 digit PANs, including 15-digit American Express numbers
+([#42](https://github.com/esploro-group/regulus/issues/42)), and redacts only
+matches that pass the Luhn check, so timestamps and long references are left
+alone ([#52](https://github.com/esploro-group/regulus/issues/52)). A single
+shared pattern catalogue for both the plugin and the filter is tracked in
+[#47](https://github.com/esploro-group/regulus/issues/47).
 
 ## What it actually requires of an engineer
 
