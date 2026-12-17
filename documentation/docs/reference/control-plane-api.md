@@ -141,7 +141,8 @@ dual-controlled — the confirming operator must differ from the requester.
 
 `CallContext` carries who is calling and why. Adapters fill it from the ADK
 session and session state (the `regulus.*` keys), exactly as the Java plugins
-do. All fields are optional strings except the timestamp:
+do. Every field is optional. `identity_expires_at` is an ISO 8601 date-time and
+`attributes` is a map of strings; the rest are plain strings:
 
 | Field | Source |
 |---|---|
