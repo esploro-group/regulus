@@ -11,7 +11,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BuiltInPatternsTest {
 
     @ParameterizedTest(name = "valid NINO: {0}")
-    @ValueSource(strings = {"AB123456C", "JG103759A", "CE123456D"})
+    @ValueSource(strings = {
+        "AB123456C", "JG103759A", "CE123456D",
+        "AB 12 34 56 C", "JG 10 37 59 A", "CE 12 34 56 D"
+    })
     void ninoMatchesValid(String nino) {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, nino)).isTrue();
     }
@@ -25,7 +28,10 @@ class BuiltInPatternsTest {
             "AB12345C",   // too short
             "AB123456Z",  // final letter must be A-D
             "DB123456C",  // D is never used as first letter (NIM39110)
-            "IB123456C"   // I is never used as first letter (NIM39110)
+            "IB123456C",  // I is never used as first letter (NIM39110)
+            "GB 12 34 56 C", // excluded prefix in spaced format
+            "AB 12 34 56 Z", // invalid final letter
+            "AB 12 3456 C"   // incorrect spacing
     })
     void ninoRejectsInvalid(String nino) {
         // Invalid cases follow HMRC National Insurance Manual NIM39110.
