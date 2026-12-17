@@ -17,7 +17,9 @@ final class BuiltInPatterns {
             case BIC               -> Pattern.compile("\\b[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?\\b");
             case SORT_CODE         -> Pattern.compile("\\b\\d{2}-\\d{2}-\\d{2}\\b");
             case UK_ACCOUNT_NUMBER -> Pattern.compile("\\b\\d{8}\\b");
-            case UK_POSTCODE       -> Pattern.compile("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b");
+            // Royal Mail postcodes are written in upper case, but chat messages often use
+            // lower or mixed case. Case-insensitive so sw1a 1aa is redacted too.
+            case UK_POSTCODE       -> Pattern.compile("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b", Pattern.CASE_INSENSITIVE);
             case EMAIL             -> Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
             case NHS_NUMBER        -> Pattern.compile("\\b\\d{3}\\s?\\d{3}\\s?\\d{4}\\b");
         };

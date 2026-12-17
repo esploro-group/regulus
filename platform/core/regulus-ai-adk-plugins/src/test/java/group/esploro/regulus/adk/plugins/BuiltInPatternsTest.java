@@ -54,10 +54,24 @@ class BuiltInPatternsTest {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE, "123456")).isFalse();
     }
 
-    @Test
-    void postcodeMatches() {
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE, "SW1A 1AA")).isTrue();
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE, "EC1V 9LT")).isTrue();
+    @ParameterizedTest(name = "valid postcode: {0}")
+    @ValueSource(strings = {
+            "SW1A 1AA", "EC1V 9LT", // upper case
+            "sw1a 1aa", "Sw1A 1Aa", // lower and mixed case
+            "SW1A1AA", "sw1a1aa"    // no space
+    })
+    void postcodeMatches(String postcode) {
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE, postcode)).isTrue();
+    }
+
+    @ParameterizedTest(name = "not a postcode shape: {0}")
+    @ValueSource(strings = {
+            "ABC 1XY",   // no digit in the outward code
+            "SW1A 1A",   // inward code too short
+            "123 456"    // no letters in the inward code
+    })
+    void postcodeRejectsNonPostcodes(String text) {
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE, text)).isFalse();
     }
 
     @Test
