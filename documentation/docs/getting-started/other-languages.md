@@ -76,6 +76,11 @@ keys) is in `adapters/python/examples/quickstart.py`; the
 [adapter README](https://github.com/esploro-group/regulus/tree/main/adapters/python) shows how to
 run it, the callback mapping and the kill-switch client.
 
+The adapter talks to the server over the
+[control-plane API](../reference/control-plane-api.md), whose machine-readable contract is
+`platform/server/regulus-server/src/main/resources/openapi.yaml`. Adapters must fail closed:
+if the server is unreachable or returns anything other than 200, treat the call as blocked.
+
 ## Go and TypeScript
 
 Not built yet. [#92](https://github.com/esploro-group/regulus/issues/92) (Go) and
