@@ -61,7 +61,9 @@ That's your problem — Regulus stops at delivery. Typical pipelines:
 
 ## Caveats
 
-- **No retry built into the webhook adapter.** Wrap with Resilience4j
-  retry or land on a queue first if your receiver might be flaky.
+- **Retries.** The webhook adapter makes one attempt and maps a non-2xx to a typed
+  `GrcDeliveryException`. With `regulus.grc.outbox-dir` set, delivery is retried with
+  backoff (honouring `Retry-After`) and dead-lettered after the cap; see
+  [reliable delivery](index.md#reliable-delivery-outbox-retry-dead-letter).
 - **HMAC verification is on you.** Skipping it means an attacker with
   network access can forge evidence. Don't skip it.

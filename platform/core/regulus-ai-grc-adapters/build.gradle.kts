@@ -16,14 +16,23 @@ dependencies {
     api(project(":platform:core:regulus-ai-compliance"))
 
     // Vendor adapters use the JDK's built-in java.net.http.HttpClient so the
-    // module stays light and Spring-agnostic. Callers that want Resilience4j
-    // retry / circuit-breaker wrap the adapter on their side.
+    // module stays light and Spring-agnostic. Reliable delivery (outbox, retry,
+    // dead-letter) is in group.esploro.regulus.grc.delivery.
 
     implementation("com.fasterxml.jackson.core:jackson-databind")
     // Required to serialise java.time.Instant in the GrcEvidenceEnvelope.
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
+    implementation("org.slf4j:slf4j-api")
+
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
+
+    testCompileOnly("org.projectlombok:lombok")
+    testAnnotationProcessor("org.projectlombok:lombok")
 
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.junit.jupiter:junit-jupiter-params")
     testImplementation("org.assertj:assertj-core:3.25.3")
     testImplementation("org.mockito:mockito-core:5.11.0")
+    testImplementation("org.wiremock:wiremock-standalone:3.9.1")
 }

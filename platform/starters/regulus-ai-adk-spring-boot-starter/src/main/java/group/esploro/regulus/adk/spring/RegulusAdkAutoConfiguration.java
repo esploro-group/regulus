@@ -29,6 +29,11 @@ import group.esploro.regulus.grc.adapter.OneTrustAiGovernanceAdapter;
 import group.esploro.regulus.grc.adapter.ServiceNowIrmAdapter;
 import group.esploro.regulus.grc.adapter.StdoutAdapter;
 import group.esploro.regulus.grc.adapter.WebhookAdapter;
+import group.esploro.regulus.grc.delivery.FileEvidenceOutbox;
+import group.esploro.regulus.grc.delivery.ReliableEvidenceDelivery;
+import group.esploro.regulus.grc.delivery.RetryPolicy;
+import group.esploro.regulus.adk.plugins.GrcDeadLetterAudit;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.actuate.endpoint.SanitizingFunction;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -40,6 +45,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -210,7 +216,8 @@ public class RegulusAdkAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public List<GrcEvidenceAdapter> regulusGrcAdapters(RegulusAdkProperties props) {
+    public List<GrcEvidenceAdapter> regulusGrcAdapters(RegulusAdkProperties props,
+                                                       ObjectProvider<AuditSink> auditSink) {
         List<GrcEvidenceAdapter> adapters = new ArrayList<>();
         RegulusAdkProperties.Grc grc = props.getGrc();
 
@@ -249,7 +256,46 @@ public class RegulusAdkAutoConfiguration {
         if (!adapters.isEmpty()) {
             AdapterHealthCheck.verify(adapters);
         }
-        return adapters;
+        return withReliableDelivery(adapters, grc, auditSink);
+    }
+
+    /**
+     * When {@code regulus.grc.outbox-dir} is set, each adapter is wrapped in a
+     * {@link ReliableEvidenceDelivery}: evidence is persisted before the first attempt, transient
+     * failures are retried with backoff, and entries that exhaust the retry cap land in the
+     * dead-letter state and raise a {@code grc-evidence-dead-lettered} audit event.
+     */
+    private static List<GrcEvidenceAdapter> withReliableDelivery(List<GrcEvidenceAdapter> adapters,
+                                                                 RegulusAdkProperties.Grc grc,
+                                                                 ObjectProvider<AuditSink> auditSink) {
+        String outboxDir = grc.getOutboxDir();
+        if (outboxDir == null || outboxDir.isBlank()) {
+            return adapters;
+        }
+        Path root = Path.of(outboxDir);
+        AuditSink sink = auditSink.getIfAvailable();
+        return adapters.stream()
+                .<GrcEvidenceAdapter>map(adapter -> {
+                    ReliableEvidenceDelivery delivery = new ReliableEvidenceDelivery(
+                            adapter,
+                            new FileEvidenceOutbox(root.resolve(adapter.vendorId())),
+                            RetryPolicy.defaults(),
+                            Clock.systemUTC(),
+                            sink == null ? null : new GrcDeadLetterAudit(adapter.vendorId(), sink));
+                    delivery.start(grc.getOutboxDrainInterval());
+                    return delivery;
+                })
+                .toList();
+    }
+
+    /** Stops the background outbox drains of the wrapped adapters when the context closes. */
+    @Bean
+    @ConditionalOnMissingBean(name = "regulusGrcOutboxLifecycle")
+    public DisposableBean regulusGrcOutboxLifecycle(List<GrcEvidenceAdapter> adapters) {
+        return () -> adapters.stream()
+                .filter(ReliableEvidenceDelivery.class::isInstance)
+                .map(ReliableEvidenceDelivery.class::cast)
+                .forEach(ReliableEvidenceDelivery::close);
     }
 
     @Bean

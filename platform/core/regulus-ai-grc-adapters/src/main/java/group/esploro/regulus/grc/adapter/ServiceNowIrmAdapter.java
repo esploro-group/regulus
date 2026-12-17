@@ -5,12 +5,8 @@ import group.esploro.regulus.grc.GrcEvidenceAdapter;
 import group.esploro.regulus.grc.GrcEvidenceEnvelope;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -19,13 +15,11 @@ import java.util.Map;
  * <p>Default endpoint: {@code /api/now/table/sn_grc_control_evidence}.
  * Authentication: basic (username + password) or OAuth2 access token.
  *
- * <p>Field mappings reflect ServiceNow's default IRM schema; override via
- * {@link #fieldMappings} for tenant-customised schemas.
- *
- * <p>The exact field shape of ServiceNow IRM varies by tenant
- * configuration; the defaults below are the documented columns of the
- * stock {@code sn_grc_control_evidence} table. Adopters with extended
- * schemas should pass a custom {@code fieldMappings} map.
+ * <p><strong>Experimental.</strong> The endpoint, the row shape and the column names have not been
+ * verified against a live ServiceNow instance or the published Table API reference; the defaults
+ * are the columns the IRM control-evidence table is documented to carry. Adopters with extended
+ * schemas should pass a custom {@code fieldMappings} map. See
+ * {@code documentation/docs/governance/grc/servicenow-irm.md}.
  */
 public final class ServiceNowIrmAdapter implements GrcEvidenceAdapter {
 
@@ -40,10 +34,13 @@ public final class ServiceNowIrmAdapter implements GrcEvidenceAdapter {
             Map.entry("auditEventLink", "u_source_link")
     );
 
+    private static final String VENDOR = "ServiceNow IRM";
+    private static final String EVIDENCE_PATH = "/api/now/table/sn_grc_control_evidence";
+
     private final URI baseUri;
     private final String authHeader;
     private final Map<String, String> fieldMappings;
-    private final HttpClient http;
+    private final VendorHttp http = new VendorHttp();
     private final ObjectMapper mapper = AdapterJson.mapper();
 
     public ServiceNowIrmAdapter(URI baseUri, String username, String password,
@@ -52,7 +49,6 @@ public final class ServiceNowIrmAdapter implements GrcEvidenceAdapter {
         this.authHeader = "Basic " + Base64.getEncoder().encodeToString(
                 (username + ":" + password).getBytes());
         this.fieldMappings = fieldMappings != null ? fieldMappings : DEFAULT_FIELD_MAPPINGS;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     /** OAuth2 bearer-token constructor. */
@@ -61,40 +57,19 @@ public final class ServiceNowIrmAdapter implements GrcEvidenceAdapter {
         this.baseUri = baseUri;
         this.authHeader = "Bearer " + bearerToken;
         this.fieldMappings = fieldMappings != null ? fieldMappings : DEFAULT_FIELD_MAPPINGS;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     @Override public String vendorId() { return "servicenow-irm"; }
 
     @Override
     public void emit(GrcEvidenceEnvelope envelope) {
-        Map<String, Object> row = new HashMap<>();
-        row.put(fieldMappings.get("eventId"), envelope.eventId());
-        row.put(fieldMappings.get("occurredAt"), envelope.occurredAt().toString());
-        row.put(fieldMappings.get("controlFrameworkId"), envelope.controlFrameworkId());
-        row.put(fieldMappings.get("controlId"), envelope.controlId());
-        row.put(fieldMappings.get("kind"), envelope.kind().name());
-        row.put(fieldMappings.get("actor"), envelope.actor());
-        row.put(fieldMappings.get("result"), envelope.result());
-        if (envelope.auditEventLink() != null) {
-            row.put(fieldMappings.get("auditEventLink"), envelope.auditEventLink().toString());
-        }
-
-        try {
-            byte[] body = mapper.writeValueAsBytes(row);
-            HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("/api/now/table/sn_grc_control_evidence"))
-                    .header("Authorization", authHeader)
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) {
-                throw new IllegalStateException(
-                        "ServiceNow IRM returned " + response.statusCode() + ": " + response.body());
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to emit evidence to ServiceNow IRM", e);
-        }
+        byte[] body = AdapterJson.toJson(mapper, EvidenceRow.of(envelope, fieldMappings));
+        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve(EVIDENCE_PATH))
+                .header("Authorization", authHeader)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .build();
+        http.post(VENDOR, request);
     }
 }

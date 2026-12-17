@@ -5,20 +5,19 @@ import group.esploro.regulus.grc.GrcEvidenceAdapter;
 import group.esploro.regulus.grc.GrcEvidenceEnvelope;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Posts evidence into MetricStream's evidence intake API.
+ * Posts evidence into MetricStream's intake API.
  *
- * <p>MetricStream's API surface varies more by tenant configuration than
- * the other major vendors; the defaults here reflect the most common
- * documented intake shape, and adopters typically need to bind to their
- * own custom application via {@code fieldMappings}.
+ * <p>Default endpoint: {@code /api/v1/intake/{app}/evidence} where {@code {app}} is the configured
+ * intake application ({@code AIControlEvidence} unless overridden). Authentication: bearer token.
+ *
+ * <p><strong>Experimental.</strong> The endpoint, the payload shape and the auth header have not
+ * been verified against a live MetricStream instance or the integration guide; the field names
+ * are the documented intake evidence fields. Override them with {@code fieldMappings}. See
+ * {@code documentation/docs/governance/grc/metricstream.md}.
  */
 public final class MetricStreamAdapter implements GrcEvidenceAdapter {
 
@@ -33,11 +32,13 @@ public final class MetricStreamAdapter implements GrcEvidenceAdapter {
             Map.entry("auditEventLink", "SourceURL")
     );
 
+    private static final String VENDOR = "MetricStream";
+
     private final URI baseUri;
     private final String authToken;
     private final String intakeAppName;
     private final Map<String, String> fieldMappings;
-    private final HttpClient http;
+    private final VendorHttp http = new VendorHttp();
     private final ObjectMapper mapper = AdapterJson.mapper();
 
     public MetricStreamAdapter(URI baseUri, String authToken, String intakeAppName,
@@ -46,40 +47,18 @@ public final class MetricStreamAdapter implements GrcEvidenceAdapter {
         this.authToken = authToken;
         this.intakeAppName = intakeAppName;
         this.fieldMappings = fieldMappings != null ? fieldMappings : DEFAULT_FIELD_MAPPINGS;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     @Override public String vendorId() { return "metricstream"; }
 
     @Override
     public void emit(GrcEvidenceEnvelope envelope) {
-        Map<String, Object> row = new HashMap<>();
-        row.put(fieldMappings.get("eventId"), envelope.eventId());
-        row.put(fieldMappings.get("occurredAt"), envelope.occurredAt().toString());
-        row.put(fieldMappings.get("controlFrameworkId"), envelope.controlFrameworkId());
-        row.put(fieldMappings.get("controlId"), envelope.controlId());
-        row.put(fieldMappings.get("kind"), envelope.kind().name());
-        row.put(fieldMappings.get("actor"), envelope.actor());
-        row.put(fieldMappings.get("result"), envelope.result());
-        if (envelope.auditEventLink() != null) {
-            row.put(fieldMappings.get("auditEventLink"), envelope.auditEventLink().toString());
-        }
-
-        try {
-            byte[] body = mapper.writeValueAsBytes(row);
-            HttpRequest request = HttpRequest.newBuilder(
-                    baseUri.resolve("/api/v1/intake/" + intakeAppName + "/evidence"))
-                    .header("Authorization", "Bearer " + authToken)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) {
-                throw new IllegalStateException(
-                        "MetricStream returned " + response.statusCode() + ": " + response.body());
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to emit evidence to MetricStream", e);
-        }
+        byte[] body = AdapterJson.toJson(mapper, EvidenceRow.of(envelope, fieldMappings));
+        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("/api/v1/intake/" + intakeAppName + "/evidence"))
+                .header("Authorization", "Bearer " + authToken)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .build();
+        http.post(VENDOR, request);
     }
 }

@@ -86,6 +86,8 @@ check fails the context.
 | `regulus.grc.webhook.enabled` | `false` | |
 | `regulus.grc.webhook.endpoint` | — | Required when enabled |
 | `regulus.grc.webhook.hmac-key-hex` | — | Secret (hex-encoded HMAC-SHA256 key); see below |
+| `regulus.grc.outbox-dir` | — | File outbox root; when set, adapters deliver through `ReliableEvidenceDelivery` |
+| `regulus.grc.outbox-drain-interval` | `5s` | How often pending outbox entries are retried |
 
 ## Secrets
 
@@ -156,3 +158,22 @@ spring:
 See [Production hardening](../advanced/production-hardening.md#secrets-management) for
 the Vault configuration. The starter does not depend on any Spring Cloud module; add the
 one matching your secret manager.
+
+## Reliable delivery (`regulus.grc.outbox-dir`)
+
+When `regulus.grc.outbox-dir` is set, each enabled GRC adapter is wrapped in a
+`ReliableEvidenceDelivery` and a background drain thread starts:
+
+1. The envelope is written to `<outbox-dir>/<vendor-id>/pending/<id>.json` (temp file +
+   atomic move) before the first delivery attempt, and removed only after a 2xx.
+2. A transient failure (transport error, 429, 5xx) is rescheduled for
+   `max(exponential backoff, Retry-After)` — 1s, 2s, 4s, … capped at 5 minutes, 5 attempts
+   by default. `emit` returns normally, so the agent invocation is not blocked.
+3. A permanent failure (other 4xx) or an entry that reaches the retry cap moves to
+   `<outbox-dir>/<vendor-id>/dead-letter/` and raises a `grc-evidence-dead-lettered`
+   audit event with the vendor, evidence event id, control, attempts and reason.
+
+Delivery is at-least-once; receivers should de-duplicate on `eventId`. Without
+`outbox-dir` an adapter makes a single attempt and the governance plugin records a
+`grc-adapter-failure` audit event on failure. See
+[reliable delivery](../governance/grc/index.md#reliable-delivery-outbox-retry-dead-letter).

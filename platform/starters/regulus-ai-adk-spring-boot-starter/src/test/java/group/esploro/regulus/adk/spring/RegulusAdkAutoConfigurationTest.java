@@ -98,4 +98,36 @@ class RegulusAdkAutoConfigurationTest {
                 .withBean(Runner.class, () -> own)
                 .run(ctx -> assertThat(ctx.getBean(Runner.class)).isSameAs(own));
     }
+
+    @Test
+    void withoutAnOutboxDirTheAdapterIsNotWrapped() {
+        context.withPropertyValues("regulus.grc.stdout=true")
+                .run(ctx -> assertThat(adapters(ctx.getBean("regulusGrcAdapters", List.class)))
+                        .singleElement()
+                        .isInstanceOf(group.esploro.regulus.grc.adapter.StdoutAdapter.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void anOutboxDirWrapsEveryAdapterInReliableDeliveryAndCreatesItsDirectory(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path outboxDir) {
+        String dir = outboxDir.toAbsolutePath().toString().replace('\\', '/');
+        context.withPropertyValues(
+                        "regulus.grc.stdout=true",
+                        "regulus.grc.outbox-dir=" + dir,
+                        "regulus.grc.outbox-drain-interval=100ms")
+                .run(ctx -> {
+                    List<group.esploro.regulus.grc.GrcEvidenceAdapter> adapters =
+                            ctx.getBean("regulusGrcAdapters", List.class);
+                    assertThat(adapters).singleElement()
+                            .isInstanceOf(group.esploro.regulus.grc.delivery.ReliableEvidenceDelivery.class);
+                    assertThat(outboxDir.resolve("stdout").resolve("pending")).isDirectory();
+                    assertThat(outboxDir.resolve("stdout").resolve("dead-letter")).isDirectory();
+                });
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<group.esploro.regulus.grc.GrcEvidenceAdapter> adapters(Object bean) {
+        return (List<group.esploro.regulus.grc.GrcEvidenceAdapter>) bean;
+    }
 }

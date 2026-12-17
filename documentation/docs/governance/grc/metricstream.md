@@ -1,5 +1,11 @@
 # MetricStream adapter
 
+> **Status: experimental.** The endpoint path, payload shape and bearer auth below are the
+> adapter defaults from MetricStream's documented intake flow, but they have not been
+> verified against a live instance. The adapter maps every non-2xx to a
+> `GrcDeliveryException` (retryable for 429/5xx, permanent for other 4xx) and honours
+> `Retry-After`. Override `fieldMappings` if your tenant's fields differ.
+
 MetricStream is the most-customised of the major GRC platforms. Adapter
 defaults are best-effort; production deployments almost always provide
 `fieldMappings`.

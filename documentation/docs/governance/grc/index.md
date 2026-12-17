@@ -51,6 +51,43 @@ Two reasons:
 See [ADR-011](https://github.com/esploro-group/regulus/blob/main/docs/decisions/ADR-011-grc-integration-via-pluggable-adapters.md)
 for the rationale.
 
+## Reliable delivery: outbox, retry, dead-letter
+
+By default an adapter makes one attempt, and `RegulusGovernanceEvidencePlugin` records a
+`grc-adapter-failure` audit event if it fails. When an outage outlasts one request, set
+`regulus.grc.outbox-dir`:
+
+```yaml
+regulus:
+  grc:
+    outbox-dir: /var/lib/regulus/grc-outbox
+    outbox-drain-interval: 5s
+```
+
+Each adapter is then wrapped in a `ReliableEvidenceDelivery`:
+
+1. **Outbox before delivery.** The envelope is written to
+   `<outbox-dir>/<vendor-id>/pending/<id>.json` (temp file + atomic move) before the first
+   attempt, and removed only after the receiver answers 2xx.
+2. **Typed failures.** The HTTP adapters throw `GrcDeliveryException` carrying the HTTP
+   status and `Retry-After`. Transport errors, 429 and 5xx are retryable; other 4xx are
+   permanent.
+3. **Retry with backoff.** A retryable failure is rescheduled for
+   `max(exponential backoff, Retry-After)` — 1s, 2s, 4s, … capped at 5 minutes, 5 attempts
+   by default. `emit` returns normally, so the agent invocation is not blocked.
+4. **Dead-letter is an audit event.** A permanent failure, or a retryable one that reaches
+   the cap, moves the entry to `<outbox-dir>/<vendor-id>/dead-letter/` and raises a
+   `grc-evidence-dead-lettered` audit event on the `AuditSink` with the vendor, evidence
+   event id, control, attempt count and reason.
+
+Delivery is at-least-once: a crash between the receiver processing a request and the
+outbox entry being removed re-delivers that event once, so receivers should de-duplicate
+on `eventId`.
+
+Without `outbox-dir` the adapters behave as before: one attempt, and the plugin audits
+the failure. The outbox is a file queue for deployments without a database; a database
+outbox in `regulus-ai-persistence` is not part of this change.
+
 ## Fail-loud at startup
 
 `AdapterHealthCheck` runs before the ADK `App` activates. If any

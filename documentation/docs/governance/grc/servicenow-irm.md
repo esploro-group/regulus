@@ -1,5 +1,11 @@
 # ServiceNow IRM adapter
 
+> **Status: experimental.** The endpoint path, row shape and auth scheme below are the
+> adapter defaults from ServiceNow's documented table API and IRM evidence flow, but they
+> have not been verified against a live instance. The adapter maps every non-2xx to a
+> `GrcDeliveryException` (retryable for 429/5xx, permanent for other 4xx) and honours
+> `Retry-After`. Override `fieldMappings` if your tenant's columns differ.
+
 ServiceNow Integrated Risk Management — the most widely deployed GRC
 platform in enterprise environments, with an AI Control Tower module
 extended at Knowledge 2026.
@@ -77,7 +83,9 @@ without needing direct access to the audit topic.
 
 - **Tenant schema variance.** Stock IRM uses the columns above;
   custom-extended IRMs may rename them. Use `fieldMappings`.
-- **Rate limits.** ServiceNow throttles per-instance; the adapter does
-  not currently rate-limit. For high-volume agents, enable the
-  `RegulusGovernanceEvidencePlugin` only for `EvidenceKind.INCIDENT`
-  and `POLICY_ENFORCEMENT` rather than every CONTROL_TEST.
+- **Rate limits.** ServiceNow throttles per-instance. The adapter itself does not
+  rate-limit: a 429 is surfaced with its `Retry-After`, and with
+  `regulus.grc.outbox-dir` set it is retried after that window (see
+  [reliable delivery](index.md#reliable-delivery-outbox-retry-dead-letter)). For high-volume
+  agents, enable the `RegulusGovernanceEvidencePlugin` only for `EvidenceKind.INCIDENT` and
+  `POLICY_ENFORCEMENT` rather than every CONTROL_TEST.

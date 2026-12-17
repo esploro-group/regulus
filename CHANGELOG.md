@@ -8,6 +8,19 @@ API may change between minor versions.
 
 ### Added
 
+- **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
+  governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
+  file outbox (`FileEvidenceOutbox`, atomic writes) before the first attempt and removes it only
+  after the receiver answers 2xx; transient failures (transport error, 429, 5xx) are retried with
+  exponential backoff capped per `RetryPolicy`, honouring `Retry-After`; permanent failures (other
+  4xx) or entries that reach the cap move to a dead-letter state. The four HTTP adapters now throw
+  a typed `GrcDeliveryException` (status, `Retry-After`, retry verdict) instead of one opaque
+  exception, through a shared `VendorHttp` exchange. In the Spring Boot ADK starter,
+  `regulus.grc.outbox-dir` wraps every configured adapter in reliable delivery and a drain thread,
+  and the dead-letter handler raises a `grc-evidence-dead-lettered` audit event on the `AuditSink`
+  (`GrcDeadLetterAudit`). The vendor adapters are marked experimental in the GRC docs until their
+  endpoints are verified against live tenants; WireMock contract tests cover success, 400/401, 429
+  and 5xx for each (#33).
 - **The Regulus controls run inside ADK.** Policy, privacy, audit, kill switch, model risk, data
   residency and the identity-expiry guard implement ADK callbacks (#4). `RegulusPlugins` builds
   them in a fixed order (audit, kill switch, identity expiry, residency, policy, model risk,

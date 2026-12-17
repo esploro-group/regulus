@@ -2,6 +2,7 @@ package group.esploro.regulus.adk.spring;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,6 +75,10 @@ public class RegulusAdkProperties {
         private final MetricStream metricstream = new MetricStream();
         private final Webhook webhook = new Webhook();
         private boolean stdout = false;
+        /** When set, evidence is written to a file outbox under this directory before delivery. */
+        private String outboxDir;
+        /** How often pending outbox entries are retried. */
+        private Duration outboxDrainInterval = Duration.ofSeconds(5);
 
         public ServiceNow getServicenowIrm() { return servicenowIrm; }
         public OneTrust getOnetrustAiGov() { return onetrustAiGov; }
@@ -81,6 +86,10 @@ public class RegulusAdkProperties {
         public Webhook getWebhook() { return webhook; }
         public boolean isStdout() { return stdout; }
         public void setStdout(boolean stdout) { this.stdout = stdout; }
+        public String getOutboxDir() { return outboxDir; }
+        public void setOutboxDir(String outboxDir) { this.outboxDir = outboxDir; }
+        public Duration getOutboxDrainInterval() { return outboxDrainInterval; }
+        public void setOutboxDrainInterval(Duration outboxDrainInterval) { this.outboxDrainInterval = outboxDrainInterval; }
 
         public static class ServiceNow {
             private boolean enabled = false;

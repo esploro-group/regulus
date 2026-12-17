@@ -5,22 +5,19 @@ import group.esploro.regulus.grc.GrcEvidenceAdapter;
 import group.esploro.regulus.grc.GrcEvidenceEnvelope;
 
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Posts evidence into OneTrust's AI Governance module.
+ * Posts evidence into OneTrust AI Governance.
  *
  * <p>Default endpoint: {@code /api/aigov/v1/evidence}. Authentication via
- * a long-lived API key passed as {@code X-OneTrust-API-Key}.
+ * the {@code X-OneTrust-API-Key} header.
  *
- * <p>OneTrust's tenant-configured field set varies; the defaults below
- * reflect their documented intake schema for evidence records. Adopters
- * with customised schemas should pass a {@code fieldMappings} map.
+ * <p><strong>Experimental.</strong> The endpoint, the payload shape and the API-key header have
+ * not been verified against a live OneTrust tenant or the developer portal; the field names are
+ * the documented AI Governance evidence fields. Override them with {@code fieldMappings}. See
+ * {@code documentation/docs/governance/grc/onetrust.md}.
  */
 public final class OneTrustAiGovernanceAdapter implements GrcEvidenceAdapter {
 
@@ -35,10 +32,13 @@ public final class OneTrustAiGovernanceAdapter implements GrcEvidenceAdapter {
             Map.entry("auditEventLink", "sourceUri")
     );
 
+    private static final String VENDOR = "OneTrust AI Governance";
+    private static final String EVIDENCE_PATH = "/api/aigov/v1/evidence";
+
     private final URI baseUri;
     private final String apiKey;
     private final Map<String, String> fieldMappings;
-    private final HttpClient http;
+    private final VendorHttp http = new VendorHttp();
     private final ObjectMapper mapper = AdapterJson.mapper();
 
     public OneTrustAiGovernanceAdapter(URI baseUri, String apiKey,
@@ -46,39 +46,18 @@ public final class OneTrustAiGovernanceAdapter implements GrcEvidenceAdapter {
         this.baseUri = baseUri;
         this.apiKey = apiKey;
         this.fieldMappings = fieldMappings != null ? fieldMappings : DEFAULT_FIELD_MAPPINGS;
-        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     }
 
     @Override public String vendorId() { return "onetrust-ai-gov"; }
 
     @Override
     public void emit(GrcEvidenceEnvelope envelope) {
-        Map<String, Object> row = new HashMap<>();
-        row.put(fieldMappings.get("eventId"), envelope.eventId());
-        row.put(fieldMappings.get("occurredAt"), envelope.occurredAt().toString());
-        row.put(fieldMappings.get("controlFrameworkId"), envelope.controlFrameworkId());
-        row.put(fieldMappings.get("controlId"), envelope.controlId());
-        row.put(fieldMappings.get("kind"), envelope.kind().name());
-        row.put(fieldMappings.get("actor"), envelope.actor());
-        row.put(fieldMappings.get("result"), envelope.result());
-        if (envelope.auditEventLink() != null) {
-            row.put(fieldMappings.get("auditEventLink"), envelope.auditEventLink().toString());
-        }
-
-        try {
-            byte[] body = mapper.writeValueAsBytes(row);
-            HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("/api/aigov/v1/evidence"))
-                    .header("X-OneTrust-API-Key", apiKey)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                    .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() / 100 != 2) {
-                throw new IllegalStateException(
-                        "OneTrust AI Governance returned " + response.statusCode() + ": " + response.body());
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to emit evidence to OneTrust AI Governance", e);
-        }
+        byte[] body = AdapterJson.toJson(mapper, EvidenceRow.of(envelope, fieldMappings));
+        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve(EVIDENCE_PATH))
+                .header("X-OneTrust-API-Key", apiKey)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                .build();
+        http.post(VENDOR, request);
     }
 }

@@ -1,5 +1,11 @@
 # OneTrust AI Governance adapter
 
+> **Status: experimental.** The endpoint path, payload shape and API-key header below are
+> the adapter defaults from OneTrust's documented AI Governance evidence flow, but they
+> have not been verified against a live tenant. The adapter maps every non-2xx to a
+> `GrcDeliveryException` (retryable for 429/5xx, permanent for other 4xx) and honours
+> `Retry-After`. Override `fieldMappings` if your tenant's fields differ.
+
 OneTrust's AI Governance module is purpose-built for AI risk and
 compliance evidence — different positioning from generic IRM tools.
 
