@@ -48,10 +48,22 @@ class BuiltInPatternsTest {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.BIC, "DEUTDEFFXXX")).isTrue();
     }
 
-    @Test
-    void sortCodeMatches() {
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE, "12-34-56")).isTrue();
-        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE, "123456")).isFalse();
+    @ParameterizedTest(name = "valid sort code: {0}")
+    @ValueSource(strings = {"12-34-56", "12 34 56"})
+    void sortCodeMatches(String sortCode) {
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE, sortCode)).isTrue();
+    }
+
+    @ParameterizedTest(name = "not a sort code: {0}")
+    @ValueSource(strings = {
+            "123456",     // bare form is deliberately not matched (collides with dates)
+            "12-34 56",   // mixed separators
+            "12 34-56",   // mixed separators
+            "171226",     // looks like a six-digit date
+            "12/34/56"    // unsupported separator
+    })
+    void sortCodeRejectsOtherForms(String text) {
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE, text)).isFalse();
     }
 
     @ParameterizedTest(name = "valid postcode: {0}")
