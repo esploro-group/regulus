@@ -1,0 +1,210 @@
+"""A small async client for the Regulus control-plane API (``regulus-server serve``)."""
+
+from __future__ import annotations
+
+import logging
+import os
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+log = logging.getLogger("regulus_adk")
+
+DEFAULT_URL = "http://127.0.0.1:8787"
+ADAPTER_CONTROL = "regulus-adapter"
+UNREACHABLE = "control_plane_unreachable"
+
+
+class RegulusUnavailableError(RuntimeError):
+    """The control plane could not record an audit event. Raised so the run stops."""
+
+
+@dataclass(frozen=True)
+class Decision:
+    """The answer to ``POST /v1/check``."""
+
+    decision: str
+    control: str | None = None
+    code: str | None = None
+    reason: str | None = None
+    clause: str | None = None
+    message: str | None = None
+    texts: list[str] = field(default_factory=list)
+    redactions: dict[str, int] = field(default_factory=dict)
+    audit: dict[str, Any] | None = None
+
+    @property
+    def allowed(self) -> bool:
+        return self.decision == "allow"
+
+    @property
+    def halts(self) -> bool:
+        return self.decision == "halt"
+
+    @property
+    def needs_confirmation(self) -> bool:
+        return self.decision == "require_confirmation"
+
+    def refusal_message(self) -> str:
+        if self.message:
+            return self.message
+        return f"Regulus blocked this call ({self.control}: {self.code}). {self.reason or ''}".strip()
+
+    def as_tool_result(self) -> dict[str, Any]:
+        """The tool result for a refused call: the same shape as the Java plugins."""
+        detail: dict[str, Any] = {"decision": self.decision, "control": self.control, "code": self.code}
+        if self.reason is not None:
+            detail["reason"] = self.reason
+        if self.clause is not None:
+            detail["clause"] = self.clause
+        return {"error": self.refusal_message(), "regulus": detail}
+
+    @classmethod
+    def from_json(cls, body: dict[str, Any]) -> "Decision":
+        return cls(
+            decision=body["decision"],
+            control=body.get("control"),
+            code=body.get("code"),
+            reason=body.get("reason"),
+            clause=body.get("clause"),
+            message=body.get("message"),
+            texts=list(body.get("texts") or []),
+            redactions=dict(body.get("redactions") or {}),
+            audit=body.get("audit"),
+        )
+
+    @classmethod
+    def unreachable(cls, why: str, texts: list[str] | None = None) -> "Decision":
+        """Fail closed: the decision used when the control plane cannot answer."""
+        reason = f"The Regulus control plane could not be reached ({why}); failing closed."
+        return cls(
+            decision="block",
+            control=ADAPTER_CONTROL,
+            code=UNREACHABLE,
+            reason=reason,
+            message=f"Regulus blocked this call ({ADAPTER_CONTROL}: {UNREACHABLE}). {reason}",
+            texts=list(texts or []),
+        )
+
+
+class RegulusClient:
+    """Calls a Regulus control plane. Every failure becomes a ``block`` decision.
+
+    Args:
+      base_url: The server, ``$REGULUS_SERVER_URL`` or ``http://127.0.0.1:8787`` by default.
+      token: Bearer token, ``$REGULUS_SERVER_TOKEN`` by default.
+      timeout: Seconds per request.
+      transport: An ``httpx`` transport, for tests.
+    """
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        *,
+        token: str | None = None,
+        timeout: float = 5.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.base_url = (base_url or os.environ.get("REGULUS_SERVER_URL") or DEFAULT_URL).rstrip("/")
+        token = token if token is not None else os.environ.get("REGULUS_SERVER_TOKEN")
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._http = httpx.AsyncClient(
+            base_url=self.base_url, headers=headers, timeout=timeout, transport=transport
+        )
+
+    async def health(self) -> dict[str, Any]:
+        r = await self._http.get("/v1/health")
+        r.raise_for_status()
+        return r.json()
+
+    async def check(
+        self,
+        phase: str,
+        context: dict[str, Any],
+        *,
+        target: str | None = None,
+        texts: list[str] | None = None,
+        confirmation: str | None = None,
+    ) -> Decision:
+        """Runs the controls for one step. Never raises: on any failure it returns a block."""
+        body: dict[str, Any] = {"phase": phase, "context": context}
+        if target is not None:
+            body["target"] = target
+        if texts:
+            body["texts"] = texts
+        if confirmation:
+            body["confirmation"] = confirmation
+        try:
+            r = await self._http.post("/v1/check", json=body)
+        except httpx.HTTPError as e:
+            log.error("Regulus control plane unreachable at %s: %s", self.base_url, e)
+            return Decision.unreachable(type(e).__name__, texts)
+        if r.status_code != 200:
+            log.error("Regulus control plane answered %s: %s", r.status_code, r.text[:500])
+            return Decision.unreachable(f"HTTP {r.status_code}", texts)
+        try:
+            decision = Decision.from_json(r.json())
+        except (ValueError, KeyError, TypeError) as e:
+            log.error("Regulus control plane sent an unreadable answer: %s", e)
+            return Decision.unreachable("unreadable response", texts)
+        if decision.allowed and texts and len(decision.texts) != len(texts):
+            return Decision.unreachable("redacted text count mismatch", texts)
+        return decision
+
+    async def record(
+        self,
+        context: dict[str, Any],
+        *,
+        type: str,
+        operation: str,
+        resource: str | None = None,
+        outcome: str = "success",
+        message: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Appends an action to the audit chain. Raises ``RegulusUnavailableError`` on failure."""
+        body: dict[str, Any] = {"context": context, "type": type, "operation": operation, "outcome": outcome}
+        if resource is not None:
+            body["resource"] = resource
+        if message is not None:
+            body["message"] = message
+        if details:
+            body["details"] = details
+        try:
+            r = await self._http.post("/v1/audit/events", json=body)
+        except httpx.HTTPError as e:
+            raise RegulusUnavailableError(f"Could not record {operation}: {e}") from e
+        if r.status_code != 200:
+            raise RegulusUnavailableError(f"Could not record {operation}: HTTP {r.status_code} {r.text[:200]}")
+        return r.json()
+
+    # ── kill switch (operators) ──────────────────────────────────────────────
+    # Scopes: "global", "app:<app_name>", "tenant:<tenant_id>", "agent:<agent_name>".
+    # Changing the switch needs a server started with a token. These raise on failure.
+
+    async def kill_switch(self, scope: str) -> dict[str, Any]:
+        return await self._kill_switch("GET", scope, None, None)
+
+    async def activate_kill_switch(self, scope: str, operator: str, reason: str | None = None) -> dict[str, Any]:
+        return await self._kill_switch("POST", scope, "activate", {"operator": operator, "reason": reason})
+
+    async def request_kill_switch_deactivation(
+        self, scope: str, operator: str, reason: str | None = None
+    ) -> dict[str, Any]:
+        """Asks to lift the switch; a different operator must confirm."""
+        return await self._kill_switch("POST", scope, "deactivate", {"operator": operator, "reason": reason})
+
+    async def confirm_kill_switch_deactivation(self, scope: str, operator: str) -> dict[str, Any]:
+        return await self._kill_switch("POST", scope, "confirm", {"operator": operator})
+
+    async def _kill_switch(self, method: str, scope: str, action: str | None,
+                           body: dict[str, Any] | None) -> dict[str, Any]:
+        path = f"/v1/kill-switch/{quote(scope, safe=':')}" + (f"/{action}" if action else "")
+        r = await self._http.request(method, path, json=body)
+        r.raise_for_status()
+        return r.json()
+
+    async def aclose(self) -> None:
+        await self._http.aclose()

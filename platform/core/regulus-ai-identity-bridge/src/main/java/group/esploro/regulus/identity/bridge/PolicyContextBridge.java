@@ -4,15 +4,13 @@ import group.esploro.regulus.identity.Claims;
 import group.esploro.regulus.identity.Identity;
 import group.esploro.regulus.identity.Principal;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 
 /**
- * Derives the two legacy {@code PolicyContext} shapes from a canonical
+ * Derives the policy-model {@code PolicyContext} from a canonical
  * {@link Identity}. Every adapter populates {@code Identity}; this bridge is
- * the single point where Regulus' new identity model meets the existing
- * policy and ADK-plugin code paths.
+ * the single point where Regulus' identity model meets the policy code paths,
+ * including the ADK {@code PolicyDecider}.
  *
  * <p>Fields not present on {@code Identity} (purpose code chosen for *this*
  * call, target of the invocation, etc.) are accepted as explicit arguments —
@@ -64,37 +62,5 @@ public final class PolicyContextBridge {
         b.attribute("regulus.purposes", String.join(",", claims.purposeCodes()));
         b.attribute("regulus.identity.adapter", identity.provenance().adapterId());
         return b.build();
-    }
-
-    /**
-     * Builds the (deprecated) ADK-plugin {@code PolicyContext}.
-     *
-     * @deprecated downstream code should migrate to consuming
-     *             {@link group.esploro.regulus.policy.model.PolicyContext}.
-     *             This factory keeps existing call sites compiling during
-     *             the transition.
-     */
-    @Deprecated
-    public static group.esploro.regulus.adk.plugins.PolicyContext toAdkPlugin(
-            Identity identity,
-            String purposeCode,
-            String actor,
-            String targetKind,
-            String targetId) {
-        Objects.requireNonNull(identity, "identity");
-        Claims claims = identity.claims();
-        Map<String, String> attrs = new HashMap<>(claims.extensions());
-        attrs.put("regulus.tenant", claims.tenantId());
-        attrs.put("regulus.jurisdiction", claims.jurisdiction().name());
-        attrs.put("regulus.roles", String.join(",", claims.roles()));
-        attrs.put("regulus.purposes", String.join(",", claims.purposeCodes()));
-        attrs.put("regulus.identity.adapter", identity.provenance().adapterId());
-        return new group.esploro.regulus.adk.plugins.PolicyContext(
-                purposeCode,
-                identity.principal().id(),
-                actor == null ? identity.principal().id() : actor,
-                targetKind,
-                targetId,
-                Map.copyOf(attrs));
     }
 }

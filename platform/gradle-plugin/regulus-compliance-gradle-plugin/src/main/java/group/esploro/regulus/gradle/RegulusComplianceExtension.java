@@ -19,7 +19,7 @@ public class RegulusComplianceExtension {
     private List<String> profiles = new ArrayList<>();
     private List<String> policySources = new ArrayList<>();
     private String matrixOutput = "build/regulus/coverage-matrix.md";
-    private String adkVersion = "1.2.0";
+    private String adkVersion = group.esploro.regulus.cli.scaffold.Scaffold.DEFAULT_ADK_VERSION;
 
     public List<String> getProfiles() { return profiles; }
     public void setProfiles(List<String> profiles) { this.profiles = profiles; }

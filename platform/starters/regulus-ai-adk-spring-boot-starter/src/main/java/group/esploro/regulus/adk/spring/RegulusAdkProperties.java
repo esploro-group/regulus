@@ -185,11 +185,15 @@ public class RegulusAdkProperties {
         /** {@code stdout} | {@code kafka}. */
         private String sink = "stdout";
         private String kafkaTopic = "audit.regulus.v1";
+        /** File for {@code sink: jsonl}: sealed events, one per line, for {@code regulus audit verify}. */
+        private String file = "regulus-audit.jsonl";
 
         public String getSink() { return sink; }
         public void setSink(String sink) { this.sink = sink; }
         public String getKafkaTopic() { return kafkaTopic; }
         public void setKafkaTopic(String topic) { this.kafkaTopic = topic; }
+        public String getFile() { return file; }
+        public void setFile(String file) { this.file = file; }
     }
 
     public static class KillSwitch {

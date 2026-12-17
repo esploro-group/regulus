@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.Savepoint;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -83,40 +84,41 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
         }
     }
 
-    private synchronized void flushBatch() {
+    private synchronized boolean flushBatch() {
         List<AuditEvent> batch = new ArrayList<>(batchSize);
         eventQueue.drainTo(batch, batchSize);
 
         if (batch.isEmpty()) {
-            return;
+            return true;
         }
 
         try (Connection conn = dataSource.getConnection()) {
             conn.setAutoCommit(false);
 
             try (PreparedStatement stmt = conn.prepareStatement(INSERT_SQL)) {
-                for (AuditEvent event : batch) {
-                    setParameters(stmt, event);
-                    stmt.addBatch();
-                }
-
-                int[] results = stmt.executeBatch();
-                conn.commit();
-
-                int written = 0;
-                for (int result : results) {
-                    if (result >= 0 || result == PreparedStatement.SUCCESS_NO_INFO) {
-                        written++;
+                try {
+                    List<AuditEvent> bound = new ArrayList<>(batch.size());
+                    for (AuditEvent event : batch) {
+                        try {
+                            setParameters(stmt, event);
+                            stmt.addBatch();
+                            bound.add(event);
+                        } catch (RuntimeException e) {
+                            // Reject only this event so one malformed event cannot stop the rest
+                            reject(event, e);
+                        }
                     }
+
+                    int written = insertBound(conn, stmt, bound);
+                    writtenCount.addAndGet(written);
+                    log.debug("Flushed {} audit events to database", written);
+                } catch (SQLException e) {
+                    conn.rollback();
+                    throw e;
                 }
-
-                writtenCount.addAndGet(written);
-                log.debug("Flushed {} audit events to database", written);
-
-            } catch (SQLException e) {
-                conn.rollback();
-                throw e;
             }
+
+            return true;
 
         } catch (SQLException e) {
             log.error("Failed to flush audit batch: {}", e.getMessage());
@@ -126,7 +128,72 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
             for (AuditEvent event : batch) {
                 eventQueue.offer(event);
             }
+
+            return false;
         }
+    }
+
+    /**
+     * Runs the batch. If the database rejects it on a data or constraint error, the transaction is
+     * rolled back and each event is retried on its own, so only the violating events are rejected.
+     */
+    private int insertBound(Connection conn, PreparedStatement stmt, List<AuditEvent> bound) throws SQLException {
+        try {
+            int[] results = stmt.executeBatch();
+            conn.commit();
+            return countWritten(results);
+        } catch (SQLException e) {
+            if (!isDataError(e)) {
+                throw e;
+            }
+            log.warn("Batch of {} audit events rejected by database, retrying individually: {}",
+                bound.size(), e.getMessage());
+            conn.rollback();
+            return insertIndividually(conn, stmt, bound);
+        }
+    }
+
+    private int insertIndividually(Connection conn, PreparedStatement stmt, List<AuditEvent> events)
+        throws SQLException {
+        stmt.clearBatch();
+        int written = 0;
+        for (AuditEvent event : events) {
+            Savepoint savepoint = conn.setSavepoint();
+            try {
+                setParameters(stmt, event);
+                stmt.executeUpdate();
+                written++;
+            } catch (SQLException e) {
+                if (!isDataError(e)) {
+                    throw e;
+                }
+                conn.rollback(savepoint);
+                reject(event, e);
+            }
+        }
+        conn.commit();
+        return written;
+    }
+
+    private int countWritten(int[] results) {
+        int written = 0;
+        for (int result : results) {
+            if (result >= 0 || result == PreparedStatement.SUCCESS_NO_INFO) {
+                written++;
+            }
+        }
+        return written;
+    }
+
+    /** SQLSTATE class 22 (data exception) and 23 (integrity constraint violation) mean this event is bad. */
+    private static boolean isDataError(SQLException e) {
+        String state = e.getSQLState();
+        return state != null && (state.startsWith("22") || state.startsWith("23"));
+    }
+
+    private void reject(AuditEvent event, Exception e) {
+        failedCount.incrementAndGet();
+        log.error("Rejected audit event {}: {}", event.eventId(), e.toString());
     }
 
     private void setParameters(PreparedStatement stmt, AuditEvent event) throws SQLException {
@@ -238,8 +305,11 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
             Thread.currentThread().interrupt();
         }
 
-        // Final flush
-        flushBatch();
+        // Final flush: keep draining batches while the database accepts them.
+        // A failed batch is re-queued, so stop instead of looping forever.
+        while (!eventQueue.isEmpty() && flushBatch()) {
+            // keep flushing until the queue is empty
+        }
 
         log.info("Database audit sink closed: written={}, failed={}",
             writtenCount.get(), failedCount.get());

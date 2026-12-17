@@ -4,6 +4,7 @@ import group.esploro.regulus.agents.mcp.McpTool;
 import group.esploro.regulus.agents.mcp.server.McpServer;
 import group.esploro.regulus.agents.mcp.server.McpServer.ToolHandler;
 import group.esploro.regulus.agents.mcp.server.McpServer.ToolResult;
+import group.esploro.regulus.privacy.Iban;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,11 +48,6 @@ public class Iso20022ValidatorTool implements ToolHandler {
         )
     );
 
-    // IBAN validation pattern
-    private static final Pattern IBAN_PATTERN = Pattern.compile(
-        "^[A-Z]{2}\\d{2}[A-Z0-9]{4}\\d{7}([A-Z0-9]?){0,16}$"
-    );
-
     // BIC validation pattern
     private static final Pattern BIC_PATTERN = Pattern.compile(
         "^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$"
@@ -92,9 +88,15 @@ public class Iso20022ValidatorTool implements ToolHandler {
 
     @Override
     public ToolResult handle(Map<String, Object> arguments) {
-        String message = (String) arguments.get("message");
-        String messageType = (String) arguments.get("messageType");
-        boolean strictMode = (Boolean) arguments.getOrDefault("strictMode", false);
+        ToolArguments args = new ToolArguments(arguments);
+
+        String message = args.string("message");
+        String messageType = args.string("messageType");
+        boolean strictMode = args.bool("strictMode", false);
+
+        if (args.error() != null) {
+            return args.error();
+        }
 
         if (message == null || message.isBlank()) {
             return ToolResult.error("Message is required");
@@ -156,9 +158,9 @@ public class Iso20022ValidatorTool implements ToolHandler {
         // Extract and validate IBANs
         List<String> ibans = extractPattern(message, "<IBAN>([^<]+)</IBAN>");
         for (String iban : ibans) {
-            if (!IBAN_PATTERN.matcher(iban.replaceAll("\\s", "")).matches()) {
+            if (!Iban.isValid(iban)) {
                 issues.add(new ValidationIssue("ERROR", "INVALID_IBAN",
-                    "Invalid IBAN format: " + maskSensitive(iban), null));
+                    "Invalid IBAN: " + maskSensitive(iban), null));
                 isValid = false;
             }
         }

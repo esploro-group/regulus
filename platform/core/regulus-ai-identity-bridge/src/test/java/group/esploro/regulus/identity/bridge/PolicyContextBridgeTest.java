@@ -42,20 +42,4 @@ class PolicyContextBridgeTest {
                 .containsEntry("regulus.jurisdiction", "UK")
                 .containsEntry("regulus.identity.adapter", "oidc");
     }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void toAdkPluginCarriesIdentityFields() {
-        var ctx = PolicyContextBridge.toAdkPlugin(identity(), "purpose-42", null, "model", "gemini-1.5");
-
-        assertThat(ctx.purposeCode()).isEqualTo("purpose-42");
-        assertThat(ctx.subjectId()).isEqualTo("u-1");
-        assertThat(ctx.actor()).isEqualTo("u-1");
-        assertThat(ctx.targetKind()).isEqualTo("model");
-        assertThat(ctx.targetId()).isEqualTo("gemini-1.5");
-        assertThat(ctx.attributes())
-                .containsEntry("regulus.tenant", "acme")
-                .containsEntry("regulus.jurisdiction", "UK")
-                .containsEntry("dept", "ops");
-    }
 }

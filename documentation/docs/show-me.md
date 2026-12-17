@@ -1,9 +1,11 @@
 # Show me — the diff
 
 !!! warning "Target design"
-    This page shows the target behaviour. The audit events below are not produced
-    by any code path today, because the Regulus ADK plugins do not run inside an
-    agent yet ([#4](https://github.com/esploro-group/regulus/issues/4)). See [Project status](status.md).
+    This page shows the target event shape. The plugins now run inside an agent and write
+    hash-chained audit events, but with fewer fields than shown here (no SMF holder, framework
+    control id or AI Act risk tier yet). For the events the code writes today, run
+    `examples/adk-quickstart` ([ADK quickstart](getting-started/adk-quickstart.md)). See
+    [Project status](status.md).
 
 Two side-by-side code blocks. The audit events each produces. The
 GRC envelope the second one emits. Done.

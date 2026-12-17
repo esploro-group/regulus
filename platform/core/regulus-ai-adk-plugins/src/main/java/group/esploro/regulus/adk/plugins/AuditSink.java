@@ -1,5 +1,8 @@
 package group.esploro.regulus.adk.plugins;
 
+import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
+
+import java.nio.file.Path;
 import java.util.Map;
 
 /**
@@ -11,11 +14,25 @@ public interface AuditSink {
 
     void emit(Map<String, Object> event);
 
+    /**
+     * Receives an event already sealed onto the hash chain by an {@link AuditTrail}. The default
+     * flattens it with {@link AuditTrail#toMap} (including {@code chain_index},
+     * {@code prev_event_hash} and {@code event_hash}) and calls {@link #emit(Map)}.
+     */
+    default void emitSealed(SealedAuditEvent sealed) {
+        emit(AuditTrail.toMap(sealed));
+    }
+
     static AuditSink kafka(String topic) {
         return new KafkaAuditSink(topic);
     }
 
     static AuditSink stdout() {
         return event -> System.out.println("[regulus-audit] " + event);
+    }
+
+    /** Appends sealed events to {@code file} as JSON lines that {@code regulus audit verify} checks. */
+    static AuditSink jsonl(Path file) {
+        return new JsonlAuditSink(file);
     }
 }

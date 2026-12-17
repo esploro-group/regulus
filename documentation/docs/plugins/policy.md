@@ -1,11 +1,13 @@
 # RegulusPolicyPlugin
 
-!!! warning "Status: not wired into ADK yet"
-    This page describes the intended behaviour. Today the plugin class exists and
-    holds its configuration, but it does not override any ADK callback, and nothing
-    registers it with an ADK `Runner`, so it has no effect on an agent yet. The
-    decision logic it will call is implemented and unit-tested. Tracked in
-    [#4](https://github.com/esploro-group/regulus/issues/4); see [Project status](../status.md).
+!!! note "Status: runs inside ADK"
+    The plugin runs in `beforeModelCallback` and `beforeToolCallback` and applies the profile's
+    guards (purpose binding, Art. 22 safeguards, vulnerable-customer handling) through
+    `PolicyDecider`. The purpose code and attributes come from session state
+    (`regulus.purpose_code`, `regulus.attr.<name>`). A block returns a refusal. A required
+    confirmation on a tool call asks for an ADK `ToolConfirmation` and the tool runs once a human
+    confirms; on a model call it is a refusal. Consent and Consumer Duty outcome checks described
+    below are not implemented as guards yet. See [Project status](../status.md).
 
 ## In one sentence
 

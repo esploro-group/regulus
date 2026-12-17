@@ -27,9 +27,19 @@ dependencies {
 
     // Lightweight utilities — no Spring dependency in this module
     implementation("com.fasterxml.jackson.core:jackson-databind")
+    // JSONL audit sink: SealedAuditEvent in the format "regulus audit verify" reads
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jdk8")
 
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.junit.jupiter:junit-jupiter-params")
     testImplementation("org.assertj:assertj-core:3.25.3")
     testImplementation("org.mockito:mockito-core:5.11.0")
+}
+
+tasks.test {
+    // Print each test so CI logs show which controls were exercised inside an ADK Runner.
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
 }

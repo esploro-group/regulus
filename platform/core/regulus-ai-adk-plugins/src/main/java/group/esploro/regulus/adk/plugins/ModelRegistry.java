@@ -11,8 +11,30 @@ public interface ModelRegistry {
 
     RegulusModelRiskPlugin.Tier tierOf(String modelId);
 
+    /**
+     * Whether {@code modelId} is listed, as opposed to falling back to a default tier. The model
+     * risk plugin writes an audit event for every call to an unregistered model. Registries
+     * written as a lambda report every model as registered.
+     */
+    default boolean isRegistered(String modelId) {
+        return true;
+    }
+
+    /** A fixed mapping. Models not in it are unregistered and get {@code EXPERIMENTAL}. */
     static ModelRegistry of(Map<String, RegulusModelRiskPlugin.Tier> mapping) {
-        return modelId -> mapping.getOrDefault(modelId, RegulusModelRiskPlugin.Tier.EXPERIMENTAL);
+        Map<String, RegulusModelRiskPlugin.Tier> copy = Map.copyOf(mapping);
+        return new ModelRegistry() {
+            @Override
+            public RegulusModelRiskPlugin.Tier tierOf(String modelId) {
+                return modelId == null ? RegulusModelRiskPlugin.Tier.EXPERIMENTAL
+                        : copy.getOrDefault(modelId, RegulusModelRiskPlugin.Tier.EXPERIMENTAL);
+            }
+
+            @Override
+            public boolean isRegistered(String modelId) {
+                return modelId != null && copy.containsKey(modelId);
+            }
+        };
     }
 
     static ModelRegistry defaultRegistry() {

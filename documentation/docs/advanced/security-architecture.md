@@ -3,8 +3,7 @@
 !!! note "Status"
     This page is the design contract. Two parts are not implemented yet: RFC 9421
     signing for A2A calls ([#22](https://github.com/esploro-group/regulus/issues/22)) and per-event audit signatures
-    ([#23](https://github.com/esploro-group/regulus/issues/23)). The
-    ADK plugins do not run inside an agent yet ([#4](https://github.com/esploro-group/regulus/issues/4)). The hash chain and
+    ([#23](https://github.com/esploro-group/regulus/issues/23)). The hash chain and
     `regulus audit verify` work today. See [Project status](../status.md).
 
 This page is the contract. The threat model, the SPI signatures, the trust

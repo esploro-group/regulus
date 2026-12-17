@@ -1,0 +1,106 @@
+package group.esploro.regulus.adk.plugins;
+
+import group.esploro.regulus.policy.model.PolicyContext;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * What a Regulus control knows about one call: who, in which session, for what purpose and in
+ * which region. The ADK plugins build it from the ADK callback context and the session state
+ * keys in {@link RegulusState}; the {@code regulus-server} control plane builds it from the JSON
+ * request. It carries no ADK types, so the same controls run in-process and over HTTP.
+ *
+ * @param appName           ADK app name
+ * @param agentName         agent being run
+ * @param tenantId          tenant, if the deployment is multi-tenant
+ * @param userId            ADK user id
+ * @param sessionId         ADK session id
+ * @param invocationId      ADK invocation id; used as the audit correlation id
+ * @param purposeCode       purpose of processing for this call (GDPR Art. 5(1)(b))
+ * @param subjectId         data subject the call is about, if any
+ * @param region            region the call is processed in, if known
+ * @param identityExpiresAt expiry of the caller's token, if an identity is bound
+ * @param attributes        further policy attributes, for example {@code vulnerable_customer}
+ */
+public record CallContext(
+        String appName,
+        String agentName,
+        String tenantId,
+        String userId,
+        String sessionId,
+        String invocationId,
+        String purposeCode,
+        String subjectId,
+        String region,
+        Instant identityExpiresAt,
+        Map<String, String> attributes) {
+
+    public CallContext {
+        attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * The policy-model context a {@link PolicyDecider} sees for a call to {@code targetId}.
+     *
+     * @param targetKind {@code "model"} or {@code "tool"}
+     * @param targetId   model id or tool name
+     */
+    public PolicyContext toPolicyContext(String targetKind, String targetId) {
+        PolicyContext.Builder b = PolicyContext.builder()
+                .purposeCode(purposeCode)
+                .userId(userId)
+                .correlationId(invocationId)
+                .attribute(PolicyDecider.TARGET_KIND, targetKind);
+        if (targetId != null) b.attribute(PolicyDecider.TARGET_ID, targetId);
+        if (tenantId != null) b.attribute("regulus.tenant", tenantId);
+        if (subjectId != null) b.attribute("regulus.subject_id", subjectId);
+        attributes.forEach(b::attribute);
+        return b.build();
+    }
+
+    public static final class Builder {
+        private String appName;
+        private String agentName;
+        private String tenantId;
+        private String userId;
+        private String sessionId;
+        private String invocationId;
+        private String purposeCode;
+        private String subjectId;
+        private String region;
+        private Instant identityExpiresAt;
+        private final Map<String, String> attributes = new HashMap<>();
+
+        public Builder appName(String v) { this.appName = v; return this; }
+        public Builder agentName(String v) { this.agentName = v; return this; }
+        public Builder tenantId(String v) { this.tenantId = v; return this; }
+        public Builder userId(String v) { this.userId = v; return this; }
+        public Builder sessionId(String v) { this.sessionId = v; return this; }
+        public Builder invocationId(String v) { this.invocationId = v; return this; }
+        public Builder purposeCode(String v) { this.purposeCode = v; return this; }
+        public Builder subjectId(String v) { this.subjectId = v; return this; }
+        public Builder region(String v) { this.region = v; return this; }
+        public Builder identityExpiresAt(Instant v) { this.identityExpiresAt = v; return this; }
+
+        public Builder attribute(String key, String value) {
+            if (key != null && value != null) attributes.put(key, value);
+            return this;
+        }
+
+        public Builder attributes(Map<String, String> values) {
+            if (values != null) values.forEach(this::attribute);
+            return this;
+        }
+
+        public CallContext build() {
+            return new CallContext(appName, agentName, tenantId, userId, sessionId, invocationId,
+                    purposeCode, subjectId, region, identityExpiresAt, attributes);
+        }
+    }
+}

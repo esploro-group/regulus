@@ -16,6 +16,8 @@ dependencies {
     // Audit-chain verification: depend on the leaf identity module + the
     // chain SPI from observability. Spring transitives are excluded so the
     // shadow jar stays small.
+    implementation(project(":platform:core:regulus-ai-compliance"))
+    implementation(project(":platform:core:regulus-ai-governance"))
     implementation(project(":platform:core:regulus-ai-identity"))
     implementation(project(":platform:core:regulus-ai-observability")) {
         exclude(group = "org.springframework")
@@ -26,6 +28,36 @@ dependencies {
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testImplementation("org.assertj:assertj-core:3.25.3")
+}
+
+// The ADK version the scaffold pins comes from adkVersion in the root gradle.properties
+// (overridable with -PadkVersion). It is written into a generated constant so the CLI,
+// its tests and the Gradle plugin all see the same value.
+val adkVersion: String = providers.gradleProperty("adkVersion").get()
+val generateBuildInfo by tasks.registering {
+    val outDir = layout.buildDirectory.dir("generated/sources/buildinfo/java/main")
+    inputs.property("adkVersion", adkVersion)
+    outputs.dir(outDir)
+    doLast {
+        val file = outDir.get().file("group/esploro/regulus/cli/BuildInfo.java").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |package group.esploro.regulus.cli;
+            |
+            |/** Generated from gradle.properties at build time. Do not edit. */
+            |public final class BuildInfo {
+            |    private BuildInfo() {}
+            |
+            |    /** Google ADK (Java) version that Regulus is built and tested against. */
+            |    public static final String ADK_VERSION = "$adkVersion";
+            |}
+            |""".trimMargin()
+        )
+    }
+}
+sourceSets.main {
+    java.srcDir(generateBuildInfo)
 }
 
 tasks.withType<JavaCompile> {

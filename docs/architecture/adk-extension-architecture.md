@@ -30,7 +30,7 @@ callbacks, and services — without inventing a parallel runtime.
                                        │
                                        ▼
                     ┌──────────────────────────────────────────┐
-                    │  com.google.adk:google-adk:1.2.0         │
+                    │  com.google.adk:google-adk:2.0.0         │
                     │  com.google.adk:google-adk-dev (opt)     │
                     └──────────────────────────────────────────┘
 ```

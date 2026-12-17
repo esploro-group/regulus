@@ -42,9 +42,10 @@ cd ../my-agent && ./gradlew bootRun
 ```
 
 The scaffolded build resolves Regulus from `mavenLocal()`. The app starts on
-port 8080; its `POST /chat` endpoint is a stub that echoes the request, and the
-ADK plugins do not run on it yet
-([#4](https://github.com/esploro-group/regulus/issues/4)).
+port 8080; its `POST /chat` endpoint is a stub that echoes the request. The
+scaffold does not define an ADK agent yet, so no Regulus plugin runs on it. For
+an agent with the plugins running in an ADK `Runner`, see the
+[ADK quickstart](adk-quickstart.md).
 
 ## One-line installer (after the next release)
 

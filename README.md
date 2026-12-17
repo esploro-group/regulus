@@ -1,7 +1,9 @@
 # Regulus
 
 [![Java 21](https://img.shields.io/badge/Java-21-orange)](https://openjdk.org/projects/jdk/21/)
-[![ADK 1.2.0](https://img.shields.io/badge/Google%20ADK-1.2.0-blue)](https://github.com/google/adk-java)
+[![ADK 2.0.0](https://img.shields.io/badge/Google%20ADK-2.0.0-blue)](https://github.com/google/adk-java)
+[![ADK Python](https://img.shields.io/badge/ADK%20Python-2.x%20via%20regulus--server-blue)](adapters/python/README.md)
+[![CI](https://github.com/esploro-group/regulus/actions/workflows/ci.yml/badge.svg)](https://github.com/esploro-group/regulus/actions/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-in%20repo-blueviolet)](documentation/docs/index.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -9,7 +11,9 @@
 
 Regulus is a Java 21 compliance layer for Google's Agent Development Kit (ADK): regulation
 profiles, governance framework catalogues, a tamper-evident audit trail, GRC evidence adapters,
-and ADK plugins for policy, privacy, audit, kill switch, model risk and data residency.
+and ADK plugins for policy, privacy, audit, kill switch, model risk and data residency. The
+plugins run inside an ADK Java `Runner`; ADK Python agents get the same controls through a local
+control plane ([language support](#language-support)).
 
 **[Docs](documentation/docs/index.md)** · **[Project status](documentation/docs/status.md)** · **[Roadmap board](https://github.com/orgs/esploro-group/projects/1)** · **[Discussions](https://github.com/esploro-group/regulus/discussions)**
 
@@ -21,7 +25,7 @@ The hosted docs site is not deployed yet ([#11](https://github.com/esploro-group
 ## Status (December 2026)
 
 Regulus is pre-1.0 and not yet published to Maven Central. Some of what the design describes is
-built and tested; some is not wired up yet. Please read this before evaluating it.
+built and tested; some is not built yet. Please read this before evaluating it.
 
 **Works today, with tests**
 
@@ -29,8 +33,15 @@ built and tested; some is not wired up yet. Please read this before evaluating i
   NHS DSPT, EHDS) and 6 governance framework catalogues with a Statement of Applicability generator.
   Clause citations are under domain review ([#14](https://github.com/esploro-group/regulus/issues/14),
   [#15](https://github.com/esploro-group/regulus/issues/15)).
-- The decision logic behind the controls: `DefaultPolicyEngine`, the PII patterns in
-  `BuiltInPatterns`, `KillSwitchStore`, `ModelRegistry`, `AuditSink`.
+- **The ADK plugins run inside an ADK `Runner`** (ADK Java 2.0.0; the newest 1.x is also tested
+  nightly). `RegulusControlsInRunnerTest` shows each control firing in a real `Runner`: a policy
+  deny stops a tool, PII is redacted before the model sees it, audit events are hash-chained and
+  verify, the kill switch stops the agent, an unregistered model gets its tier, and residency is
+  enforced. The Spring Boot starter registers the plugins with a `Runner`, and
+  [`examples/adk-quickstart`](examples/adk-quickstart/README.md) is an agent that runs offline.
+- **ADK Python**: `regulus-server` serves the same controls over a local HTTP API, and
+  [`adapters/python`](adapters/python/README.md) is a `google-adk` 2.x plugin that calls it and
+  fails closed. CI runs its tests and an example agent against a real server.
 - SHA-256 hash-chained audit events and the offline verifier `regulus audit verify`.
 - Canonical `Identity` model, OIDC adapter and identity-gated dual control in the kill-switch module.
 - ADK service wrappers that check data residency at construction, the retention event compactor,
@@ -41,9 +52,11 @@ built and tested; some is not wired up yet. Please read this before evaluating i
 
 **Not wired up yet**
 
-- **The six ADK plugins do not run inside an agent.** None of them overrides an ADK callback, and
-  nothing registers them with an ADK `Runner`, so an agent behaves the same with or without
-  Regulus today. Tracked in [#4](https://github.com/esploro-group/regulus/issues/4).
+- **Gaps in the plugins.** The kill-switch plugin's dual control checks two different operator
+  names, not the identity-gated dual control in the kill-switch module ([#87](https://github.com/esploro-group/regulus/issues/87)); models
+  missing from the registry get the least restrictive tier ([#86](https://github.com/esploro-group/regulus/issues/86)); PII in tool results
+  is not redacted before it goes back to the model ([#94](https://github.com/esploro-group/regulus/issues/94)).
+- **ADK Go and TypeScript adapters** ([#92](https://github.com/esploro-group/regulus/issues/92), [#93](https://github.com/esploro-group/regulus/issues/93)).
 - RFC 9421 signing for cross-org A2A calls: `HttpMessageSignatureSigner.sign()` and `verify()`
   throw ([#22](https://github.com/esploro-group/regulus/issues/22)).
 - Per-event signatures on the audit chain: the chain records a key id but does not sign
@@ -51,8 +64,8 @@ built and tested; some is not wired up yet. Please read this before evaluating i
 
 **Not published yet**
 
-- Maven Central (`group.esploro:*`), the Gradle Plugin Portal (`group.esploro.compliance`) and a
-  GHCR demo image. Until the first release, build from source (below). See
+- Maven Central (`group.esploro:*`), the Gradle Plugin Portal (`group.esploro.compliance`), a
+  GHCR demo image, and the Python adapter on PyPI. Until the first release, build from source (below). See
   [#6](https://github.com/esploro-group/regulus/issues/6) and [RELEASING.md](RELEASING.md).
 
 ## Roadmap
@@ -61,13 +74,16 @@ Planned work is grouped into [milestones](https://github.com/esploro-group/regul
 tracked on the [roadmap board](https://github.com/orgs/esploro-group/projects/1).
 
 - **[0.3: controls that run inside ADK](https://github.com/esploro-group/regulus/milestone/1).**
-  The controls run through real ADK callbacks
+  Done: the controls run through real ADK callbacks
   ([#4](https://github.com/esploro-group/regulus/issues/4); design in
-  [Discussions #19](https://github.com/esploro-group/regulus/discussions/19)), on a current ADK
-  version ([#9](https://github.com/esploro-group/regulus/issues/9),
-  [#10](https://github.com/esploro-group/regulus/issues/10)), with a quickstart that works
-  ([#6](https://github.com/esploro-group/regulus/issues/6)) and signed cross-org A2A calls
-  ([#22](https://github.com/esploro-group/regulus/issues/22)).
+  [Discussions #19](https://github.com/esploro-group/regulus/discussions/19)) on ADK 2.0 with
+  nightly tracking ([#9](https://github.com/esploro-group/regulus/issues/9),
+  [#10](https://github.com/esploro-group/regulus/issues/10)), and ADK Python is supported through
+  `regulus-server`. Still open: a scaffold quickstart that works from published artefacts
+  ([#6](https://github.com/esploro-group/regulus/issues/6)), signed cross-org A2A calls
+  ([#22](https://github.com/esploro-group/regulus/issues/22)), and the Go and TypeScript adapters
+  ([#92](https://github.com/esploro-group/regulus/issues/92),
+  [#93](https://github.com/esploro-group/regulus/issues/93)).
 - **[0.4: an audit trail and evidence you can rely on](https://github.com/esploro-group/regulus/milestone/2).**
   A durable, append-only audit chain ([#31](https://github.com/esploro-group/regulus/issues/31)) with per-event signatures
   ([#23](https://github.com/esploro-group/regulus/issues/23)), regulation profiles as versioned
@@ -116,16 +132,22 @@ The scaffold resolves Regulus from `mavenLocal()`, which is why step 1 publishes
 
 What you will see today: the app starts on port 8080, and the logs show the earlier Spring-path
 components (policy guards, privacy filter chain, kill-switch interceptor, audit logger) being
-created. `POST /chat` is a stub that echoes the request; it does not call a model, and no ADK
-plugin runs on it yet ([#4](https://github.com/esploro-group/regulus/issues/4)). The scaffold
-compiles and starts; it is a starting point for wiring an ADK agent, not a working compliant
-agent yet.
+created. `POST /chat` is a stub that echoes the request; it does not call a model, and the
+scaffold does not define an ADK agent yet. It is a starting point, not a working compliant agent.
 
-To see a control that works end to end, try the audit chain verifier:
+**To see the controls work end to end**, run the ADK quickstart. It is an agent with the Regulus
+plugins in its `Runner`, on a stub model, so it needs no API key:
 
 ```bash
-java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar audit verify --help
+./gradlew :examples:adk-quickstart:bootRun
+java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar \
+    audit verify examples/adk-quickstart/build/regulus-audit.jsonl
 ```
+
+It shows PII redacted before the model sees it, a call without a purpose code blocked under UK
+GDPR, a call outside the residency allowlist refused, the kill switch stopping the agent and two
+operators lifting it, and the audit chain verifying. For Python, see
+[`adapters/python`](adapters/python/README.md).
 
 The released CLI (`install.sh`, v0.2.1) predates the move to `group.esploro`: it scaffolds
 `com.neullabs` coordinates that were never published, so a project it creates will not build.
@@ -143,10 +165,7 @@ discoverable artefact in an enforcement action. Regulus aims to be the bridge.
 
 [**→ Why Regulus** — the full version of this story](documentation/docs/why-regulus.md)
 
-## Before / after (target design)
-
-> This section shows the configuration Regulus is designed around. The YAML is read today, but the
-> plugins it configures do not yet act on agent calls ([#4](https://github.com/esploro-group/regulus/issues/4)).
+## Before / after
 
 Plain ADK — works, but produces no audit trail:
 
@@ -160,14 +179,17 @@ public class App {
 }
 ```
 
-ADK + Regulus — the intent is the same agent, with policy + privacy + audit + kill switch +
-model risk + residency + framework-mapped GRC evidence:
+ADK + Regulus — the same agent, with policy, privacy, audit, kill switch, model risk and
+residency. Add the starter, make the agent a bean, and use the `Runner` the starter builds with
+the Regulus plugins registered:
 
 ```java
 @SpringBootApplication
 public class App {
     public static void main(String[] args) { SpringApplication.run(App.class, args); }
-    // Intended: Regulus plugins register from application.yaml. Not wired yet (#4).
+    @Bean BaseAgent rootAgent() {
+        return LlmAgent.builder().name("greeter").model("gemini-2.5-flash").build();
+    }
 }
 ```
 
@@ -175,15 +197,17 @@ public class App {
 regulus:
   compliance:
     profiles: [eu-ai-act, uk-gdpr, fca-sysc]
-  governance:
-    frameworks: [nist-ai-rmf, iso-42001]
-  grc:
-    stdout: true
   adk:
+    session-service: { kind: in-memory, location: europe-west2 }
+    audit: { sink: jsonl, file: regulus-audit.jsonl }
     residency: { allowed-regions: [europe-west2] }
     kill-switch: { enabled: true, dual-control: true }
     model-risk:  { tenant-tier: STANDARD }
 ```
+
+Each call's purpose code, tenant, region and token expiry go in ADK session state (`RegulusState`).
+Without Spring, `RegulusPlugins.builder(profile).build().asList()` gives the plugins to pass to
+`Runner.builder().plugins(...)`.
 
 [**→ Show me — the diff** with audit-event sample](documentation/docs/show-me.md)
 
@@ -218,14 +242,16 @@ The idea is one event that carries the regulation citation, the ISO 42001 contro
 attribution, the redactions and the outcome, plus the tenant, the jurisdiction, the identity
 adapter that authenticated the caller, and the hash chain that makes the trail tamper-evident.
 
-Today no code path emits this event from an agent call, because the audit plugin does not run yet
-([#4](https://github.com/esploro-group/regulus/issues/4)). The hash-chain part works now:
-`HashChainAuditChain` seals events and `regulus audit verify` checks a chain offline.
+Today the plugins write a smaller event for every agent start, model call, tool call and control
+decision: the control, the reason code, the clause, the profile, the tenant, the region,
+redaction counts and the hash chain. The SMF attribution, the framework control id and the AI
+Act risk tier are not on it yet. `regulus audit verify` checks the chain offline.
 
 ## What is in the box
 
 - **Canonical identity plane** — one `Principal` + `Claims` shape; OIDC adapter included, SAML / mTLS / service-account JWT via the `IdentityAdapter` SPI.
-- **6 ADK `BasePlugin` classes** — policy, privacy, audit, kill switch, model risk, residency, plus `RegulusIdentityExpiryGuard`. The classes and their decision logic exist; the ADK callbacks are not implemented yet ([#4](https://github.com/esploro-group/regulus/issues/4)).
+- **6 ADK `BasePlugin` classes** — policy, privacy, audit, kill switch, model risk, residency, plus `RegulusIdentityExpiryGuard`, running in ADK callbacks in a fixed order ([how a block is reported](documentation/docs/plugins/index.md#order-and-how-a-block-is-reported)).
+- **Control plane for other ADK languages** — `regulus-server` serves the same controls and audit chain over a local HTTP API (OpenAPI 3.1); [`adapters/python`](adapters/python/README.md) is the ADK Python plugin.
 - **ADK service extensions** — Vertex + Firestore sessions/memory, GCS artifact, retention compactor, computer-use, plus an A2A envelope. RFC 9421 signing for cross-org calls is in progress ([#22](https://github.com/esploro-group/regulus/issues/22)).
 - **Opt-in audit integrity** — SHA-256 hash chain over every event and an offline verifier (`regulus audit verify <chain.jsonl>`). Per-event signatures are in progress ([#23](https://github.com/esploro-group/regulus/issues/23)).
 - **10 regulation profiles** — EU AI Act, GDPR, UK GDPR, DORA, NIS2, FCA SYSC, PRA SS1/23 + SS2/21, NHS DSPT, EHDS.
@@ -264,7 +290,7 @@ These are the design goals. Where a piece is not built yet, it says so.
   .approver / .emergency`), with approver-distinctness enforced on
   `Principal.id` so two distinct subjects are required — not two
   distinct typed names. This lives in the kill-switch module; the ADK
-  kill-switch plugin does not call it yet ([#4](https://github.com/esploro-group/regulus/issues/4)).
+  kill-switch plugin does not call it yet ([#87](https://github.com/esploro-group/regulus/issues/87)).
 - **Security model + threat model.** What Regulus defends
   against, what it doesn't, and where the trust boundaries are:
   [Security architecture](documentation/docs/advanced/security-architecture.md).
@@ -280,27 +306,45 @@ These are the design goals. Where a piece is not built yet, it says so.
 | **Preparing for ISO 42001 certification** | [ISO/IEC 42001](documentation/docs/governance/frameworks/iso-42001.md) → [Audit walkthrough](documentation/docs/compliance/audit-walkthrough.md) → [Program operating model](documentation/docs/governance/program-operating-model.md) |
 | **New to regulatory vocabulary** | [What is regtech?](documentation/docs/concepts/regtech-intro.md) → [What is AI governance?](documentation/docs/concepts/ai-governance-intro.md) → [Glossary](documentation/docs/concepts/glossary.md) |
 
-## How it is meant to plug into ADK
+## How it plugs into ADK
 
-Each Regulus control is designed as a `com.google.adk.plugins.BasePlugin`, built on
-ADK's extension contract rather than Spring AOP or bytecode rewriting. The "Today" column
-says what the code does now.
+Each Regulus control is a `com.google.adk.plugins.BasePlugin`, built on ADK's extension contract
+rather than Spring AOP or bytecode rewriting.
 
 | ADK seam | Regulus implementation | Today |
 |---|---|---|
 | Inbound HTTP / Spring SecurityContext | `OidcSecurityContextFilter` → `IdentityAdapter` → `IdentityHolder` (canonical Identity bound before any callback fires) | Implemented |
-| `BeforeAgentCallback` | `RegulusKillSwitchPlugin`, `RegulusDataResidencyPlugin` | Not yet ([#4](https://github.com/esploro-group/regulus/issues/4)) |
-| `BeforeModelCallback` | `RegulusIdentityExpiryGuard` (first), `RegulusPolicyPlugin`, `RegulusPrivacyPlugin` (mutating), `RegulusModelRiskPlugin` | Not yet ([#4](https://github.com/esploro-group/regulus/issues/4)) |
-| `AfterModelCallback` | `RegulusPrivacyPlugin` (re-redact), `RegulusAuditPlugin` (chain-sealed when integrity enabled) | Not yet ([#4](https://github.com/esploro-group/regulus/issues/4)) |
-| `BeforeToolCallback` | `RegulusPolicyPlugin`, `RegulusModelRiskPlugin` (for code executors) | Not yet ([#4](https://github.com/esploro-group/regulus/issues/4)) |
-| `ToolConfirmation` | Kill-switch dual control (Identity-gated), vulnerable-customer HITL, Art. 22 safeguards | Not yet ([#4](https://github.com/esploro-group/regulus/issues/4)) |
+| `beforeRunCallback` | `RegulusKillSwitchPlugin`, `RegulusIdentityExpiryGuard` | Implemented |
+| `beforeAgentCallback` | `RegulusAuditPlugin` (records the start), `RegulusKillSwitchPlugin`, `RegulusDataResidencyPlugin` | Implemented |
+| `beforeModelCallback` | `RegulusKillSwitchPlugin`, `RegulusIdentityExpiryGuard`, `RegulusPolicyPlugin`, `RegulusModelRiskPlugin`, `RegulusPrivacyPlugin` (mutating, last) | Implemented |
+| `afterModelCallback` | `RegulusAuditPlugin` (hash-chained), `RegulusPrivacyPlugin` (re-redact) | Implemented |
+| `beforeToolCallback` | `RegulusKillSwitchPlugin`, `RegulusIdentityExpiryGuard`, `RegulusPolicyPlugin`, `RegulusModelRiskPlugin` (code executors) | Implemented |
+| `afterToolCallback`, error callbacks | `RegulusAuditPlugin` | Implemented |
+| `ToolConfirmation` | Vulnerable-customer and Art. 22 confirmations (`RegulusPolicyPlugin`) | Implemented; identity-gated kill-switch dual control not yet ([#87](https://github.com/esploro-group/regulus/issues/87)) |
 | `EventCompactor` | `RegulusRetentionEventCompactor` (regulation-aware retention) | Implemented |
 | `SessionService` / `MemoryService` / `ArtifactService` | `Regulus*` variants with residency at construction | Implemented |
 | A2A `RemoteA2AAgent` / `AgentExecutor` | `regulus-ai-adk-a2a` envelope with `A2ARequestSigner` (RFC 9421) for cross-org calls | Envelope implemented; signing not yet ([#22](https://github.com/esploro-group/regulus/issues/22)) |
 | `BaseComputer` | `RegulusComplianceBaseComputer` | Implemented |
 
-`ToolConfirmation` is Google's HITL primitive. Regulus' dual control is designed to use
-exactly that mechanism — same shape, no special-case API for users to learn.
+`ToolConfirmation` is Google's HITL primitive. Regulus uses exactly that mechanism when a policy
+needs a human: same shape, no special-case API for users to learn.
+
+## Language support
+
+Regulus is written in Java. Agents in other ADK languages use the same controls through
+`regulus-server`, a local control plane, and a thin plugin that fails closed
+([ADR-013](docs/decisions/ADR-013-multi-language-adk-via-local-control-plane.md)), so every
+language gets the same decisions and one audit chain.
+
+| ADK language | Version tested | How | Status |
+|---|---|---|---|
+| Java | `com.google.adk:google-adk` 2.0.0 (newest 1.x nightly) | In process: `regulus-ai-adk-plugins` | Implemented |
+| Python | `google-adk` 2.16.1 | [`adapters/python`](adapters/python/README.md) → `regulus-server` | Implemented (alpha; not on PyPI) |
+| Go | `google.golang.org/adk/v2` | adapter → `regulus-server` | Open: [#92](https://github.com/esploro-group/regulus/issues/92) |
+| TypeScript | `@google/adk` | adapter → `regulus-server` | Open: [#93](https://github.com/esploro-group/regulus/issues/93) |
+
+See [Other ADK languages](documentation/docs/getting-started/other-languages.md) to run the
+server and the Python example.
 
 ## Distribution
 
@@ -320,12 +364,22 @@ labelled [`good first issue`](https://github.com/esploro-group/regulus/issues?q=
 New controls ship as `BasePlugin` implementations; compliance docs follow the
 [regtech-explainer template](docs/decisions/ADR-009-regtech-as-product-docs.md).
 
+## Further reading
+
+[*Governed by Design*](https://github.com/esploro-group/governed-by-design) is an open book series from Esploro Group Press on building compliant AI agents in financial services. These chapters discuss the problems this project addresses:
+
+- *Architecture & Strategy*, Chapter 8: [Resilience and Kill Switch Architecture](https://esploro-group.github.io/governed-by-design/architecture/arc-8/)
+- *Architecture & Strategy*, Chapter 11: [Observability Architecture](https://esploro-group.github.io/governed-by-design/architecture/arc-11/)
+- *Implementation & Operations*, Chapter 16: [Observability Implementation](https://esploro-group.github.io/governed-by-design/implementation/imp-16/)
+
+The book's [tools page](https://esploro-group.github.io/governed-by-design/tools/) lists this project next to open-source alternatives.
+
 <!-- contributors:start -->
 ## Contributors
 
 Thank you to everyone who has contributed:
 
-<a href="https://github.com/alvarotechdev" title="alvarotechdev"><img src="https://github.com/alvarotechdev.png?size=96" width="48" height="48" alt="alvarotechdev"></a> <a href="https://github.com/BernardoCarvajal" title="BernardoCarvajal"><img src="https://github.com/BernardoCarvajal.png?size=96" width="48" height="48" alt="BernardoCarvajal"></a>
+<a href="https://github.com/alvarotechdev" title="alvarotechdev"><img src="https://github.com/alvarotechdev.png?size=96" width="48" height="48" alt="alvarotechdev"></a> <a href="https://github.com/BernardoCarvajal" title="BernardoCarvajal"><img src="https://github.com/BernardoCarvajal.png?size=96" width="48" height="48" alt="BernardoCarvajal"></a> <a href="https://github.com/kindragos" title="kindragos"><img src="https://github.com/kindragos.png?size=96" width="48" height="48" alt="kindragos"></a> <a href="https://github.com/raeedawer" title="raeedawer"><img src="https://github.com/raeedawer.png?size=96" width="48" height="48" alt="raeedawer"></a> <a href="https://github.com/jay23606" title="jay23606"><img src="https://github.com/jay23606.png?size=96" width="48" height="48" alt="jay23606"></a> <a href="https://github.com/MarioZhang420" title="MarioZhang420"><img src="https://github.com/MarioZhang420.png?size=96" width="48" height="48" alt="MarioZhang420"></a> <a href="https://github.com/jayoss152" title="jayoss152"><img src="https://github.com/jayoss152.png?size=96" width="48" height="48" alt="jayoss152"></a> <a href="https://github.com/Aschenbath" title="Aschenbath"><img src="https://github.com/Aschenbath.png?size=96" width="48" height="48" alt="Aschenbath"></a> <a href="https://github.com/Moaz-Khur" title="Moaz-Khur"><img src="https://github.com/Moaz-Khur.png?size=96" width="48" height="48" alt="Moaz-Khur"></a>
 
 Want to join them? Pick a [good first issue](https://github.com/esploro-group/regulus/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22+no%3Aassignee), comment to claim it, and see [CONTRIBUTING.md](CONTRIBUTING.md).
 <!-- contributors:end -->

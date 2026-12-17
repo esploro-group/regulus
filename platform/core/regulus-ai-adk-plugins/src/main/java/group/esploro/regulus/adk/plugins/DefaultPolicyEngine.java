@@ -2,6 +2,7 @@ package group.esploro.regulus.adk.plugins;
 
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ControlBinding;
+import group.esploro.regulus.policy.model.PolicyContext;
 
 final class DefaultPolicyEngine {
 
@@ -11,7 +12,7 @@ final class DefaultPolicyEngine {
         for (ControlBinding binding : profile.controls()) {
             switch (binding.mechanism()) {
                 case "purpose-binding" -> {
-                    if (context.purposeCode() == null || context.purposeCode().isBlank()) {
+                    if (context.getPurposeCode().filter(code -> !code.isBlank()).isEmpty()) {
                         return new PolicyDecision.Block(
                                 "missing_purpose",
                                 "Purpose code is required under " + profile.displayName(),
@@ -19,15 +20,15 @@ final class DefaultPolicyEngine {
                     }
                 }
                 case "automated-decisions-safeguards" -> {
-                    if ("model".equals(context.targetKind())
-                            && "true".equals(context.attributes().getOrDefault("automated_legal_effect", "false"))) {
+                    if ("model".equals(attribute(context, PolicyDecider.TARGET_KIND))
+                            && "true".equals(attribute(context, "automated_legal_effect"))) {
                         return new PolicyDecision.RequireConfirmation(
                                 "art_22_safeguard",
                                 "Automated decision with legal effect requires human intervention (" + binding.clause() + ")");
                     }
                 }
                 case "vulnerable-customer-handling" -> {
-                    if ("true".equals(context.attributes().getOrDefault("vulnerable_customer", "false"))) {
+                    if ("true".equals(attribute(context, "vulnerable_customer"))) {
                         return new PolicyDecision.RequireConfirmation(
                                 "vulnerable_customer",
                                 "Enhanced HITL required for vulnerable customer interactions (" + binding.clause() + ")");
@@ -37,5 +38,10 @@ final class DefaultPolicyEngine {
             }
         }
         return PolicyDecision.ALLOW;
+    }
+
+    private static String attribute(PolicyContext context, String key) {
+        Object value = context.getAttributes().get(key);
+        return value == null ? null : value.toString();
     }
 }

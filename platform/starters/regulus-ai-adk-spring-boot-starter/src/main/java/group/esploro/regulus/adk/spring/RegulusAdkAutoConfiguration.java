@@ -1,13 +1,22 @@
 package group.esploro.regulus.adk.spring;
 
+import com.google.adk.agents.BaseAgent;
+import com.google.adk.artifacts.BaseArtifactService;
+import com.google.adk.artifacts.InMemoryArtifactService;
+import com.google.adk.memory.BaseMemoryService;
+import com.google.adk.runner.Runner;
+import com.google.adk.sessions.BaseSessionService;
+import com.google.adk.sessions.InMemorySessionService;
 import group.esploro.regulus.adk.plugins.AuditSink;
 import group.esploro.regulus.adk.plugins.RegulusAuditPlugin;
 import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
 import group.esploro.regulus.adk.plugins.RegulusGovernanceEvidencePlugin;
 import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin;
+import group.esploro.regulus.adk.plugins.RegulusPlugins;
 import group.esploro.regulus.adk.plugins.RegulusPolicyPlugin;
 import group.esploro.regulus.adk.plugins.RegulusPrivacyPlugin;
+import group.esploro.regulus.adk.plugins.guard.RegulusIdentityExpiryGuard;
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
 import group.esploro.regulus.compliance.ResidencyPolicy;
@@ -20,12 +29,15 @@ import group.esploro.regulus.grc.adapter.OneTrustAiGovernanceAdapter;
 import group.esploro.regulus.grc.adapter.ServiceNowIrmAdapter;
 import group.esploro.regulus.grc.adapter.StdoutAdapter;
 import group.esploro.regulus.grc.adapter.WebhookAdapter;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
@@ -36,9 +48,12 @@ import java.util.Set;
  * {@link RegulusAdkProperties}. Each bean is {@code @ConditionalOnMissingBean}
  * so the user can override any single piece without losing the rest.
  *
- * <p>The plugins land on the {@code App.builder()} via the
- * {@code RegulusAppCustomizer} that the consuming code can inject, or via
- * the optional {@code RegulusAdkApp} convenience class.
+ * <p>The plugins are collected, in the order documented on {@link RegulusPlugins}, into a
+ * {@link RegulusPlugins} bean. If the application defines a {@link BaseAgent} bean and no
+ * {@link Runner} bean, this configuration also creates the {@code Runner} with the plugins
+ * registered, using the application's {@link BaseSessionService}, {@link BaseArtifactService} and
+ * {@link BaseMemoryService} beans when present and in-memory services otherwise. Applications
+ * that build their own {@code Runner} pass {@code regulusPlugins.asList()} to it.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(RegulusAdkProperties.class)
@@ -78,8 +93,10 @@ public class RegulusAdkAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public AuditSink regulusAuditSink(RegulusAdkProperties props) {
-        return switch (props.getAdk().getAudit().getSink()) {
-            case "kafka" -> AuditSink.kafka(props.getAdk().getAudit().getKafkaTopic());
+        RegulusAdkProperties.Audit audit = props.getAdk().getAudit();
+        return switch (audit.getSink()) {
+            case "kafka" -> AuditSink.kafka(audit.getKafkaTopic());
+            case "jsonl" -> AuditSink.jsonl(Path.of(audit.getFile()));
             default      -> AuditSink.stdout();
         };
     }
@@ -105,8 +122,12 @@ public class RegulusAdkAutoConfiguration {
                 ? profile.residency().allowedRegions()
                 : Set.copyOf(props.getAdk().getResidency().getAllowedRegions());
         boolean cmek = props.getAdk().getResidency().isRequireCmek() || profile.residency().requireCmek();
-        return RegulusDataResidencyPlugin.fromPolicy(new ResidencyPolicy(
+        RegulusDataResidencyPlugin plugin = RegulusDataResidencyPlugin.fromPolicy(new ResidencyPolicy(
                 allowed, cmek, profile.residency().crossBorderTransfer()));
+        // The session service's location is the deployment region; one outside the allowlist
+        // stops the application from starting (fail-closed).
+        String location = props.getAdk().getSessionService().getLocation();
+        return location == null || location.isBlank() ? plugin : plugin.withDeploymentRegion(location);
     }
 
     @Bean
@@ -115,6 +136,61 @@ public class RegulusAdkAutoConfiguration {
         RegulusModelRiskPlugin.Tier tier =
                 RegulusModelRiskPlugin.Tier.valueOf(props.getAdk().getModelRisk().getTenantTier());
         return RegulusModelRiskPlugin.tier(tier);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public RegulusIdentityExpiryGuard regulusIdentityExpiryGuard() {
+        return new RegulusIdentityExpiryGuard();
+    }
+
+    /** All Regulus plugins, in the order documented on {@link RegulusPlugins}. */
+    @Bean
+    @ConditionalOnMissingBean
+    public RegulusPlugins regulusPlugins(ComplianceProfile profile,
+                                         RegulusAuditPlugin audit,
+                                         ObjectProvider<RegulusKillSwitchPlugin> killSwitch,
+                                         ObjectProvider<RegulusIdentityExpiryGuard> identityExpiry,
+                                         ObjectProvider<RegulusDataResidencyPlugin> residency,
+                                         ObjectProvider<RegulusPolicyPlugin> policy,
+                                         ObjectProvider<RegulusModelRiskPlugin> modelRisk,
+                                         ObjectProvider<RegulusPrivacyPlugin> privacy,
+                                         ObjectProvider<RegulusGovernanceEvidencePlugin> governance) {
+        RegulusPlugins.Builder b = RegulusPlugins.builder(profile)
+                .audit(audit)
+                .killSwitch(killSwitch.getIfAvailable())
+                .identityExpiry(identityExpiry.getIfAvailable())
+                .residency(residency.getIfAvailable())
+                .policy(policy.getIfAvailable())
+                .modelRisk(modelRisk.getIfAvailable())
+                .privacy(privacy.getIfAvailable());
+        RegulusGovernanceEvidencePlugin evidence = governance.getIfAvailable();
+        if (evidence != null) b.add(evidence);
+        return b.build();
+    }
+
+    /**
+     * An ADK {@code Runner} for the application's agent with the Regulus plugins registered.
+     * Created only when the application defines a {@link BaseAgent} bean and no {@link Runner}.
+     */
+    @Bean
+    @ConditionalOnBean(BaseAgent.class)
+    @ConditionalOnMissingBean(Runner.class)
+    public Runner regulusAdkRunner(BaseAgent agent,
+                                   RegulusPlugins plugins,
+                                   RegulusAdkProperties props,
+                                   ObjectProvider<BaseSessionService> sessions,
+                                   ObjectProvider<BaseArtifactService> artifacts,
+                                   ObjectProvider<BaseMemoryService> memory) {
+        Runner.Builder b = Runner.builder()
+                .agent(agent)
+                .appName(props.getAdk().getName())
+                .sessionService(sessions.getIfAvailable(InMemorySessionService::new))
+                .artifactService(artifacts.getIfAvailable(InMemoryArtifactService::new))
+                .plugins(plugins.asList());
+        BaseMemoryService m = memory.getIfAvailable();
+        if (m != null) b.memoryService(m);
+        return b.build();
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -177,9 +253,11 @@ public class RegulusAdkAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public RegulusGovernanceEvidencePlugin regulusGovernanceEvidencePlugin(
-            GovernanceFramework framework,
+            ObjectProvider<GovernanceFramework> frameworkProvider,
             List<GrcEvidenceAdapter> adapters,
             AuditSink auditSink) {
+        // Governance is optional: with no frameworks configured the framework bean is null.
+        GovernanceFramework framework = frameworkProvider.getIfAvailable();
         if (framework == null || adapters.isEmpty()) {
             return null; // No governance configured + no adapters => no plugin.
         }

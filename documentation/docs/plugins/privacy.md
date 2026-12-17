@@ -1,11 +1,12 @@
 # RegulusPrivacyPlugin
 
-!!! warning "Status: not wired into ADK yet"
-    This page describes the intended behaviour. Today the plugin class exists and
-    holds its configuration, but it does not override any ADK callback, and nothing
-    registers it with an ADK `Runner`, so it has no effect on an agent yet. The
-    decision logic it will call is implemented and unit-tested. Tracked in
-    [#4](https://github.com/esploro-group/regulus/issues/4); see [Project status](../status.md).
+!!! note "Status: runs inside ADK"
+    The plugin runs in `beforeModelCallback`, where it rewrites every text part of the request in
+    place, and in `afterModelCallback`, where it redacts the reply. Tokens such as `<NINO_1>`
+    are numbered consistently within a request, and only counts per pattern reach the audit
+    trail. Not yet: PII in tool results that go back to the model
+    ([#94](https://github.com/esploro-group/regulus/issues/94)), and one pattern catalogue shared with the privacy filter
+    ([#47](https://github.com/esploro-group/regulus/issues/47)). See [Project status](../status.md).
 
 ## In one sentence
 

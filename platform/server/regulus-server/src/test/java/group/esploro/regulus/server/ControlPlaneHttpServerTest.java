@@ -1,0 +1,192 @@
+package group.esploro.regulus.server;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import group.esploro.regulus.adk.plugins.RegulusPlugins;
+import group.esploro.regulus.compliance.ComplianceProfiles;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ControlPlaneHttpServerTest {
+
+    static final String TOKEN = "test-token";
+
+    final List<Map<String, Object>> audit = Collections.synchronizedList(new ArrayList<>());
+    final HttpClient client = HttpClient.newHttpClient();
+    ControlPlaneHttpServer server;
+
+    @BeforeEach
+    void start() throws Exception {
+        RegulusPlugins plugins = RegulusPlugins.builder(ComplianceProfiles.compose(List.of("uk-gdpr", "fca-sysc")))
+                .auditSink(audit::add)
+                .build();
+        server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
+        server.start();
+    }
+
+    @AfterEach
+    void stop() {
+        server.close();
+    }
+
+    static final Map<String, Object> CONTEXT = Map.of(
+            "app_name", "bank", "agent_name", "assistant", "tenant_id", "acme", "user_id", "u1",
+            "session_id", "s1", "invocation_id", "inv-1", "purpose_code", "account-servicing",
+            "region", "europe-west2");
+
+    @Test
+    void healthNeedsNoTokenAndListsTheControlsInOrder() throws Exception {
+        HttpResponse<String> r = send("GET", "/v1/health", null, null);
+        assertThat(r.statusCode()).isEqualTo(200);
+        Map<String, Object> body = json(r);
+        assertThat(body.get("status")).isEqualTo("ok");
+        assertThat(body.get("controls")).isEqualTo(RegulusPlugins.ORDER);
+    }
+
+    @Test
+    void everyOtherEndpointNeedsTheToken() throws Exception {
+        assertThat(send("POST", "/v1/check", Map.of("phase", "run", "context", CONTEXT), null).statusCode())
+                .isEqualTo(401);
+        assertThat(send("POST", "/v1/check", Map.of("phase", "run", "context", CONTEXT), "wrong").statusCode())
+                .isEqualTo(401);
+        assertThat(send("GET", "/v1/kill-switch/global", null, null).statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void aModelCallIsRedactedAndAuditedOnTheChain() throws Exception {
+        Map<String, Object> r = check(Map.of("phase", "model", "context", CONTEXT, "target", "gemini-2.5-flash",
+                "texts", List.of("My NINO is AB123456C, mail me at jo@example.com")));
+        assertThat(r.get("decision")).isEqualTo("allow");
+        assertThat(r.get("texts")).isEqualTo(List.of("My NINO is <NINO_1>, mail me at <EMAIL_1>"));
+        assertThat(r.get("redactions")).isEqualTo(Map.of("NINO", 1, "EMAIL", 1));
+        assertThat(((Map<?, ?>) r.get("audit")).containsKey("event_hash")).isTrue();
+        assertThat(audit).anySatisfy(e -> assertThat(e.get("type")).isEqualTo("PRIVACY_REDACTION"));
+    }
+
+    @Test
+    void theSameDecisionsAsTheJavaPlugins() throws Exception {
+        Map<String, Object> noPurpose = new java.util.HashMap<>(CONTEXT);
+        noPurpose.remove("purpose_code");
+        Map<String, Object> r = check(Map.of("phase", "model", "context", noPurpose, "target", "gemini-2.5-flash",
+                "texts", List.of("hi")));
+        assertThat(r).containsEntry("decision", "block").containsEntry("control", "regulus-policy")
+                .containsEntry("code", "missing_purpose");
+        assertThat((String) r.get("message")).startsWith("Regulus blocked this call");
+
+        Map<String, Object> abroad = new java.util.HashMap<>(CONTEXT);
+        abroad.put("region", "us-central1");
+        assertThat(check(Map.of("phase", "agent", "context", abroad, "target", "assistant")))
+                .containsEntry("decision", "block").containsEntry("code", "residency_violation");
+
+        Map<String, Object> expired = new java.util.HashMap<>(CONTEXT);
+        expired.put("identity_expires_at", "1970-01-01T00:00:00Z");
+        assertThat(check(Map.of("phase", "tool", "context", expired, "target", "getBalance")))
+                .containsEntry("decision", "block").containsEntry("control", "regulus-identity-expiry");
+
+        assertThat(check(Map.of("phase", "model", "context", CONTEXT, "target", "gemini-2.5-pro",
+                "texts", List.of("hi"))))
+                .as("REGULATED is above the STANDARD ceiling")
+                .containsEntry("decision", "block").containsEntry("control", "regulus-model-risk");
+    }
+
+    @Test
+    void theKillSwitchNeedsTwoOperatorsToLift() throws Exception {
+        assertThat(json(send("POST", "/v1/kill-switch/tenant:acme/activate",
+                Map.of("operator", "alice", "reason", "incident"), TOKEN))).containsEntry("active", true);
+        assertThat(check(Map.of("phase", "run", "context", CONTEXT)))
+                .containsEntry("decision", "halt").containsEntry("code", "kill_switch_active");
+
+        assertThat(json(send("POST", "/v1/kill-switch/tenant:acme/deactivate", Map.of("operator", "alice"), TOKEN)))
+                .containsEntry("active", true).containsEntry("pending_confirmation", true);
+        assertThat(send("POST", "/v1/kill-switch/tenant:acme/confirm", Map.of("operator", "alice"), TOKEN)
+                .statusCode()).as("the requester cannot confirm").isEqualTo(409);
+        assertThat(json(send("POST", "/v1/kill-switch/tenant:acme/confirm", Map.of("operator", "bob"), TOKEN)))
+                .containsEntry("active", false);
+        assertThat(check(Map.of("phase", "run", "context", CONTEXT))).containsEntry("decision", "allow");
+    }
+
+    @Test
+    void theKillSwitchCannotBeChangedWithoutAToken() throws Exception {
+        RegulusPlugins plugins = RegulusPlugins.builder(ComplianceProfiles.byId("uk-gdpr")).auditSink(e -> {}).build();
+        try (ControlPlaneHttpServer open = ControlPlaneHttpServer.of(plugins, 0, null)) {
+            open.start();
+            HttpResponse<String> r = client.send(HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + open.port() + "/v1/kill-switch/global/activate"))
+                    .POST(HttpRequest.BodyPublishers.ofString("{\"operator\":\"mallory\"}")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(r.statusCode()).isEqualTo(403);
+        }
+    }
+
+    @Test
+    void actionsAreAppendedToTheSameChain() throws Exception {
+        Map<String, Object> first = json(send("POST", "/v1/audit/events", Map.of("context", CONTEXT,
+                "type", "agent_invocation", "operation", "agent.start", "resource", "assistant"), TOKEN));
+        Map<String, Object> second = json(send("POST", "/v1/audit/events", Map.of("context", CONTEXT,
+                "type", "llm_call", "operation", "model.call", "resource", "gemini-2.5-flash"), TOKEN));
+        assertThat(((Number) second.get("chain_index")).longValue())
+                .isEqualTo(((Number) first.get("chain_index")).longValue() + 1);
+        assertThat(second.get("prev_event_hash")).isEqualTo(first.get("event_hash"));
+    }
+
+    @Test
+    void badInputIsA400NotAnAllow() throws Exception {
+        assertThat(send("POST", "/v1/check", Map.of("phase", "teleport", "context", CONTEXT), TOKEN).statusCode())
+                .isEqualTo(400);
+        assertThat(sendRaw("POST", "/v1/check", "{not json", TOKEN).statusCode()).isEqualTo(400);
+        assertThat(send("GET", "/v1/check", null, TOKEN).statusCode()).isEqualTo(400);
+        assertThat(send("GET", "/v1/nope", null, TOKEN).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void theOpenApiDocumentDescribesTheRoutesTheServerHas() throws Exception {
+        HttpResponse<String> r = send("GET", "/v1/openapi.yaml", null, null);
+        assertThat(r.statusCode()).isEqualTo(200);
+        Map<String, Object> doc = new Yaml().load(r.body());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> paths = (Map<String, Object>) doc.get("paths");
+        assertThat(paths.keySet()).containsExactlyInAnyOrder("/v1/health", "/v1/openapi.yaml", "/v1/check",
+                "/v1/audit/events", "/v1/kill-switch/{scope}", "/v1/kill-switch/{scope}/activate",
+                "/v1/kill-switch/{scope}/deactivate", "/v1/kill-switch/{scope}/confirm");
+        try (InputStream in = getClass().getResourceAsStream("/openapi.yaml")) {
+            assertThat(new String(in.readAllBytes())).isEqualTo(r.body());
+        }
+    }
+
+    // ── helpers ──
+
+    Map<String, Object> check(Map<String, Object> body) throws Exception {
+        HttpResponse<String> r = send("POST", "/v1/check", body, TOKEN);
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(200);
+        return json(r);
+    }
+
+    HttpResponse<String> send(String method, String path, Object body, String token) throws Exception {
+        return sendRaw(method, path, body == null ? null : ControlPlaneHttpServer.JSON.writeValueAsString(body), token);
+    }
+
+    HttpResponse<String> sendRaw(String method, String path, String body, String token) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path))
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body))
+                .header("Content-Type", "application/json");
+        if (token != null) b.header("Authorization", "Bearer " + token);
+        return client.send(b.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    static Map<String, Object> json(HttpResponse<String> r) throws Exception {
+        return ControlPlaneHttpServer.JSON.readValue(r.body(), new TypeReference<>() {});
+    }
+}

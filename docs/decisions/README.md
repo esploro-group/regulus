@@ -27,6 +27,7 @@ An ADR is a short document that captures an important architectural decision alo
 | [ADR-010](./ADR-010-ai-governance-framework-integration-model.md) | AI Governance Framework Integration Model | Accepted | 2026-05-12 |
 | [ADR-011](./ADR-011-grc-integration-via-pluggable-adapters.md) | GRC Integration via Pluggable Adapters | Accepted | 2026-05-13 |
 | [ADR-012](./ADR-012-three-lines-of-defence-operating-model.md) | Three Lines of Defence Operating Model | Accepted | 2026-05-13 |
+| [ADR-013](./ADR-013-multi-language-adk-via-local-control-plane.md) | Other ADK Languages through a Local Control Plane | Accepted | 2026-12-16 |
 
 ## ADR Template
 
