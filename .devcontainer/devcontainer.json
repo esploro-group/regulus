@@ -1,11 +1,9 @@
 {
   "name": "Regulus Platform",
-  "image": "mcr.microsoft.com/devcontainers/java:17-bullseye",
+  "image": "mcr.microsoft.com/devcontainers/java:21",
   "features": {
     "ghcr.io/devcontainers/features/java:1": {
-      "version": "17",
-      "installGradle": "true",
-      "gradleVersion": "8.5"
+      "version": "21"
     },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/git:1": {}
@@ -38,7 +36,6 @@
     "source=${localWorkspaceFolder}/.gradle-cache,target=/home/vscode/.gradle,type=bind,consistency=cached"
   ],
   "containerEnv": {
-    "JAVA_HOME": "/usr/lib/jvm/msopenjdk-current",
     "GRADLE_USER_HOME": "/home/vscode/.gradle"
   }
 }
