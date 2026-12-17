@@ -134,7 +134,11 @@ public final class ReliableEvidenceDelivery implements GrcEvidenceAdapter, AutoC
             return Optional.empty();
         }
         try {
-            return Optional.of(attempt(entry, attempt));
+            // A drain can be working from a listing taken before the entry was delivered; only
+            // send evidence that is still pending (the file outbox answers with one stat).
+            return outbox.isPending(entry.id())
+                    ? Optional.of(attempt(entry, attempt))
+                    : Optional.empty();
         } finally {
             inFlight.remove(entry.id());
         }

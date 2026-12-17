@@ -89,6 +89,19 @@ class FileEvidenceOutboxTest {
     }
 
     @Test
+    void isPendingReflectsThePendingFile() {
+        FileEvidenceOutbox outbox = new FileEvidenceOutbox(root, clock);
+        String id = outbox.store(envelope("EV-1"));
+
+        assertThat(outbox.isPending(id)).isTrue();
+
+        outbox.markDelivered(id);
+
+        assertThat(outbox.isPending(id)).isFalse();
+        assertThat(outbox.isPending("missing-id")).isFalse();
+    }
+
+    @Test
     void rescheduleMarkDeliveredAndDeadLetterAreNoOpsWhenThePendingFileIsGone() {
         FileEvidenceOutbox outbox = new FileEvidenceOutbox(root, clock);
 

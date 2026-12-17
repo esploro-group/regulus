@@ -274,6 +274,20 @@ class ReliableEvidenceDeliveryTest {
     }
 
     @Test
+    void aDrainWithAListingTakenBeforeDeliveryDoesNotResendTheEntry() {
+        RecordingAdapter receiver = new RecordingAdapter("servicenow-irm");
+        StaleListingOutbox outbox = new StaleListingOutbox(outbox());
+        ReliableEvidenceDelivery delivery = new ReliableEvidenceDelivery(
+                receiver, outbox, fastPolicy, clock, null);
+
+        delivery.emit(FileEvidenceOutboxTest.envelope("EV-1"));  // stored, listed by the drain, delivered
+        delivery.drain();                                        // the stale listing still names EV-1
+
+        assertThat(receiver.attempts()).isEqualTo(1);
+        assertThat(outbox().pending()).isEmpty();
+    }
+
+    @Test
     void severalOutagesDeliverEveryEventOnceReceiverIsBack() {
         // flaky receiver: fails the first two calls, then accepts everything
         RecordingAdapter receiver = new RecordingAdapter("webhook");
@@ -294,6 +308,57 @@ class ReliableEvidenceDeliveryTest {
         assertThat(receiver.delivered).hasSize(3);
         assertThat(outbox().pending()).isEmpty();
         assertThat(outbox().deadLetters()).isEmpty();
+    }
+
+    /**
+     * Serves the pending list captured right after {@code store}, like a drain that listed an
+     * entry before emit's own attempt finished. Every other call goes to the real outbox.
+     */
+    private static final class StaleListingOutbox implements EvidenceOutbox {
+
+        private final EvidenceOutbox delegate;
+        private List<OutboxEntry> listing;
+
+        StaleListingOutbox(EvidenceOutbox delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public String store(GrcEvidenceEnvelope envelope) {
+            String id = delegate.store(envelope);
+            listing = delegate.pending();
+            return id;
+        }
+
+        @Override
+        public List<OutboxEntry> pending() {
+            return listing == null ? delegate.pending() : listing;
+        }
+
+        @Override
+        public boolean isPending(String id) {
+            return delegate.isPending(id);
+        }
+
+        @Override
+        public void reschedule(String id, int attempts, Instant nextAttemptAt) {
+            delegate.reschedule(id, attempts, nextAttemptAt);
+        }
+
+        @Override
+        public void markDelivered(String id) {
+            delegate.markDelivered(id);
+        }
+
+        @Override
+        public void markDeadLettered(String id, int attempts, String reason) {
+            delegate.markDeadLettered(id, attempts, reason);
+        }
+
+        @Override
+        public List<DeadLetter> deadLetters() {
+            return delegate.deadLetters();
+        }
     }
 
     /** A stub receiver that records what was delivered and replays queued failures first. */

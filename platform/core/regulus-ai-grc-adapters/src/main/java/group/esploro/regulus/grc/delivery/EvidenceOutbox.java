@@ -22,6 +22,12 @@ public interface EvidenceOutbox {
     /** Entries not yet delivered or dead-lettered, oldest first. */
     List<OutboxEntry> pending();
 
+    /**
+     * Whether the entry is still waiting for delivery. A drain may hold a {@link #pending()}
+     * listing taken before another thread delivered the entry; this check closes that window.
+     */
+    boolean isPending(String id);
+
     /** Records a failed attempt and the next time it is due. */
     void reschedule(String id, int attempts, Instant nextAttemptAt);
 

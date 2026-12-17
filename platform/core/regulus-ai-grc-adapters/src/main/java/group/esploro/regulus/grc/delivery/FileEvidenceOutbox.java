@@ -78,6 +78,11 @@ public final class FileEvidenceOutbox implements EvidenceOutbox {
     }
 
     @Override
+    public boolean isPending(String id) {
+        return Files.exists(pendingDir.resolve(id + JSON));
+    }
+
+    @Override
     public void reschedule(String id, int attempts, Instant nextAttemptAt) {
         Path file = pendingDir.resolve(id + JSON);
         if (!Files.exists(file)) {
