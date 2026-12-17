@@ -1,0 +1,168 @@
+# Control-plane API (`v1`)
+
+The Regulus control plane is an HTTP API for running the Java Regulus
+controls from an ADK agent in **any language**. `regulus-server serve` runs
+the kill switch, identity-expiry check, data-residency check, policy engine,
+model-risk tiering, PII redaction and the hash-chained audit trail behind
+this API. Language adapters (for example
+[Python](../getting-started/other-languages.md)) call it from their ADK
+plugin callbacks, so every language gets the same decisions and one audit
+chain.
+
+The machine-readable contract is the OpenAPI 3.1 document at
+`platform/server/regulus-server/src/main/resources/openapi.yaml`, also served
+by the running server at `GET /v1/openapi.yaml`. This page is a human-readable
+summary of that document; the OpenAPI file is authoritative.
+
+## Base URL and authentication
+
+Default base URL: `http://127.0.0.1:8787`.
+
+All JSON uses `snake_case`. When a token is configured (`--token` or
+`REGULUS_SERVER_TOKEN`), every endpoint except `/v1/health` and
+`/v1/openapi.yaml` requires:
+
+```
+Authorization: Bearer <token>
+```
+
+## Fail-closed rule for adapters
+
+**Adapters must fail closed.** If the server cannot be reached, or answers
+with anything other than `200`, treat the call as blocked. A `200` response
+does not itself mean the call is allowed — inspect `decision` in the body
+(see below). Network errors, timeouts, `4xx`/`5xx` and malformed bodies all
+mean "do not run the model/tool".
+
+## Endpoints
+
+### `GET /v1/health`
+
+Liveness and the controls the server runs, in order. No authentication.
+
+Returns `200` with `Health`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | string | Always `"ok"` when the server is up. |
+| `version` | string | Server version. |
+| `profile` | string | The composed compliance profile id. |
+| `controls` | string[] | Control names, in the order they run. |
+
+### `GET /v1/openapi.yaml`
+
+This document, as `application/yaml`. No authentication.
+
+### `POST /v1/check`
+
+Run the controls for one step of an agent run. This is the primary endpoint.
+The first control that does not allow the call wins, and the decision is
+recorded on the audit chain.
+
+Request body (`CheckRequest`):
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `phase` | enum | yes | One of `run`, `agent`, `model`, `tool`, `model_output`. |
+| `context` | `CallContext` | yes | Who is calling and why (see below). |
+| `target` | string | no | Model id (`model`, `model_output`), tool name (`tool`) or agent name (`agent`). |
+| `texts` | string[] | no | Text parts to redact (`model`, `model_output`). |
+| `confirmation` | enum | no | `none` (default), `confirmed` or `declined`; for `tool`, the human's answer to an earlier `require_confirmation`. |
+
+Controls run per phase:
+
+| Phase | Controls |
+|---|---|
+| `run` | kill switch |
+| `agent` | kill switch, data residency |
+| `model` | kill switch, identity expiry, policy, model risk, PII redaction of `texts` |
+| `tool` | kill switch, identity expiry, policy (with confirmation) |
+| `model_output` | PII redaction of `texts` |
+
+For `model` and `model_output`, send every text part in `texts`; when the
+decision is `allow`, replace the parts with the returned `texts` (same order
+and length).
+
+Response `200` with `CheckResponse`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `decision` | enum | `allow`, `block`, `require_confirmation` or `halt`. |
+| `control` | string | The control that decided, e.g. `regulus-policy`. |
+| `code` | string | Stable reason code, e.g. `missing_purpose`. |
+| `reason`, `clause`, `message` | string | Human-readable reason, regulation clause, and refusal text to show the model/user when not allowed. |
+| `texts` | string[] | Redacted text parts (when applicable). |
+| `redactions` | object | Redaction counts by pattern name. |
+| `audit` | `AuditRef` | Where the decision sits on the audit chain. |
+
+Decision semantics:
+
+- `allow` — proceed; for text phases, use the returned `texts`.
+- `block` — refuse this call and carry on with the run.
+- `require_confirmation` — ask a human via ADK tool confirmation, then call
+  `/v1/check` again with `confirmation: confirmed` or `declined`.
+- `halt` — refuse and end the invocation.
+
+### `POST /v1/audit/events`
+
+Append something the agent did (agent start, model call, tool call, error) to
+the audit chain. Request body (`AuditEventRequest`): `type` (enum, required),
+`operation` (string, required, e.g. `model.call`), optional `context`,
+`resource`, `outcome` (`success`/`failure`/`blocked`/`partial`, default
+`success`), `message` and `details` (arbitrary object). Returns `200` with
+an `AuditRef`.
+
+`AuditRef` locates the event on the chain:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `chain_index` | integer | Zero-based position. |
+| `event_hash` | string | This event's SHA-256 hash. |
+| `prev_event_hash` | string | Previous event's hash. |
+
+### Kill switch: `/v1/kill-switch/{scope}` and sub-paths
+
+`scope` is `global`, `app:<app_name>`, `tenant:<tenant_id>` or
+`agent:<agent_name>` (URL-encode the colon if your client needs to).
+
+| Method + path | Purpose | Success body |
+|---|---|---|
+| `GET /v1/kill-switch/{scope}` | Whether the switch is active. | `KillSwitchState` |
+| `POST /v1/kill-switch/{scope}/activate` | Stop every agent run in the scope. One operator is enough. | `KillSwitchState` (`active: true`) |
+| `POST /v1/kill-switch/{scope}/deactivate` | Ask to lift the switch. | `KillSwitchState`; `pending_confirmation` says whether a second operator is needed |
+| `POST /v1/kill-switch/{scope}/confirm` | Confirm a pending deactivation by a **different** operator. | `KillSwitchState` (`active: false`) |
+
+The operator endpoints take an `Operator` body: `operator` (string,
+required) and optional `reason`. `KillSwitchState` has `scope` (string),
+`active` (boolean) and `pending_confirmation` (boolean). Deactivation is
+dual-controlled — the confirming operator must differ from the requester.
+
+## `CallContext`
+
+`CallContext` carries who is calling and why. Adapters fill it from the ADK
+session and session state (the `regulus.*` keys), exactly as the Java plugins
+do. All fields are optional strings except the timestamp:
+
+| Field | Source |
+|---|---|
+| `app_name`, `agent_name`, `user_id`, `session_id`, `invocation_id` | ADK session |
+| `tenant_id` | Session / identity |
+| `purpose_code` | Session state `regulus.purpose_code` |
+| `subject_id` | Session state `regulus.subject_id` |
+| `region` | Session state `regulus.region` |
+| `identity_expires_at` | Session state `regulus.identity.expires_at` (date-time). Send `1970-01-01T00:00:00Z` if it cannot be parsed, so the call fails closed. |
+| `attributes` | Session state under `regulus.attr.`, without the prefix |
+
+## Error codes
+
+Errors share one shape: `{ "error": <code>, "message": <string> }`. Adapters
+treat any error as a block.
+
+| HTTP | `error` code | Meaning |
+|---|---|---|
+| 400 | `bad_request` | Malformed or missing input. |
+| 401 | `unauthorized` | Missing or invalid bearer token. |
+| 403 | `forbidden` | Operator not allowed (e.g. same operator confirming a deactivation). |
+| 404 | `not_found` | Unknown scope for a kill-switch operation. |
+| 409 | `conflict` | State conflict (e.g. no pending deactivation to confirm). |
+| 503 | `unavailable` | A control dependency is unavailable — fail closed. |
