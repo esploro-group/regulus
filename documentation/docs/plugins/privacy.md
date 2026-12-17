@@ -35,6 +35,34 @@ The plugin hooks two callbacks:
 Built-in patterns: NINO, IBAN, BIC, UK sort code, UK bank account number,
 UK postcode, email, NHS Number. Add custom patterns via the builder.
 
+### What each built-in pattern matches
+
+The table below states, for each built-in pattern, the identifier shape it is
+meant to catch, the standard the format comes from, and the known misses.
+Patterns are regular expressions, not validating parsers: they recognise a
+shape, not necessarily a *valid* identifier. Where a check digit or a
+country-specific rule is not enforced, that is called out explicitly so an
+auditor knows what "redacted" does and does not mean.
+
+| Pattern | Format it matches | Source standard | Known misses / false positives |
+|---|---|---|---|
+| `NINO` | UK National Insurance number: two letters, six digits, one letter A–D, e.g. `AB123456C` | HMRC National Insurance Manual **NIM39110** | Excludes prefixes HMRC never issues (`BG`, `GB`, `KN`, `NK`, `NT`, `TN`, `ZZ`) and letters D/F/I/Q/U/V; `O` is rejected as the second letter ([#28](https://github.com/esploro-group/regulus/issues/28)). Spaces (`AB 12 34 56 C`) are not matched. |
+| `IBAN` | International Bank Account Number: country code + 2 check digits + up to 30 alphanumerics, compact or space-separated groups of four (e.g. `GB82 WEST 1234 5698 7654 32`); case-insensitive | **ISO 13616-1** | The *mod-97* check digits and country-specific lengths are **not** validated, so a malformed IBAN can still match; the shape can also match an ISIN such as `US0378331005` ([#41](https://github.com/esploro-group/regulus/issues/41), [#53](https://github.com/esploro-group/regulus/issues/53)). |
+| `BIC` | Bank Identifier Code / SWIFT code: 4 letters + 2 letters + 2 alphanumerics, optional 3-letter branch, e.g. `DEUTDEFFXXX` | **ISO 9362** | Broad: any 8- or 11-letter uppercase word (e.g. `PASSWORD`, `CUSTOMER`) can match; no bank-code registry lookup. |
+| `SORT_CODE` | UK sort code in dashed form `12-34-56` | UK sort code (Bankers' Clearing House convention) | Only the dashed form is matched; `12 34 56` and `123456` are missed. |
+| `UK_ACCOUNT_NUMBER` | Eight-digit UK bank account number | UK bank account number convention | Any eight-digit number matches, including dates such as `20261214`; no bank-account validation. |
+| `UK_POSTCODE` | Royal Mail postcode, e.g. `SW1A 1AA` | Royal Mail postcode format | Uppercase only — lowercase input such as `sw1a 1aa` is missed. |
+| `EMAIL` | Common email address shape, e.g. `test@example.com` | RFC 5322 (address shape, simplified) | Deliberately permissive shape match; unusual but valid addresses may be missed and lookalike strings may match. |
+| `NHS_NUMBER` | NHS Number, e.g. `9434765919`, with optional single spaces | NHS Data Dictionary | Any ten digits match; the **modulus-11 check digit is not verified**, so `9434765918` matches although `9434765919` is the valid number. |
+
+Two related gaps are tracked on the Spring privacy filter rather than this
+plugin, but matter to a full audit: the `card-number` rule originally matched
+only 16-digit PANs and missed 15/19-digit cards ([#42](https://github.com/esploro-group/regulus/issues/42)),
+and it does not run a Luhn check, so a 13–19 digit timestamp can be mistaken
+for a card ([#52](https://github.com/esploro-group/regulus/issues/52)). A
+single shared pattern catalogue for both the plugin and the filter is tracked
+in [#47](https://github.com/esploro-group/regulus/issues/47).
+
 ## What it actually requires of an engineer
 
 - Pick the patterns you need at agent build time (`withPatterns(...)`).
