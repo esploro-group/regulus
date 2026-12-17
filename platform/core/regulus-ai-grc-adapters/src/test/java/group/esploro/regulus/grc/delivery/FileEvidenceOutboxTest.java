@@ -89,6 +89,18 @@ class FileEvidenceOutboxTest {
     }
 
     @Test
+    void rescheduleMarkDeliveredAndDeadLetterAreNoOpsWhenThePendingFileIsGone() {
+        FileEvidenceOutbox outbox = new FileEvidenceOutbox(root, clock);
+
+        outbox.reschedule("missing-id", 3, clock.instant().plusSeconds(30));
+        outbox.markDelivered("missing-id");
+        outbox.markDeadLettered("missing-id", 3, "gone");
+
+        assertThat(outbox.pending()).isEmpty();
+        assertThat(outbox.deadLetters()).isEmpty();
+    }
+
+    @Test
     void markDeadLetteredMovesTheEntryAndKeepsTheReason() {
         FileEvidenceOutbox outbox = new FileEvidenceOutbox(root, clock);
         GrcEvidenceEnvelope envelope = envelope("EV-1");

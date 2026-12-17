@@ -10,8 +10,10 @@ API may change between minor versions.
 
 - **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
   governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
-  file outbox (`FileEvidenceOutbox`, atomic writes) before the first attempt and removes it only
-  after the receiver answers 2xx; transient failures (transport error, 429, 5xx) are retried with
+  file outbox (`FileEvidenceOutbox`, fsynced temp file + atomic move) before the first attempt and
+  removes it only after the receiver answers 2xx; an entry with an attempt in progress is skipped
+  by other threads, so `emit` and a drain tick cannot send the same evidence twice; transient
+  failures (transport error, 429, 5xx) are retried with
   exponential backoff capped per `RetryPolicy`, honouring `Retry-After`; permanent failures (other
   4xx) or entries that reach the cap move to a dead-letter state. The four HTTP adapters now throw
   a typed `GrcDeliveryException` (status, `Retry-After`, retry verdict) instead of one opaque

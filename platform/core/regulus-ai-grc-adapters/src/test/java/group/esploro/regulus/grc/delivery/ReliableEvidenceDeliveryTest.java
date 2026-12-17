@@ -13,6 +13,12 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -220,6 +226,50 @@ class ReliableEvidenceDeliveryTest {
         restarted.drain();
 
         assertThat(receiver.delivered).containsExactly("EV-1");
+        assertThat(outbox().pending()).isEmpty();
+    }
+
+    @Test
+    void aDrainTickWhileEmitIsInFlightDoesNotDeliverTheSameEntryTwice() throws Exception {
+        CountDownLatch attemptStarted = new CountDownLatch(1);
+        CountDownLatch releaseAttempt = new CountDownLatch(1);
+        AtomicInteger deliveries = new AtomicInteger();
+        GrcEvidenceAdapter slowReceiver = new GrcEvidenceAdapter() {
+            @Override
+            public String vendorId() {
+                return "servicenow-irm";
+            }
+
+            @Override
+            public void emit(GrcEvidenceEnvelope envelope) {
+                deliveries.incrementAndGet();
+                attemptStarted.countDown();
+                try {
+                    releaseAttempt.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        ReliableEvidenceDelivery delivery = new ReliableEvidenceDelivery(
+                slowReceiver, outbox(), fastPolicy, clock, null);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> emit = executor.submit(() -> delivery.emit(FileEvidenceOutboxTest.envelope("EV-1")));
+            assertThat(attemptStarted.await(5, TimeUnit.SECONDS)).isTrue();
+
+            // the entry is stored and due, but emit's own attempt is still in flight on another thread
+            assertThat(outbox().pending()).hasSize(1);
+            delivery.drain();
+            delivery.drain();
+
+            releaseAttempt.countDown();
+            emit.get(5, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        assertThat(deliveries).hasValue(1);
         assertThat(outbox().pending()).isEmpty();
     }
 

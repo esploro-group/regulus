@@ -9,10 +9,12 @@ import group.esploro.regulus.grc.GrcEvidenceEnvelope;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -28,9 +30,10 @@ import java.util.stream.Stream;
  *   pending/&lt;id&gt;.json      evidence not yet acknowledged
  *   dead-letter/&lt;id&gt;.json   evidence the retry layer gave up on, with the reason
  * </pre>
- * Each file is written to a temporary sibling and atomically moved into place, so a crash never
- * leaves a half-written entry. The id starts with the store time in epoch milliseconds, so listing
- * the directory in name order yields oldest-first.
+ * Each file is written to a temporary sibling, fsynced, and atomically moved into place, so a
+ * crash or power loss never leaves a half-written entry; the pending directory is fsynced after
+ * the move where the platform allows it. The id starts with the store time in epoch milliseconds,
+ * so listing the directory in name order yields oldest-first.
  */
 @Slf4j
 public final class FileEvidenceOutbox implements EvidenceOutbox {
@@ -77,6 +80,9 @@ public final class FileEvidenceOutbox implements EvidenceOutbox {
     @Override
     public void reschedule(String id, int attempts, Instant nextAttemptAt) {
         Path file = pendingDir.resolve(id + JSON);
+        if (!Files.exists(file)) {
+            return;
+        }
         PendingRecord current = read(file, PendingRecord.class);
         write(file, new PendingRecord(current.envelope(), attempts, nextAttemptAt));
     }
@@ -133,9 +139,26 @@ public final class FileEvidenceOutbox implements EvidenceOutbox {
     private void write(Path file, Object record) {
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
         io(() -> {
-            mapper.writeValue(tmp.toFile(), record);
+            byte[] json = mapper.writeValueAsBytes(record);
+            Files.write(tmp, json, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE);
+            // fsync the content before the rename, so a power loss cannot leave a partial entry.
+            try (FileChannel channel = FileChannel.open(tmp, StandardOpenOption.WRITE)) {
+                channel.force(true);
+            }
             moveIntoPlace(tmp, file);
+            syncDirectory(file.getParent());
         }, "Cannot write outbox entry " + file);
+    }
+
+    /** Best-effort fsync of the parent directory so the rename itself survives a power loss. */
+    private static void syncDirectory(Path dir) {
+        try (FileChannel channel = FileChannel.open(dir, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException | UnsupportedOperationException unsupported) {
+            // Windows cannot open a directory as a channel; the entry content is already fsynced.
+            log.debug("Cannot fsync outbox directory {}", dir);
+        }
     }
 
     private static void moveIntoPlace(Path tmp, Path file) throws IOException {

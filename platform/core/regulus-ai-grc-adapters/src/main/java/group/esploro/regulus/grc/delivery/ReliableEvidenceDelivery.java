@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -33,9 +35,11 @@ import java.util.stream.Stream;
  * </ul>
  *
  * <p>Pending entries are retried by {@link #drain()}, which the caller can invoke from its own
- * scheduler, or by {@link #start(Duration)} which runs it on a daemon thread. Delivery is
- * at-least-once: an entry is only removed after an acknowledged attempt, so a crash between the
- * receiver processing the request and {@link EvidenceOutbox#markDelivered} re-delivers it once.
+ * scheduler, or by {@link #start(Duration)} which runs it on a daemon thread. An entry with an
+ * attempt in progress is skipped by other threads, so {@code emit} and a drain tick cannot send
+ * the same evidence twice. Delivery is at-least-once: an entry is only removed after an
+ * acknowledged attempt, so a crash between the receiver processing the request and
+ * {@link EvidenceOutbox#markDelivered} re-delivers it once.
  */
 @Slf4j
 public final class ReliableEvidenceDelivery implements GrcEvidenceAdapter, AutoCloseable {
@@ -46,6 +50,8 @@ public final class ReliableEvidenceDelivery implements GrcEvidenceAdapter, AutoC
     private final Clock clock;
     private final Consumer<DeadLetter> deadLetterHandler;
     private final ScheduledExecutorService scheduler;
+    /** Outbox ids with an attempt in progress on some thread, so emit and a drain tick cannot both send. */
+    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
 
     public ReliableEvidenceDelivery(GrcEvidenceAdapter delegate, EvidenceOutbox outbox, RetryPolicy policy) {
         this(delegate, outbox, policy, Clock.systemUTC(), null);
@@ -78,8 +84,8 @@ public final class ReliableEvidenceDelivery implements GrcEvidenceAdapter, AutoC
     @Override
     public void emit(GrcEvidenceEnvelope envelope) {
         String id = DeliveryOutcome.store(outbox, envelope);
-        DeliveryOutcome outcome = attempt(new OutboxEntry(id, envelope, 0, null), 1);
-        if (outcome instanceof DeliveryOutcome.DeadLettered deadLettered) {
+        Optional<DeliveryOutcome> outcome = attemptIfFree(new OutboxEntry(id, envelope, 0, null), 1);
+        if (outcome.isPresent() && outcome.get() instanceof DeliveryOutcome.DeadLettered deadLettered) {
             // Permanent failure or the cap is already reached: the caller must see it, as before.
             throw deadLettered.failure();
         }
@@ -87,13 +93,15 @@ public final class ReliableEvidenceDelivery implements GrcEvidenceAdapter, AutoC
 
     /**
      * Retries every pending entry whose next attempt is due, once. Safe to call repeatedly and
-     * concurrently with {@link #emit}; a transient failure is rescheduled, not thrown.
+     * concurrently with {@link #emit}; entries with an attempt in progress are skipped, a
+     * transient failure is rescheduled, not thrown.
      */
     public void drain() {
         Instant now = clock.instant();
         outbox.pending().stream()
                 .filter(entry -> isDue(entry, now))
-                .map(entry -> attempt(entry, entry.attempts() + 1))
+                .map(entry -> attemptIfFree(entry, entry.attempts() + 1))
+                .flatMap(Optional::stream)
                 .forEach(outcome -> log.debug("{} outbox drain: {}", vendorId(), outcome));
     }
 
@@ -113,6 +121,22 @@ public final class ReliableEvidenceDelivery implements GrcEvidenceAdapter, AutoC
         } catch (RuntimeException failure) {
             // A broken outbox must not kill the scheduler thread; the next tick tries again.
             log.warn("{} outbox drain failed; will retry on the next tick", vendorId(), failure);
+        }
+    }
+
+    /**
+     * Runs one attempt unless another thread (an {@link #emit} or an earlier drain tick) already
+     * owns the entry. The guard is per process; the outbox operations themselves are safe
+     * against a missing pending file, so a lost race is a no-op rather than a failure.
+     */
+    private Optional<DeliveryOutcome> attemptIfFree(OutboxEntry entry, int attempt) {
+        if (!inFlight.add(entry.id())) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(attempt(entry, attempt));
+        } finally {
+            inFlight.remove(entry.id());
         }
     }
 
