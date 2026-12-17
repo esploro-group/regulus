@@ -69,13 +69,13 @@ cat docs/project-conventions.md
 ls -R docs/
 
 # Review the architecture
-cat docs/architecture.md
+cat docs/architecture/architecture.md
 ```
 
 Key documentation:
 - `docs/project-conventions.md` - Project structure, naming, standards
-- `docs/architecture.md` - System architecture overview
-- `docs/developer-checklist.md` - End-to-end development guide
+- `docs/architecture/architecture.md` - System architecture overview
+- `docs/guides/developer-checklist.md` - End-to-end development guide
 - The README's [Roadmap](README.md#roadmap) section and the [milestones](https://github.com/esploro-group/regulus/milestones) - where the project is going
 
 ## Development Setup
@@ -113,15 +113,20 @@ If not using DevContainer:
 # Verify Java version
 java -version  # Should be 21+
 
-# Build the project
-./gradlew build
+# Build and test everything, exactly as CI does
+./gradlew --no-daemon build
 
-# Run tests
-./gradlew test
+# Run a single module's tests
+./gradlew :platform:core:regulus-ai-compliance:test
 
-# Start local services
-make run  # Starts LLM stub, vector DB, eval service, etc.
+# Build the CLI fat jar and check it runs
+./gradlew --no-daemon :platform:cli:regulus-cli:shadowJar
+java -jar platform/cli/regulus-cli/build/libs/regulus-cli-*-SNAPSHOT.jar --version
 ```
+
+The Gradle wrapper (8.14) is checked in — use `./gradlew`, do not install Gradle
+separately. See [AGENTS.md](../AGENTS.md) for the canonical command list and the
+Docker fallback if you have no local JDK 21.
 
 ### 4. IDE Setup
 
@@ -203,14 +208,13 @@ We follow Google Java Style Guide with minor modifications:
 - **Indentation**: 4 spaces (not 2)
 - **Line length**: 150 characters max
 - **Imports**: Organize and remove unused
-- **Formatting**: Use Spotless for automatic formatting
+- **Formatting**: no formatter is configured yet — match the surrounding
+  code style by hand (Google Java Style otherwise). `make lint` / `make format`
+  currently fail with a clear message until a formatter is wired up.
 
 ```bash
-# Apply formatting
-./gradlew spotlessApply
-
-# Check formatting
-./gradlew spotlessCheck
+# Build and test — the closest thing to a style/health gate today
+./gradlew --no-daemon build
 ```
 
 ### Kotlin Style
@@ -268,16 +272,15 @@ We follow Kotlin coding conventions:
 # Run all tests
 ./gradlew test
 
-# Run specific test
-./gradlew test --tests PolicyGuardTest
+# Run a specific test class
+./gradlew :platform:core:regulus-ai-adk-plugins:test --tests 'group.esploro.regulus.adk.plugins.DefaultPolicyEngineTest'
 
-# Run integration tests
-./gradlew integrationTest
-
-# Generate coverage report
-./gradlew jacocoTestReport
-# Report: build/reports/jacoco/test/html/index.html
+# Run the CLI tests
+./gradlew :platform:cli:regulus-cli:test
 ```
+
+There is no separate `integrationTest` task and no JaCoCo report configured yet;
+`./gradlew build` runs the full test set, as it does in CI.
 
 ### Writing Good Tests
 
@@ -344,7 +347,7 @@ Follow the style guide in `docs/project-conventions.md`:
 
 ### Before Creating a PR
 
-- [ ] Code follows style guide (run `./gradlew spotlessCheck`)
+- [ ] Code follows the surrounding style (no automated formatter yet)
 - [ ] Tests pass (run `./gradlew test`)
 - [ ] Coverage meets requirements
 - [ ] Documentation updated
