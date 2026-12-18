@@ -53,10 +53,11 @@ class RegulusPlugin(BasePlugin):
         *,
         base_url: str | None = None,
         token: str | None = None,
+        timeout: float | None = None,
         name: str = "regulus",
     ) -> None:
         super().__init__(name=name)
-        self.client = client or RegulusClient(base_url, token=token)
+        self.client = client or RegulusClient(base_url, token=token, timeout=timeout)
 
     # ── run and agent ────────────────────────────────────────────────────────
 
