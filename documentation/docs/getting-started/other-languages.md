@@ -71,6 +71,16 @@ session = await runner.session_service.create_session(
 )
 ```
 
+`RegulusPlugin()` reads these settings to connect to the control plane:
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `REGULUS_SERVER_URL` | `http://127.0.0.1:8787` | Base URL of the Regulus server. |
+| `REGULUS_SERVER_TOKEN` | Unset | Bearer token for the server. If unset, the client omits the `Authorization` header. |
+| `REGULUS_SERVER_TIMEOUT` | `5.0` | Timeout per request in seconds. The value must be positive and finite or the client raises `ValueError`. |
+
+Arguments passed to `RegulusClient(url, token=..., timeout=...)` override the corresponding environment variables.
+
 The session-state keys are the same as in Java. An offline example agent (stub model, no API
 keys) is in `adapters/python/examples/quickstart.py`; the
 [adapter README](https://github.com/esploro-group/regulus/tree/main/adapters/python) shows how to
