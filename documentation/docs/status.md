@@ -18,8 +18,8 @@ of the site with that in mind. Open work is on the
   callbacks. Built against ADK Java 2.0.0; a nightly job also builds and tests against the
   newest 1.x (1.16.0) and the newest release. `RegulusControlsInRunnerTest` runs each control
   in a real `Runner`: a policy deny stops a tool, PII is redacted before the model, audit events
-  are hash-chained and verify, the kill switch stops the agent, an unregistered model gets its
-  tier, and residency is enforced. See [Plugins](plugins/index.md) for the order and how a
+  are hash-chained and verify, the kill switch stops the agent, an unregistered model is refused,
+  and residency is enforced. See [Plugins](plugins/index.md) for the order and how a
   block is reported.
 - **Spring Boot starter**: builds the plugins from `application.yaml` and registers them with
   an ADK `Runner` for the application's agent. `examples/adk-quickstart` is a working agent
@@ -43,7 +43,7 @@ of the site with that in mind. Open work is on the
 
 - **Gaps in the plugins.** The kill-switch plugin uses `KillSwitchStore` dual control (two
   different operator names), not the identity-gated dual control in `regulus-ai-kill-switch`
-  ([#87](https://github.com/esploro-group/regulus/issues/87)). Unregistered models get the least restrictive tier ([#86](https://github.com/esploro-group/regulus/issues/86)). PII in
+  ([#87](https://github.com/esploro-group/regulus/issues/87)). PII in
   tool results is not redacted before it goes back to the model ([#94](https://github.com/esploro-group/regulus/issues/94)). Profile-driven
   retention is not applied to the audit events.
 - **Go and TypeScript adapters** for `regulus-server`
