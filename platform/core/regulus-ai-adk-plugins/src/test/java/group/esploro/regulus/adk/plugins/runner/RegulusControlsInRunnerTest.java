@@ -258,13 +258,15 @@ class RegulusControlsInRunnerTest {
     class ModelRisk {
 
         @Test
-        void anUnregisteredModelGetsTierExperimentalAndTheCallIsRecorded() {
+        void anUnregisteredModelIsRefusedAndTheRefusalIsRecorded() {
             AgentFixture f = new AgentFixture(new ScriptedLlm("acme-internal-llm", text("hi")),
                     RegulusPlugins.builder(UK_GDPR).modelRisk(RegulusModelRiskPlugin.tier(Tier.STANDARD)));
 
-            f.run("hello", okState());
+            List<Event> events = f.run("hello", okState());
 
-            assertThat(f.model.requests()).hasSize(1);
+            // Fail closed: an unknown model must not run, even under the most permissive ceiling.
+            assertThat(f.model.requests()).isEmpty();
+            assertThat(AgentFixture.text(events)).contains("model_unregistered");
             assertThat(f.auditWhere("code", "model_unregistered")).singleElement().satisfies(e -> {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> d = (Map<String, Object>) e.get("details");
