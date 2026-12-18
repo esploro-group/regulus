@@ -1,7 +1,10 @@
 package group.esploro.regulus.adk.plugins;
 
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Cheap validation for Bank Identifier Codes (ISO 9362) to cut false positives.
@@ -17,7 +20,16 @@ final class Bic {
     /** Kosovo: used by banks, but absent from the JDK's ISO country list. */
     private static final String KOSOVO = "XK";
 
+    /** Built once: the ISO 3166-1 alpha-2 country codes plus {@code XK}. */
+    private static final Set<String> COUNTRY_CODES = countryCodes();
+
     private Bic() {
+    }
+
+    private static Set<String> countryCodes() {
+        Set<String> codes = new HashSet<>(Arrays.asList(Locale.getISOCountries()));
+        codes.add(KOSOVO);
+        return Collections.unmodifiableSet(codes);
     }
 
     /**
@@ -32,6 +44,6 @@ final class Bic {
             return false;
         }
         String country = value.substring(4, 6).toUpperCase(Locale.ROOT);
-        return country.equals(KOSOVO) || Arrays.asList(Locale.getISOCountries()).contains(country);
+        return COUNTRY_CODES.contains(country);
     }
 }
