@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 import httpx
 import pytest
 
-from regulus_adk import Decision, RegulusClient
+from regulus_adk import Decision, RegulusClient, RegulusUnavailableError
 from regulus_adk import state as rs
 
 
@@ -55,6 +56,47 @@ async def test_check_sends_the_api_shape_and_the_token():
     assert d.allowed and d.texts == ["<EMAIL_1>"] and d.redactions == {"EMAIL": 1}
     assert seen["auth"] == "Bearer t"
     assert b'"phase":"model"' in seen["body"].replace(b" ", b"")
+
+
+@pytest.mark.parametrize("extra", [
+    {},
+    {"resource": "model-a", "message": "completed", "details": {"tokens": 7}},
+])
+async def test_record_sends_the_audit_event(extra):
+    context = {"tenant_id": "acme"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "POST"
+        assert request.url.path == "/v1/audit/events"
+        assert json.loads(request.content) == {
+            "context": context, "type": "model", "operation": "model.call", "outcome": "success", **extra,
+        }
+        return httpx.Response(200, json={"event_id": "evt-1"})
+
+    async with RegulusClient("http://x", transport=httpx.MockTransport(handler)) as client:
+        event = await client.record(context, type="model", operation="model.call", **extra)
+    assert event == {"event_id": "evt-1"}
+
+
+async def test_record_reports_the_operation_and_status_on_server_error():
+    transport = httpx.MockTransport(lambda request: httpx.Response(500))
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await client.record({}, type="model", operation="model.call")
+    assert "model.call" in str(exc.value)
+    assert "500" in str(exc.value)
+
+
+async def test_record_preserves_the_original_transport_error():
+    error = httpx.ConnectError("unreachable")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise error
+
+    async with RegulusClient("http://x", transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await client.record({}, type="model", operation="model.call")
+    assert exc.value.__cause__ is error
 
 
 async def test_a_short_texts_answer_is_not_trusted():
