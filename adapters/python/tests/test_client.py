@@ -29,7 +29,7 @@ def test_timeout_defaults_to_five_seconds(monkeypatch):
     assert RegulusClient("http://x").timeout == 5.0
 
 
-@pytest.mark.parametrize("bad", ["abc", "0", "-1"])
+@pytest.mark.parametrize("bad", ["abc", "0", "-1", "nan", "inf"])
 def test_invalid_timeout_is_an_error(monkeypatch, bad):
     monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", bad)
     with pytest.raises(ValueError, match="REGULUS_SERVER_TIMEOUT"):
