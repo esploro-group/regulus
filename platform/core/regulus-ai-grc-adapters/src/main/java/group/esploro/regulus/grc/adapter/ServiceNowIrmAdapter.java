@@ -70,6 +70,6 @@ public final class ServiceNowIrmAdapter implements GrcEvidenceAdapter {
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                 .build();
-        http.post(VENDOR, request);
+        http.post(VENDOR, request, envelope.eventId());
     }
 }

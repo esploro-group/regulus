@@ -3,6 +3,7 @@ package group.esploro.regulus.grc.adapter;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import group.esploro.regulus.grc.EvidenceKind;
 import group.esploro.regulus.grc.GrcDeliveryException;
 import group.esploro.regulus.grc.GrcEvidenceAdapter;
@@ -169,9 +170,29 @@ class VendorAdapterContractTest {
 
         RequestPatternBuilder request = postRequestedFor(urlEqualTo(vendor.path))
                 .withHeader("Content-Type", equalTo("application/json"))
+                .withHeader("Idempotency-Key", equalTo("01J6X4ABCDEFG"))
                 .withRequestBody(equalToJson(vendor.expectedRowJson(), true, true));
         vendor.verifyAuth(request);
         server.verify(request);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Vendor.class)
+    void aRedeliveryCarriesTheSameIdempotencyKey(Vendor vendor) {
+        server.stubFor(post(urlEqualTo(vendor.path)).inScenario("rate-limited")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(429))
+                .willSetStateTo("accepted"));
+        server.stubFor(post(urlEqualTo(vendor.path)).inScenario("rate-limited")
+                .whenScenarioStateIs("accepted")
+                .willReturn(aResponse().withStatus(202)));
+        GrcEvidenceAdapter adapter = vendor.adapter(server.baseUrl());
+
+        assertThatThrownBy(() -> adapter.emit(envelope())).isInstanceOf(GrcDeliveryException.class);
+        adapter.emit(envelope());
+
+        server.verify(2, postRequestedFor(urlEqualTo(vendor.path))
+                .withHeader("Idempotency-Key", equalTo("01J6X4ABCDEFG")));
     }
 
     @ParameterizedTest

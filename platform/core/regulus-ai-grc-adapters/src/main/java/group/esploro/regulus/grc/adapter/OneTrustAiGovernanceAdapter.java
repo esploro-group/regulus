@@ -58,6 +58,6 @@ public final class OneTrustAiGovernanceAdapter implements GrcEvidenceAdapter {
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                 .build();
-        http.post(VENDOR, request);
+        http.post(VENDOR, request, envelope.eventId());
     }
 }

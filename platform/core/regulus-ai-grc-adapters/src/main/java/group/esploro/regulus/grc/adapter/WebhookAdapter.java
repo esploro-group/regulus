@@ -47,7 +47,7 @@ public final class WebhookAdapter implements GrcEvidenceAdapter {
                 .header("X-Regulus-Signature", "sha256=" + sign(body))
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                 .build();
-        http.post(VENDOR + " " + endpoint, request);
+        http.post(VENDOR + " " + endpoint, request, envelope.eventId());
     }
 
     private String sign(byte[] body) {

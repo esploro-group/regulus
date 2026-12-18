@@ -81,8 +81,11 @@ Each adapter is then wrapped in a `ReliableEvidenceDelivery`:
    event id, control, attempt count and reason.
 
 Delivery is at-least-once: a crash between the receiver processing a request and the
-outbox entry being removed re-delivers that event once, so receivers should de-duplicate
-on `eventId`.
+outbox entry being removed re-delivers that event once. Every HTTP adapter sends the
+envelope's `eventId` as an `Idempotency-Key` header, so a receiver that supports one
+collapses the duplicate automatically. The vendor pages remain experimental, so whether a
+given tenant honours the header is unverified: a vendor that does not implement idempotency
+keys ignores it, and receivers should still de-duplicate on `eventId` in the body.
 
 Without `outbox-dir` the adapters behave as before: one attempt, and the plugin audits
 the failure. The outbox is a file queue for deployments without a database; a database
