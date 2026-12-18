@@ -85,6 +85,11 @@ session = await runner.session_service.create_session(
 
 `RegulusPlugin()` reads `REGULUS_SERVER_URL` (default `http://127.0.0.1:8787`) and
 `REGULUS_SERVER_TOKEN`. Pass `RegulusPlugin(RegulusClient(url, token=...))` to set them in code.
+`REGULUS_SERVER_TIMEOUT` sets the per-request timeout in seconds (default `5.0`); it must be a
+positive number, and an invalid value raises `ValueError` rather than silently falling back.
+An explicit `RegulusClient(..., timeout=...)` overrides the variable. `RegulusClient` also works
+as an async context manager (`async with RegulusClient() as client:`) and closes its HTTP client
+on exit.
 
 The session-state keys are the same as the Java `RegulusState` keys:
 
