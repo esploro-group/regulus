@@ -158,7 +158,11 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
         private final List<NamedPattern> patterns = new ArrayList<>();
 
         public Builder builtin(BuiltInPattern p) {
-            Predicate<String> validator = p == BuiltInPattern.NHS_NUMBER ? NhsNumber::isValid : null;
+            Predicate<String> validator = switch (p) {
+                case NHS_NUMBER -> NhsNumber::isValid;
+                case BIC -> Bic::isValid;
+                default -> null;
+            };
             patterns.add(new NamedPattern(p.name(), BuiltInPatterns.regex(p), validator));
             return this;
         }
