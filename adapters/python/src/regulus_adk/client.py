@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 from dataclasses import dataclass, field
 from typing import Any
@@ -35,7 +36,7 @@ def _resolve_timeout(timeout: float | None) -> float:
         raise ValueError(
             f"REGULUS_SERVER_TIMEOUT must be a positive number of seconds, got {raw!r}"
         ) from exc
-    if value <= 0:
+    if not (math.isfinite(value) and value > 0):
         raise ValueError(
             f"REGULUS_SERVER_TIMEOUT must be a positive number of seconds, got {raw!r}"
         )
