@@ -16,9 +16,10 @@ import java.util.Set;
  * Refuses model and code-executor invocations that exceed the tenant's
  * approved risk tier.
  *
- * <p>A model's tier comes from the {@link ModelRegistry}. A model the registry does not list gets
- * {@link Tier#EXPERIMENTAL}, and every call to it is written to the audit trail
- * ({@code model_unregistered}) so the gap in the registry is visible.
+ * <p>A model's tier comes from the {@link ModelRegistry}. A model the registry does not list is
+ * refused (fail closed): an unregistered model cannot be distinguished from one registered as
+ * {@link Tier#EXPERIMENTAL}, so it must not slip through a tenant's ceiling. The refusal is
+ * written to the audit trail ({@code model_unregistered}) so the gap in the registry is visible.
  *
  * <p>Hooks used:
  * <ul>
@@ -78,8 +79,10 @@ public final class RegulusModelRiskPlugin extends BasePlugin {
     }
 
     /**
-     * Decides a model call. Returns a block above the ceiling; an allow tagged
-     * {@code model_unregistered} for a model the registry does not list; else a plain allow.
+     * Decides a model call. Returns a block above the ceiling; a block tagged
+     * {@code model_unregistered} for a model the registry does not list (fail closed, since an
+     * unknown model cannot be told apart from one registered as {@code EXPERIMENTAL}); else a
+     * plain allow.
      */
     public ControlDecision evaluateModel(CallContext ctx, String modelId) {
         Assessment a = assess(modelId);
@@ -89,8 +92,9 @@ public final class RegulusModelRiskPlugin extends BasePlugin {
                     CLAUSE);
         }
         if (!a.registered()) {
-            return ControlDecision.allow(NAME, "model_unregistered",
-                    "Model " + modelId + " is not in the model registry; assigned tier " + a.tier() + ".",
+            return ControlDecision.block(NAME, "model_unregistered",
+                    "Model " + modelId + " is not in the model registry and is not allowed under any ceiling; "
+                            + "failing closed (assigned tier " + a.tier() + ").",
                     CLAUSE);
         }
         return ControlDecision.ALLOW;
