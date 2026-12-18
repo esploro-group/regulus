@@ -55,6 +55,9 @@ API may change between minor versions.
 
 ### Changed
 
+- **Unregistered models are now blocked.** A model missing from the registry is refused with code
+  `model_unregistered` (fail closed) instead of being allowed at the least restrictive tier; the
+  refusal is still written to the audit trail. `#86`.
 - Google ADK (Java) moves from 1.2.0 to 2.0.0. The version is set once, as `adkVersion` in
   `gradle.properties`, and the BOM, the examples, the CLI scaffold (`--adk-version` default) and
   the Gradle plugin's `adkVersion` default all read it. The `Plugin` callback signatures Regulus
