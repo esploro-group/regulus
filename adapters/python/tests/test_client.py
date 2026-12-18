@@ -126,4 +126,7 @@ def test_state_mapping():
     assert rs.read({rs.IDENTITY_EXPIRES_AT: "2030-01-01T00:00:00Z"})["identity_expires_at"] == "2030-01-01T00:00:00+00:00"
     assert rs.read({rs.IDENTITY_EXPIRES_AT: "2030-01-01T00:00:00"})["identity_expires_at"] == rs.EPOCH
     assert rs.read({rs.IDENTITY_EXPIRES_AT: datetime(2030, 1, 1, tzinfo=timezone.utc)})["identity_expires_at"].startswith("2030")
-    assert rs.read({rs.ATTRIBUTE_PREFIX + "a": True})["attributes"] == {"a": "True"}
+    assert rs.read({rs.ATTRIBUTE_PREFIX + "a": True})["attributes"] == {"a": "true"}
+    assert rs.read({rs.ATTRIBUTE_PREFIX + "a": False})["attributes"] == {"a": "false"}
+    assert rs.read({rs.ATTRIBUTE_PREFIX + "a": 1})["attributes"] == {"a": "1"}
+    assert "attributes" not in rs.read({rs.ATTRIBUTE_PREFIX + "a": "  ", rs.ATTRIBUTE_PREFIX + "b": None})

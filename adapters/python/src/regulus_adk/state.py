@@ -28,6 +28,13 @@ def _string(value: Any) -> str | None:
     return None if not s.strip() else s
 
 
+def _attribute(value: Any) -> str | None:
+    """Converts a policy attribute the way Java does: booleans as ``true``/``false``, blanks dropped."""
+    if isinstance(value, bool):  # before anything else: bool is a subclass of int
+        return "true" if value else "false"
+    return _string(value)
+
+
 def _instant(value: Any) -> str | None:
     if isinstance(value, datetime):
         if value.tzinfo is None:
@@ -57,9 +64,11 @@ def read(state: Mapping[str, Any] | None) -> dict[str, Any]:
         "identity_expires_at": _instant(state.get(IDENTITY_EXPIRES_AT)),
     }
     attributes = {
-        key[len(ATTRIBUTE_PREFIX):]: str(value)
-        for key, value in state.items()
-        if key.startswith(ATTRIBUTE_PREFIX) and value is not None
+        key[len(ATTRIBUTE_PREFIX):]: value
+        for key, value in (
+            (key, _attribute(raw)) for key, raw in state.items() if key.startswith(ATTRIBUTE_PREFIX)
+        )
+        if value is not None
     }
     if attributes:
         ctx["attributes"] = attributes

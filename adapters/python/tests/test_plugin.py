@@ -37,6 +37,14 @@ async def test_the_context_comes_from_session_state():
     assert ctx["session_id"] and ctx["invocation_id"]
 
 
+async def test_a_python_bool_attribute_reaches_the_control_plane_as_java_writes_it():
+    h = make_harness([text("hi")])
+    await h.run("hello", {**_ok(), rs.ATTRIBUTE_PREFIX + "vulnerable_customer": True,
+                          rs.ATTRIBUTE_PREFIX + "automated_legal_effect": False})
+    model = next(c for c in h.plane.checks if c["phase"] == "model")
+    assert model["context"]["attributes"] == {"vulnerable_customer": "true", "automated_legal_effect": "false"}
+
+
 async def test_a_blocked_model_call_never_reaches_the_model():
     plane = FakeControlPlane(decide=lambda b: block("regulus-policy", "missing_purpose") if b["phase"] == "model" else None)
     h = make_harness([text("should not be sent")], plane)

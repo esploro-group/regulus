@@ -85,6 +85,10 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter sends a `bool` policy attribute as `"true"` / `"false"`, as Java does, instead of
+  Python's `"True"` / `"False"`. Before, a Python agent that set `vulnerable_customer` or
+  `automated_legal_effect` to `True` lost those controls, because the policy engine compares against
+  `"true"`. Blank attribute values are now dropped, as in Java (#145).
 - The starter no longer fails to start when no `GovernanceFramework` bean is defined.
 - The CLI and generated projects use the Regulus version from the CLI JAR manifest (#7).
 
