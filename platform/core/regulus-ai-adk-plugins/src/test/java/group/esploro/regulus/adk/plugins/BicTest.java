@@ -16,16 +16,18 @@ class BicTest {
 
     @Test
     void acceptsKosovoCountryCode() {
-        assertThat(Bic.isValid("XKPPGB2L")).isTrue();
+        // Characters 5-6 are the country code: XK (Kosovo) is not in the JDK's ISO list.
+        assertThat(Bic.isValid("ABCDXK12")).isTrue();
     }
 
     @ParameterizedTest(name = "ordinary word rejected: {0}")
     @ValueSource(strings = {
-            "PASSWORD",  // WO is not a country code
-            "TRANSFER",  // SF is not a country code
-            "REFERENCE"  // RE is not a country code
+            "PASSWORD",  // 8 letters, cc=WO is not an ISO country code
+            "TRANSFER",  // 8 letters, cc=SF is not an ISO country code
+            "COMPUTER"   // 8 letters, cc=UT is not an ISO country code
     })
     void rejectsOrdinaryWords(String word) {
+        // All are 8 letters, so rejection is due to the country code, not the length check.
         assertThat(Bic.isValid(word)).isFalse();
     }
 
