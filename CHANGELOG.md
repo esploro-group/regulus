@@ -8,6 +8,17 @@ API may change between minor versions.
 
 ### Added
 
+- **RFC 9421 signing and verification for cross-org A2A calls.** `HttpMessageSignatureSigner`
+  now implements `sign()` and `verify()` with Ed25519 keys from a `KeyProvider` (JCA
+  `PrivateKey`/`PublicKey` handles via the new `Ed25519` helper in `regulus-ai-identity`). The
+  signature base covers `@method`, `@target-uri`, `content-digest`, `regulus-tenant`,
+  `regulus-correlation-id`, `regulus-identity-adapter` and a base64url `regulus-identity` snapshot
+  of the caller's `Identity`, so the verifier rebuilds the caller's principal, claims and
+  provenance. `sign()` emits `Signature-Input`, `Signature` and the covered `Regulus-*` headers;
+  `verify()` checks the Ed25519 signature, rebuilds the `Identity`, validates the body against
+  `Content-Digest`, rejects timestamps outside the replay window and nonces seen within it, and
+  returns the caller's `Identity` for `IdentityHolder`. Tested with an RFC 9421 Appendix B.2.6
+  Ed25519 test vector and round-trip/tamper/replay cases (#22).
 - **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
   governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
   file outbox (`FileEvidenceOutbox`, fsynced temp file + atomic move) before the first attempt and
