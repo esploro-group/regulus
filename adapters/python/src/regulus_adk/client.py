@@ -13,8 +13,33 @@ import httpx
 log = logging.getLogger("regulus_adk")
 
 DEFAULT_URL = "http://127.0.0.1:8787"
+DEFAULT_TIMEOUT = 5.0
 ADAPTER_CONTROL = "regulus-adapter"
 UNREACHABLE = "control_plane_unreachable"
+
+
+def _resolve_timeout(timeout: float | None) -> float:
+    """Resolve the per-request timeout, reading ``$REGULUS_SERVER_TIMEOUT`` when unset.
+
+    An explicit ``timeout`` wins. A set-but-invalid or non-positive environment value is an
+    error rather than a silent fallback, so a bad deployment setting is noticed.
+    """
+    if timeout is not None:
+        return timeout
+    raw = os.environ.get("REGULUS_SERVER_TIMEOUT")
+    if raw is None:
+        return DEFAULT_TIMEOUT
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(
+            f"REGULUS_SERVER_TIMEOUT must be a positive number of seconds, got {raw!r}"
+        ) from exc
+    if value <= 0:
+        raise ValueError(
+            f"REGULUS_SERVER_TIMEOUT must be a positive number of seconds, got {raw!r}"
+        )
+    return value
 
 
 class RegulusUnavailableError(RuntimeError):
@@ -95,7 +120,8 @@ class RegulusClient:
     Args:
       base_url: The server, ``$REGULUS_SERVER_URL`` or ``http://127.0.0.1:8787`` by default.
       token: Bearer token, ``$REGULUS_SERVER_TOKEN`` by default.
-      timeout: Seconds per request.
+      timeout: Seconds per request; ``$REGULUS_SERVER_TIMEOUT`` or 5.0 by default. An
+        explicit value overrides the environment variable.
       transport: An ``httpx`` transport, for tests.
     """
 
@@ -104,14 +130,15 @@ class RegulusClient:
         base_url: str | None = None,
         *,
         token: str | None = None,
-        timeout: float = 5.0,
+        timeout: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.base_url = (base_url or os.environ.get("REGULUS_SERVER_URL") or DEFAULT_URL).rstrip("/")
         token = token if token is not None else os.environ.get("REGULUS_SERVER_TOKEN")
         headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self.timeout = _resolve_timeout(timeout)
         self._http = httpx.AsyncClient(
-            base_url=self.base_url, headers=headers, timeout=timeout, transport=transport
+            base_url=self.base_url, headers=headers, timeout=self.timeout, transport=transport
         )
 
     async def health(self) -> dict[str, Any]:
@@ -205,6 +232,12 @@ class RegulusClient:
         r = await self._http.request(method, path, json=body)
         r.raise_for_status()
         return r.json()
+
+    async def __aenter__(self) -> "RegulusClient":
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        await self.aclose()
 
     async def aclose(self) -> None:
         await self._http.aclose()
