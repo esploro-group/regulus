@@ -3,9 +3,9 @@
 !!! note "Status: runs inside ADK"
     The plugin runs in `beforeModelCallback` (the model's tier from `ModelRegistry` against the
     tenant ceiling) and `beforeToolCallback` (code executors). A call above the ceiling is
-    refused. A model missing from the registry gets `EXPERIMENTAL`, the lowest tier, so it is
-    allowed and recorded with code `model_unregistered`
-    ([#86](https://github.com/esploro-group/regulus/issues/86)). See [Project status](../status.md).
+    refused. A model missing from the registry is refused (fail closed) and recorded with code
+    `model_unregistered`, since an unknown model cannot be told apart from one registered as
+    `EXPERIMENTAL` ([#86](https://github.com/esploro-group/regulus/issues/86)). See [Project status](../status.md).
 
 ## In one sentence
 
