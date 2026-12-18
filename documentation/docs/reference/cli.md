@@ -108,10 +108,15 @@ ignored.
 
 **What it checks.** For every event in order: `chainIndex` is contiguous,
 `previousEventHash` links to the predecessor's `eventHash`, and the
-recomputed SHA-256 hash of the event matches the stored `eventHash`.
+recomputed SHA-256 hash of the event matches the stored `eventHash`. When
+the events carry per-event signatures, pass the PEM-encoded Ed25519 public
+key with `--public-key`: the command then also verifies every signature.
+Verification fails closed — a signed chain without a key, a chain with a
+tampered signature, or an unsigned chain checked with a key all fail.
 
 ```bash
-regulus audit verify ./prod-audit-2026-05-22.jsonl
+regulus audit verify ./prod-audit-2026-05-22.jsonl \
+  --public-key ./audit-signing-public.pem
 ```
 
 Output on success:
@@ -127,8 +132,9 @@ regulus audit verify: FAILED — chain integrity broken
 ```
 
 Exit codes for this subcommand: `0` = chain verified, `1` = chain integrity
-broken, `2` = file not found, I/O error, or a line that does not parse (the
-error is printed to stderr with the offending line number).
+broken, `2` = file not found, I/O error, unreadable public key, or a line
+that does not parse (the error is printed to stderr with the offending
+line number).
 
 ### `regulus --version` / `--help`
 

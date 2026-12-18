@@ -8,6 +8,14 @@ API may change between minor versions.
 
 ### Added
 
+- **Per-event audit chain signatures.** `HashChainAuditChain` now signs each sealed event hash
+  with Ed25519 through the shared `Ed25519` crypto helper when constructed with a `KeyProvider`,
+  recording the base64 signature and key id on the `SealedAuditEvent`; `verify()` checks the
+  hash chain first, then requires every signature to verify under the key its `keyId` names,
+  and fails closed (a signed chain verified without a provider or an unsigned chain verified
+  with one is rejected). `regulus audit verify` gains `--public-key <pem>` to verify signed
+  chains offline. Covered by chain unit tests (signed round-trip, tampered signature, wrong key,
+  unsigned/signed downgrade, unknown key id) and CLI tests (#23).
 - **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
   governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
   file outbox (`FileEvidenceOutbox`, fsynced temp file + atomic move) before the first attempt and

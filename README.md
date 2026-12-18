@@ -59,8 +59,6 @@ built and tested; some is not built yet. Please read this before evaluating it.
 - **ADK Go and TypeScript adapters** ([#92](https://github.com/esploro-group/regulus/issues/92), [#93](https://github.com/esploro-group/regulus/issues/93)).
 - RFC 9421 signing for cross-org A2A calls: `HttpMessageSignatureSigner.sign()` and `verify()`
   throw ([#22](https://github.com/esploro-group/regulus/issues/22)).
-- Per-event signatures on the audit chain: the chain records a key id but does not sign
-  ([#23](https://github.com/esploro-group/regulus/issues/23)).
 
 **Not published yet**
 
@@ -85,8 +83,8 @@ tracked on the [roadmap board](https://github.com/orgs/esploro-group/projects/1)
   ([#92](https://github.com/esploro-group/regulus/issues/92),
   [#93](https://github.com/esploro-group/regulus/issues/93)).
 - **[0.4: an audit trail and evidence you can rely on](https://github.com/esploro-group/regulus/milestone/2).**
-  A durable, append-only audit chain ([#31](https://github.com/esploro-group/regulus/issues/31)) with per-event signatures
-  ([#23](https://github.com/esploro-group/regulus/issues/23)), regulation profiles as versioned
+  A durable, append-only audit chain ([#31](https://github.com/esploro-group/regulus/issues/31)) with per-event Ed25519
+  signatures, regulation profiles as versioned
   data with sources ([#32](https://github.com/esploro-group/regulus/issues/32)), reliable delivery to GRC tools ([#33](https://github.com/esploro-group/regulus/issues/33)), OpenTelemetry GenAI
   conventions ([#34](https://github.com/esploro-group/regulus/issues/34)), an evidence pack for auditors ([#35](https://github.com/esploro-group/regulus/issues/35)) and measured per-call overhead
   ([#36](https://github.com/esploro-group/regulus/issues/36)).
@@ -253,7 +251,7 @@ Act risk tier are not on it yet. `regulus audit verify` checks the chain offline
 - **6 ADK `BasePlugin` classes** — policy, privacy, audit, kill switch, model risk, residency, plus `RegulusIdentityExpiryGuard`, running in ADK callbacks in a fixed order ([how a block is reported](documentation/docs/plugins/index.md#order-and-how-a-block-is-reported)).
 - **Control plane for other ADK languages** — `regulus-server` serves the same controls and audit chain over a local HTTP API (OpenAPI 3.1); [`adapters/python`](adapters/python/README.md) is the ADK Python plugin.
 - **ADK service extensions** — Vertex + Firestore sessions/memory, GCS artifact, retention compactor, computer-use, plus an A2A envelope. RFC 9421 signing for cross-org calls is in progress ([#22](https://github.com/esploro-group/regulus/issues/22)).
-- **Opt-in audit integrity** — SHA-256 hash chain over every event and an offline verifier (`regulus audit verify <chain.jsonl>`). Per-event signatures are in progress ([#23](https://github.com/esploro-group/regulus/issues/23)).
+- **Opt-in audit integrity** — SHA-256 hash chain over every event, plus per-event Ed25519 signatures when a `KeyProvider` is configured (the signed chain verifies with `regulus audit verify <chain.jsonl> --public-key <pem>`).
 - **10 regulation profiles** — EU AI Act, GDPR, UK GDPR, DORA, NIS2, FCA SYSC, PRA SS1/23 + SS2/21, NHS DSPT, EHDS.
 - **6 governance frameworks** — NIST AI RMF + 600-1 GenAI Profile + a stub for the planned NIST Agent Interoperability Profile (categories from the concept note only), ISO/IEC 42001 (with SoA generator), ISO/IEC 23894, ISO/IEC 23053.
 - **GRC adapters** — ServiceNow IRM, OneTrust AI Governance, MetricStream, generic HMAC-signed webhook, Kafka, stdout.

@@ -1,10 +1,10 @@
 # Security architecture
 
 !!! note "Status"
-    This page is the design contract. Two parts are not implemented yet: RFC 9421
-    signing for A2A calls ([#22](https://github.com/esploro-group/regulus/issues/22)) and per-event audit signatures
-    ([#23](https://github.com/esploro-group/regulus/issues/23)). The hash chain and
-    `regulus audit verify` work today. See [Project status](../status.md).
+    This page is the design contract. One part is still landing: RFC 9421
+    signing for A2A calls ([#22](https://github.com/esploro-group/regulus/issues/22)).
+    The hash chain, per-event signatures and `regulus audit verify` work
+    today. See [Project status](../status.md).
 
 This page is the contract. The threat model, the SPI signatures, the trust
 boundaries, and the failure modes Regulus commits to. For the operational
@@ -300,22 +300,29 @@ public record SealedAuditEvent(
 The default `HashChainAuditChain` computes
 `SHA-256(prev_hash | canonical_json(event))`. Canonical JSON sorts map
 keys, so equal events produce equal hashes regardless of ordering.
-`chainIndex` is contiguous and detects gaps. The optional `signature`
-slot is populated when a `KeyProvider` is configured — the SPI shape is
-stable today even though signing implementation lands in the next
-milestone.
+`chainIndex` is contiguous and detects gaps.
+
+When a `KeyProvider` is supplied, each `append` signs the event hash with
+the provider's default Ed25519 signing key through the shared `Ed25519`
+helper; the `signature` slot holds the base64 signature and `keyId` names
+the key. `verify()` checks the hash chain first and then requires every
+event to carry a signature that verifies under the key its `keyId` names.
+Verification fails closed: a signed chain verified without a `KeyProvider`
+(and, offline, without `--public-key`) is rejected, and an unsigned chain
+verified with a key is rejected too.
 
 Offline verification:
 
 ```bash
-regulus audit verify ./prod-audit-2026-05-22.jsonl
+regulus audit verify ./prod-audit-2026-05-22.jsonl \
+  --public-key ./audit-signing-public.pem
 # regulus audit verify: OK (12473 events)
 ```
 
 Returns 0 if the chain verifies, 1 if any event is mutated / reordered
-/ missing, 2 on I/O or parse errors. Auditors run this against a copy
-of the production log to prove tamper-evidence — no Regulus runtime
-required.
+/ missing or a signature fails, 2 on I/O, key or parse errors. Auditors
+run this against a copy of the production log to prove tamper-evidence —
+no Regulus runtime required.
 
 ## Kill-switch authorization
 
