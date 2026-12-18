@@ -1,0 +1,2 @@
+group.esploro.regulus.identity.service.mtls.MtlsIdentityAutoConfiguration
+group.esploro.regulus.identity.service.workload.WorkloadIdentityAutoConfiguration

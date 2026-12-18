@@ -1,5 +1,6 @@
 package group.esploro.regulus.adk.plugins;
 
+import group.esploro.regulus.identity.IdentityHolder;
 import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.integrity.AuditChain;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
@@ -105,6 +106,10 @@ public final class AuditTrail {
     private AuditEvent event(CallContext ctx, AuditEvent.EventType type, String operation, String resource,
                              AuditEvent.Outcome outcome, String message, Map<String, Object> details) {
         Map<String, String> metadata = new TreeMap<>();
+        IdentityHolder.get().ifPresent(identity -> {
+            putString(metadata, "identity_adapter", identity.provenance().adapterId());
+            putString(metadata, "principal_type", identity.principal().type().name());
+        });
         if (ctx != null) {
             putString(metadata, "app", ctx.appName());
             putString(metadata, "session_id", ctx.sessionId());

@@ -36,4 +36,18 @@ public interface IdentityAdapter {
     default int order() {
         return 100;
     }
+
+    /**
+     * Whether this adapter can authenticate the request at all. A composite
+     * ({@link OrderedIdentityAdapters}) walks adapters by {@link #order()},
+     * skips those that return {@code false}, and delegates to the first one
+     * that returns {@code true}. If that adapter then rejects the request the
+     * composite does not fall through to weaker adapters — a malformed
+     * stronger credential fails closed. Defaults to {@code true} so existing
+     * adapters keep working; adapters should override it to require their
+     * credential (client certificate, bearer token, ...) to be present.
+     */
+    default boolean recognizes(RequestContext context) {
+        return true;
+    }
 }

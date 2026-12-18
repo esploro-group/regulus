@@ -45,6 +45,11 @@ public final class OidcSecurityContextFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if (IdentityHolder.get().isPresent()) {
+            // A stronger adapter (mTLS, workload identity) already bound the identity.
+            chain.doFilter(request, response);
+            return;
+        }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (!(auth instanceof JwtAuthenticationToken jwt)) {
             chain.doFilter(request, response);
