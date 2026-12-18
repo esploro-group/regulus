@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from regulus_adk import RegulusUnavailableError
+from regulus_adk import RegulusPlugin, RegulusUnavailableError
 from regulus_adk import state as rs
 
 from conftest import FakeControlPlane, block, call_tool, final_text, make_harness, text, tool_response
@@ -143,6 +143,18 @@ async def test_an_audit_failure_stops_the_run():
         await h.run("hello")
     assert isinstance(raised.value.__cause__, RegulusUnavailableError)
     assert h.llm.requests == []
+
+
+def test_plugin_timeout_keyword_overrides_the_environment(monkeypatch):
+    monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", "0.5")
+    assert RegulusPlugin(timeout=2.5).client.timeout == 2.5
+
+
+def test_plugin_without_timeout_follows_environment_then_default(monkeypatch):
+    monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", "0.5")
+    assert RegulusPlugin().client.timeout == 0.5
+    monkeypatch.delenv("REGULUS_SERVER_TIMEOUT", raising=False)
+    assert RegulusPlugin().client.timeout == 5.0
 
 
 def _ok():
