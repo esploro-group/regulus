@@ -33,6 +33,18 @@ class ModelRegistryTest {
     }
 
     @Test
+    void unknownModelIsRejectedUnderEveryTenantAllowance() {
+        CallContext ctx = CallContext.builder().tenantId("acme").purposeCode("test").build();
+        for (RegulusModelRiskPlugin.Tier ceiling : RegulusModelRiskPlugin.Tier.values()) {
+            ControlDecision d = RegulusModelRiskPlugin.tier(ceiling).evaluateModel(ctx, "not-in-registry");
+            assertThat(d.outcome())
+                    .as("unknown model under tenant ceiling %s", ceiling)
+                    .isEqualTo(ControlDecision.Outcome.BLOCK);
+            assertThat(d.code()).isEqualTo("model_unregistered");
+        }
+    }
+
+    @Test
     void highRiskCodeExecutorsListIncludesGoogleExecutors() {
         assertThat(RegulusModelRiskPlugin.HIGH_RISK_CODE_EXECUTORS)
                 .contains("com.google.adk.tools.ContainerCodeExecutor")
