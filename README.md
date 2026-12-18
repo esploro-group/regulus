@@ -36,7 +36,7 @@ built and tested; some is not built yet. Please read this before evaluating it.
 - **The ADK plugins run inside an ADK `Runner`** (ADK Java 2.0.0; the newest 1.x is also tested
   nightly). `RegulusControlsInRunnerTest` shows each control firing in a real `Runner`: a policy
   deny stops a tool, PII is redacted before the model sees it, audit events are hash-chained and
-  verify, the kill switch stops the agent, an unregistered model gets its tier, and residency is
+  verify, the kill switch stops the agent, an unregistered model is refused, and residency is
   enforced. The Spring Boot starter registers the plugins with a `Runner`, and
   [`examples/adk-quickstart`](examples/adk-quickstart/README.md) is an agent that runs offline.
 - **ADK Python**: `regulus-server` serves the same controls over a local HTTP API, and
