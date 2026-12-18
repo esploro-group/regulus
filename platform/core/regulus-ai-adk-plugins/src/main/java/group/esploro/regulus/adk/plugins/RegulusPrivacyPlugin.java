@@ -161,6 +161,7 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
             Predicate<String> validator = switch (p) {
                 case NHS_NUMBER -> NhsNumber::isValid;
                 case BIC -> Bic::isValid;
+                case UK_ACCOUNT_NUMBER -> UkAccountNumber::isValid;
                 default -> null;
             };
             patterns.add(new NamedPattern(p.name(), BuiltInPatterns.regex(p), validator));
