@@ -5,9 +5,41 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 import httpx
+import pytest
 
 from regulus_adk import Decision, RegulusClient
 from regulus_adk import state as rs
+
+
+def test_timeout_reads_the_environment(monkeypatch):
+    monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", "0.5")
+    client = RegulusClient("http://x")
+    assert client.timeout == 0.5
+    assert client._http.timeout.read == 0.5
+
+
+def test_explicit_timeout_wins_over_the_environment(monkeypatch):
+    monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", "0.5")
+    client = RegulusClient("http://x", timeout=9.0)
+    assert client.timeout == 9.0
+
+
+def test_timeout_defaults_to_five_seconds(monkeypatch):
+    monkeypatch.delenv("REGULUS_SERVER_TIMEOUT", raising=False)
+    assert RegulusClient("http://x").timeout == 5.0
+
+
+@pytest.mark.parametrize("bad", ["abc", "0", "-1"])
+def test_invalid_timeout_is_an_error(monkeypatch, bad):
+    monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", bad)
+    with pytest.raises(ValueError, match="REGULUS_SERVER_TIMEOUT"):
+        RegulusClient("http://x")
+
+
+async def test_async_with_closes_the_client():
+    async with RegulusClient("http://x") as client:
+        assert not client._http.is_closed
+    assert client._http.is_closed
 
 
 async def test_check_sends_the_api_shape_and_the_token():
