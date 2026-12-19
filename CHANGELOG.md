@@ -108,6 +108,12 @@ API may change between minor versions.
 
 ### Removed
 
+- **Unused persistence audit retention setting.** `regulus.ai.persistence.audit.retention-days`
+  (default 365) never deleted or archived anything, and with `audit_events` now append-only
+  it could not be enforced by deleting rows. The property is removed; the
+  [durable audit chain guide](documentation/docs/advanced/durable-audit-chain.md#retention)
+  describes how to retain and retire audit data by archiving whole chains and treating
+  retention periods as storage partitions (#171).
 - **Built-in guard precedence follows the rule file.** When several built-in guards match one
   call, the first rule in `policies/builtin-policy.yaml` now decides, not the order of the
   profile's controls. A call missing its purpose code is therefore blocked with

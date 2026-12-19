@@ -148,6 +148,43 @@ What the verifier checks for each chain: `chainIndex` starts at 0 and is contigu
 `SHA-256(prev_hash | canonicalJson(event))` equals the stored `eventHash`, and every line of
 one chain carries the same `chainId`.
 
+## Retention
+
+`audit_events` is append-only: the `audit_events_append_only` trigger rejects `UPDATE` and
+`DELETE` for every role, so Regulus ships no job that deletes old rows and
+`regulus.ai.persistence.audit.retention-days` does not exist. Setting a retention period
+means retiring whole, already-archived chains at the storage layer. (Retention on the Kafka
+audit topic is separate: `RegulusRetentionEventCompactor` summarises and expires topic events.)
+
+A retention period on `audit_events` is kept like this:
+
+1. **Close a chain per period.** Give each period its own chain id (for example
+   `regulus-eu-2026`). Every period then starts at index 0 and can be retired on its own;
+   deleting a prefix of a chain would leave the remaining events failing verification.
+2. **Archive before deleting.** Export the period's sealed events (`event_json`, `chain_id`,
+   `chain_index`, `prev_hash`, `event_hash`, `signature`, `key_id`, readable with
+   `JdbcAuditChainReader`) to immutable storage with a retention lock, and keep the period's
+   last `(chain_id, chain_index, event_hash)` with the archive as a checkpoint. Run
+   `regulus audit verify` on the export before anything is removed.
+3. **Retire the period at the source.** As the table owner, `TRUNCATE audit_events` or drop
+   the time partition holding the retired period. The trigger guards `UPDATE` and `DELETE`
+   only; `TRUNCATE` and `DROP` are owner DDL and are allowed. Chains that are still in the
+   table continue to verify from index 0.
+
+The period must be at least the longest retention rule that applies to the records:
+
+- **EU AI Act Art. 19** — providers keep the automatically generated logs of high-risk AI
+  systems for at least six months after the system has been placed on the market or put into
+  service, unless Union or national law provides otherwise.
+- **Sector rules** — stricter rules win: FCA and DORA records are typically kept five years,
+  NHS patient records longer. The active profile's schedule (see `regulusComplianceMatrix`
+  and the audit retention runbook) is the reference for the tenant.
+- **Legal hold** — an archived period stays under the storage retention lock until the hold
+  is released.
+
+Erasure requests (#17) take the same route: a single event inside a chain cannot be removed
+in place, so the affected period is archived and the whole period retired.
+
 ## Limits
 
 - **A database administrator can still rewrite a whole chain.** The trigger stops in-place
@@ -156,10 +193,8 @@ one chain carries the same `chainId`.
   Checkpoint the latest `(chain_id, chain_index, event_hash)` outside the database (an object
   store with retention lock or a transparency log) and compare it during audits. Regulus does
   not ship that checkpoint yet.
-- **Retention and erasure (#17).** Deleting old events removes them from the middle of a
-  chain and makes the remainder fail verification. Retention work needs checkpoints or a
-  Merkle tree over archived segments rather than row deletion; the append-only trigger is the
-  current default until that lands.
+- **Retention and erasure (#17).** See [Retention](#retention): whole periods are archived
+  and retired at the storage layer; per-event erasure inside a live chain is not supported.
 - **Signature column.** `signature` and `key_id` are stored when the active chain provides
   them; per-event signing is tracked in
   [#23](https://github.com/esploro-group/regulus/issues/23).

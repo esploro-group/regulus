@@ -36,9 +36,12 @@ public class PersistenceProperties {
         this.killSwitch = killSwitch;
     }
 
+    /**
+     * Audit persistence settings. Retention is a storage operation outside the
+     * application — see {@code documentation/docs/advanced/durable-audit-chain.md}.
+     */
     public static class AuditProperties {
         private boolean enabled = true;
-        private int retentionDays = 365;
         private int batchSize = 100;
 
         public boolean isEnabled() {
@@ -47,14 +50,6 @@ public class PersistenceProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
-        }
-
-        public int getRetentionDays() {
-            return retentionDays;
-        }
-
-        public void setRetentionDays(int retentionDays) {
-            this.retentionDays = retentionDays;
         }
 
         public int getBatchSize() {
