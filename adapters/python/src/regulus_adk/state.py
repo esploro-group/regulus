@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Mapping
 
 PURPOSE_CODE = "regulus.purpose_code"
@@ -20,6 +22,10 @@ ATTRIBUTE_PREFIX = "regulus.attr."
 
 EPOCH = "1970-01-01T00:00:00Z"
 
+# Java's Double.toString uses plain decimals inside 1e-3 <= |x| < 1e7, scientific outside.
+_PLAIN_MIN = Decimal("1e-3")
+_PLAIN_MAX = Decimal("1e7")
+
 
 def _string(value: Any) -> str | None:
     if value is None:
@@ -28,10 +34,42 @@ def _string(value: Any) -> str | None:
     return None if not s.strip() else s
 
 
+def _java_double(value: float) -> str:
+    """Formats a float like Java 21's ``Double.toString``, so both adapters send the same text.
+
+    Java 21 (since JDK 19) and Python's ``repr`` both use the shortest round-tripping
+    digits, so only the spelling differs: ``NaN``/``Infinity``, a capital ``E`` with no
+    ``+`` or leading zeros, at least one decimal digit, and Java's plain/scientific
+    threshold.
+    """
+    if math.isnan(value):
+        return "NaN"
+    if math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    if value == 0:
+        return "-0.0" if math.copysign(1.0, value) < 0 else "0.0"
+    d = Decimal(repr(value))
+    if _PLAIN_MIN <= abs(d) < _PLAIN_MAX:
+        plain = format(d, "f")
+        return plain if "." in plain else plain + ".0"
+    mantissa, exponent = format(d.normalize(), "E").split("E")
+    if "." not in mantissa:
+        mantissa += ".0"
+    return f"{mantissa}E{int(exponent)}"
+
+
 def _attribute(value: Any) -> str | None:
-    """Converts a policy attribute the way Java does: booleans as ``true``/``false``, blanks dropped."""
+    """Converts a policy attribute the way Java does.
+
+    Booleans become ``true``/``false``; floats follow Java 21's ``Double.toString``
+    (``NaN``, ``Infinity``, capital ``E``, scientific notation outside
+    ``1e-3 <= |x| < 1e7``), matching Java 21's shortest round-tripping digits;
+    blank strings are dropped.
+    """
     if isinstance(value, bool):  # before anything else: bool is a subclass of int
         return "true" if value else "false"
+    if isinstance(value, float):
+        return _java_double(value)
     return _string(value)
 
 
