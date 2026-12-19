@@ -106,7 +106,7 @@ def read(state: Mapping[str, Any] | None) -> dict[str, Any]:
         for key, value in (
             (key, _attribute(raw)) for key, raw in state.items() if key.startswith(ATTRIBUTE_PREFIX)
         )
-        if value is not None
+        if value is not None and key[len(ATTRIBUTE_PREFIX):].strip()
     }
     if attributes:
         ctx["attributes"] = attributes

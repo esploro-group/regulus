@@ -44,7 +44,10 @@ public final class RegulusState {
                 .identityExpiresAt(instant(state.get(IDENTITY_EXPIRES_AT)));
         state.forEach((key, value) -> {
             if (key.startsWith(ATTRIBUTE_PREFIX)) {
-                b.attribute(key.substring(ATTRIBUTE_PREFIX.length()), string(value));
+                String name = key.substring(ATTRIBUTE_PREFIX.length());
+                if (!name.isBlank()) {
+                    b.attribute(name, string(value));
+                }
             }
         });
         return b;

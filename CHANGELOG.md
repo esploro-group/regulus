@@ -85,6 +85,8 @@ API may change between minor versions.
 
 ### Fixed
 
+- Both adapters drop a policy attribute whose name is blank (`regulus.attr.` or
+  `regulus.attr. `) instead of sending an empty or blank attribute name to the server (#152).
 - The Python adapter sends a `bool` policy attribute as `"true"` / `"false"`, as Java does, instead of
   Python's `"True"` / `"False"`. Before, a Python agent that set `vulnerable_customer` or
   `automated_legal_effect` to `True` lost those controls, because the policy engine compares against
