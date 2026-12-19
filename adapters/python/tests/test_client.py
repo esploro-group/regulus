@@ -120,6 +120,79 @@ def test_refusals_have_the_java_tool_result_shape():
     }
 
 
+# ── kill switch (offline) ──────────────────────────────────────────────────
+# The server-backed coverage in tests/test_server.py is skipped without a running
+# regulus-server. These pin the URL path, the scope quoting and the request body.
+
+def _kill_switch_recorder(seen: list[dict], status: int = 200) -> httpx.MockTransport:
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append({
+            "method": request.method,
+            # raw_path keeps the percent-encoding; URL.path is already decoded.
+            "path": request.url.raw_path.decode("ascii"),
+            "body": json.loads(request.content) if request.content else None,
+        })
+        return httpx.Response(status, json={"status": "ok"})
+
+    return httpx.MockTransport(handler)
+
+
+async def test_kill_switch_reads_the_global_scope():
+    seen: list[dict] = []
+    async with RegulusClient("http://x", transport=_kill_switch_recorder(seen)) as client:
+        assert await client.kill_switch("global") == {"status": "ok"}
+    assert seen == [{"method": "GET", "path": "/v1/kill-switch/global", "body": None}]
+
+
+async def test_activate_kill_switch_keeps_the_scope_colon_unescaped():
+    seen: list[dict] = []
+    async with RegulusClient("http://x", transport=_kill_switch_recorder(seen)) as client:
+        await client.activate_kill_switch("app:bank", "alice", "drill")
+    assert seen == [{
+        "method": "POST",
+        "path": "/v1/kill-switch/app:bank/activate",
+        "body": {"operator": "alice", "reason": "drill"},
+    }]
+
+
+@pytest.mark.parametrize(("scope", "encoded"), [
+    ("tenant:acme corp", "tenant:acme%20corp"),
+    ("tenant:acme/corp", "tenant:acme%2Fcorp"),
+])
+async def test_kill_switch_percent_encodes_unsafe_scope_characters(scope, encoded):
+    seen: list[dict] = []
+    async with RegulusClient("http://x", transport=_kill_switch_recorder(seen)) as client:
+        await client.activate_kill_switch(scope, "alice", "drill")
+    assert seen[0]["path"] == f"/v1/kill-switch/{encoded}/activate"
+
+
+async def test_deactivation_and_confirmation_send_the_right_paths_and_bodies():
+    seen: list[dict] = []
+    async with RegulusClient("http://x", transport=_kill_switch_recorder(seen)) as client:
+        await client.request_kill_switch_deactivation("app:bank", "alice", "drill")
+        await client.confirm_kill_switch_deactivation("app:bank", "bob")
+    assert seen == [
+        {"method": "POST", "path": "/v1/kill-switch/app:bank/deactivate",
+         "body": {"operator": "alice", "reason": "drill"}},
+        {"method": "POST", "path": "/v1/kill-switch/app:bank/confirm",
+         "body": {"operator": "bob"}},
+    ]
+
+
+@pytest.mark.parametrize("call", [
+    lambda c: c.kill_switch("global"),
+    lambda c: c.activate_kill_switch("app:bank", "alice", "drill"),
+    lambda c: c.request_kill_switch_deactivation("app:bank", "alice"),
+    lambda c: c.confirm_kill_switch_deactivation("app:bank", "bob"),
+])
+async def test_kill_switch_methods_raise_on_a_non_2xx_answer(call):
+    transport = httpx.MockTransport(lambda r: httpx.Response(503, json={"error": "unavailable"}))
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(httpx.HTTPStatusError) as exc:
+            await call(client)
+    assert exc.value.response.status_code == 503
+
+
 def test_state_mapping():
     assert rs.read(None) == {}
     assert rs.read({rs.PURPOSE_CODE: "  ", rs.REGION: "europe-west2"}) == {"region": "europe-west2"}
