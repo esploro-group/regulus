@@ -213,7 +213,9 @@ async def test_kill_switch_methods_raise_on_a_non_2xx_answer(call):
     assert exc.value.response.status_code == 503
 
 
-# Keep this table identical to RegulusStateTest in the Java plugin tests.
+# Same value list and expected strings as the Java test
+# (RegulusStateTest.floatAttributes), so the two adapters cannot drift apart.
+# Keep both tables identical.
 @pytest.mark.parametrize(("value", "expected"), [
     (1e20, "1.0E20"),
     (0.0001, "1.0E-4"),
