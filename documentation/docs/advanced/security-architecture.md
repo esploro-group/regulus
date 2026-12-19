@@ -31,7 +31,8 @@ Regulus defends against:
   event's hash. Mutation breaks verification.
 - **Kill-switch bypass.** Activation and dual-control approvals are
   gated by `Identity` roles, with approver-distinctness on
-  `Principal.id`.
+  `Principal.id`. Only `HUMAN` principals can approve or use the
+  emergency bypass by default.
 - **Identity-expiry replay.** A dedicated guard runs first in the
   BeforeModel chain and rejects calls bound to expired tokens.
 
@@ -324,6 +325,11 @@ public interface KillSwitchAuthorizer {
     boolean canRequest(Identity identity, KillSwitchState.Scope scope);
     boolean canApprove(Identity identity, KillSwitchState.Scope scope);
     boolean canEmergencyBypass(Identity identity);
+
+    // Does the requester count as the first approval? Default: true.
+    default boolean requestCountsAsApproval(Identity identity, KillSwitchState.Scope scope) { ... }
+    // Reason for a refusal, used in logs. Default: "lacks role".
+    default String refusalReason(Identity identity) { ... }
 }
 ```
 
@@ -333,6 +339,43 @@ configurable via `regulus.kill-switch.roles.{requester,approver,emergency}`:
 - `regulus.killswitch.requester` — can request activation / deactivation
 - `regulus.killswitch.approver`  — can approve a pending request
 - `regulus.killswitch.emergency` — can invoke the emergency bypass
+
+### Service and agent principals
+
+Dual control exists to require two **people**. Once services can
+authenticate (mTLS, workload tokens), a service account that carries the
+approver role could otherwise approve a change, or use the emergency
+bypass, on its own. So `RoleBasedKillSwitchAuthorizer` checks
+`Principal.type` as well as the role:
+
+| Principal type | Request | Approve | Emergency bypass | Request counts as first approval |
+|---|---|---|---|---|
+| `HUMAN` | with role | with role | with role | yes |
+| `SERVICE`, `AGENT` | with role | refused | refused | no |
+| `SERVICE`, `AGENT` with `allowServiceApprovers = true` | with role | with role | with role | yes |
+
+A request raised by automation therefore still needs the full number of
+approvals (two by default) from distinct people. A refused approval or
+bypass is logged with the principal type and recorded in the dual-control
+audit log as `UNAUTHORIZED_APPROVAL`; the request stays pending.
+
+If a service account really is your second approver, opt in explicitly
+and record the compensating control in your runbook:
+
+```java
+new RoleBasedKillSwitchAuthorizer(
+        RoleBasedKillSwitchAuthorizer.DEFAULT_REQUESTER_ROLE,
+        RoleBasedKillSwitchAuthorizer.DEFAULT_APPROVER_ROLE,
+        RoleBasedKillSwitchAuthorizer.DEFAULT_EMERGENCY_ROLE,
+        true); // allowServiceApprovers
+```
+
+The check applies wherever `DualControlKillSwitch` is called with an
+`Identity`. The deprecated `String` overloads carry no principal type and
+skip the authorizer, so callers should move to the `Identity` overloads.
+The `regulus-server` HTTP kill-switch endpoints identify operators by
+name behind a shared token and cannot yet tell a service from a person;
+treat that token as a human operator credential.
 
 Why approver-distinctness is enforced on `Principal.id` and not on
 arbitrary strings: the same human can hold multiple display names, the
@@ -352,7 +395,7 @@ regulatory framing.
 | A2A signature verification fails | `SignatureException` short-circuits inbound dispatch | Audit event `A2A_CALL` with `Outcome.BLOCKED` and rejection reason |
 | `KeyProvider` unavailable while integrity enabled | `AuditChain` falls back to unsigned chain (hash-only) | Audit log carries `signature: Optional.empty()`; alarms fire from monitoring |
 | Audit chain hash mismatch detected at append time | Sink continues writing — the inbound stream cannot stall the request — but verification will fail offline | Out-of-band: regulus audit verify returns 1; SOC investigates |
-| `KillSwitchAuthorizer.canApprove` returns false | Approval rejected, request remains pending | Audit event `UNAUTHORIZED_APPROVAL` |
+| `KillSwitchAuthorizer.canApprove` returns false (missing role, or a `SERVICE` / `AGENT` principal) | Approval rejected, request remains pending | Audit event `UNAUTHORIZED_APPROVAL` |
 | Token expired (caught by `RegulusIdentityExpiryGuard`) | `PolicyDecision.Block` with code `regulus.identity.token_expired` | Audit event `POLICY_VIOLATION` with that code and the original expiry timestamp |
 
 ## Out of scope

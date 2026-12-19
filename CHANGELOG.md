@@ -59,6 +59,16 @@ API may change between minor versions.
 
 ### Changed
 
+- **Service and agent principals can no longer approve or bypass kill-switch dual control.**
+  `RoleBasedKillSwitchAuthorizer` refuses approval and the emergency bypass from `SERVICE` and
+  `AGENT` principals even when they carry the approver or emergency role, and a request they raise
+  no longer counts as the first approval, so `DualControlKillSwitch` still needs the full number of
+  approvals from `HUMAN` principals. Requesting stays allowed, so automation can raise a request
+  for people to approve. Refusals are logged with the principal type and audited as
+  `UNAUTHORIZED_APPROVAL`. If your approver is a service account, construct the authorizer with
+  `allowServiceApprovers = true` to keep the old behaviour. `KillSwitchAuthorizer` gains two
+  default methods, `requestCountsAsApproval` and `refusalReason`; existing implementations are
+  unaffected (#143).
 - **Unregistered models are now blocked.** A model missing from the registry is refused with code
   `model_unregistered` (fail closed) instead of being allowed at the least restrictive tier; the
   refusal is still written to the audit trail. `#86`.

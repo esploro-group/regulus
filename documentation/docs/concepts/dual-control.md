@@ -73,6 +73,12 @@ Google's primitive, our policy.
 Regulus enforces the technical primitive. You operate:
 
 - Two distinct, identified, authorised humans for any deactivation.
+  With the Identity-backed `DualControlKillSwitch`, the default
+  `RoleBasedKillSwitchAuthorizer` enforces the "humans" part: `SERVICE`
+  and `AGENT` principals can raise a request but cannot approve it or use
+  the emergency bypass, and their request does not count as one of the
+  two approvals. See
+  [Service and agent principals](../advanced/security-architecture.md#service-and-agent-principals).
 - A runbook documenting when activation is acceptable, who can do it, and
   what happens next.
 - A quarterly rehearsal so the runbook is real, not aspirational.

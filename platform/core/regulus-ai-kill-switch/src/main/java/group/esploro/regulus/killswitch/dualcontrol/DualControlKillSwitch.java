@@ -69,18 +69,23 @@ public class DualControlKillSwitch {
         }
         if (emergency) {
             if (!authorizer.map(a -> a.canEmergencyBypass(identity)).orElse(true)) {
-                log.warn("Emergency bypass refused for Identity {} (lacks role)", identity.principal().id());
+                log.warn("Emergency bypass refused for Identity {} ({})", identity.principal().id(),
+                        authorizer.get().refusalReason(identity));
                 recordAudit(null, ActionType.UNAUTHORIZED_APPROVAL, KillSwitchState.Scope.GLOBAL, null,
                         reason, identity.principal().id(), null, false);
                 return null;
             }
         } else if (!authorizer.map(a -> a.canRequest(identity, KillSwitchState.Scope.GLOBAL)).orElse(true)) {
-            log.warn("Activation request refused for Identity {} (lacks role)", identity.principal().id());
+            log.warn("Activation request refused for Identity {} ({})", identity.principal().id(),
+                    authorizer.get().refusalReason(identity));
             recordAudit(null, ActionType.UNAUTHORIZED_APPROVAL, KillSwitchState.Scope.GLOBAL, null,
                     reason, identity.principal().id(), null, false);
             return null;
         }
-        return requestGlobalActivation(reason, identity.principal().id(), emergency);
+        boolean requesterCounts = authorizer
+                .map(a -> a.requestCountsAsApproval(identity, KillSwitchState.Scope.GLOBAL))
+                .orElse(true);
+        return doRequestGlobalActivation(reason, identity.principal().id(), emergency, requesterCounts);
     }
 
     /**
@@ -95,8 +100,8 @@ public class DualControlKillSwitch {
         }
         PendingRequest request = pendingRequests.get(requestId);
         if (request != null && !authorizer.map(a -> a.canApprove(approver, request.scope)).orElse(true)) {
-            log.warn("Approval refused for Identity {} on request {} (lacks role)",
-                    approver.principal().id(), requestId);
+            log.warn("Approval refused for Identity {} on request {} ({})",
+                    approver.principal().id(), requestId, authorizer.get().refusalReason(approver));
             recordAudit(requestId, ActionType.UNAUTHORIZED_APPROVAL, request.scope, request.targetId,
                     request.reason, request.requestedBy, approver.principal().id(), false);
             return false;
@@ -120,6 +125,17 @@ public class DualControlKillSwitch {
      */
     @Deprecated
     public String requestGlobalActivation(String reason, String requestedBy, boolean emergency) {
+        return doRequestGlobalActivation(reason, requestedBy, emergency, true);
+    }
+
+    /**
+     * @param requesterCountsAsApproval whether the requester is recorded as the
+     *     first approval. {@code false} for a principal that may request but not
+     *     approve (a service or agent under the default authorizer), so the
+     *     request still needs the full number of approvals from people.
+     */
+    private String doRequestGlobalActivation(String reason, String requestedBy, boolean emergency,
+                                             boolean requesterCountsAsApproval) {
         if (emergency && config.isAllowEmergencyBypass()) {
             log.warn("EMERGENCY KILL SWITCH ACTIVATION by {}: {}", requestedBy, reason);
             killSwitchManager.activateGlobal(reason + " [EMERGENCY]", requestedBy);
@@ -147,7 +163,9 @@ public class DualControlKillSwitch {
             config.getRequiredApprovers()
         );
 
-        request.addApproval(requestedBy); // Requester counts as first approval
+        if (requesterCountsAsApproval) {
+            request.addApproval(requestedBy); // Requester counts as first approval
+        }
         pendingRequests.put(requestId, request);
 
         log.info("Kill switch activation requested: {} by {} - requires {} more approver(s)",
