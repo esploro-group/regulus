@@ -85,6 +85,10 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter's `RegulusClient.record()` raises `RegulusUnavailableError` when the control
+  plane answers 200 with a body that is not JSON, such as a proxy error page or a truncated
+  response, instead of letting `json.JSONDecodeError` escape. `health()` does the same for an
+  unreadable 200 answer (#158).
 - Both adapters drop a policy attribute whose name is blank (`regulus.attr.` or
   `regulus.attr. `) instead of sending an empty or blank attribute name to the server (#152).
 - The Python adapter sends a `bool` policy attribute as `"true"` / `"false"`, as Java does, instead of

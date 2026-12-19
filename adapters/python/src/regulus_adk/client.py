@@ -160,9 +160,17 @@ class RegulusClient:
         )
 
     async def health(self) -> dict[str, Any]:
+        """Returns the control plane's ``/v1/health`` answer.
+
+        Raises ``httpx.HTTPError`` if the server cannot be reached or answers with an error
+        status, and ``RegulusUnavailableError`` if it answers 200 with a body that is not JSON.
+        """
         r = await self._http.get("/v1/health")
         r.raise_for_status()
-        return r.json()
+        try:
+            return r.json()
+        except ValueError as e:
+            raise RegulusUnavailableError("Could not read health: unreadable response") from e
 
     async def check(
         self,
@@ -223,7 +231,10 @@ class RegulusClient:
             raise RegulusUnavailableError(f"Could not record {operation}: {e}") from e
         if r.status_code != 200:
             raise RegulusUnavailableError(f"Could not record {operation}: HTTP {r.status_code} {r.text[:200]}")
-        return r.json()
+        try:
+            return r.json()
+        except ValueError as e:
+            raise RegulusUnavailableError(f"Could not record {operation}: unreadable response") from e
 
     # ── kill switch (operators) ──────────────────────────────────────────────
     # Scopes: "global", "app:<app_name>", "tenant:<tenant_id>", "agent:<agent_name>".

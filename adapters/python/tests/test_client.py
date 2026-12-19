@@ -99,6 +99,30 @@ async def test_record_preserves_the_original_transport_error():
     assert exc.value.__cause__ is error
 
 
+async def test_record_raises_unavailable_on_an_unreadable_200():
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text="<html>oops</html>"))
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await client.record({}, type="model", operation="model.call")
+    assert str(exc.value) == "Could not record model.call: unreadable response"
+    assert isinstance(exc.value.__cause__, json.JSONDecodeError)
+
+
+async def test_health_raises_unavailable_on_an_unreadable_200():
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text="<html>oops</html>"))
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await client.health()
+    assert isinstance(exc.value.__cause__, json.JSONDecodeError)
+
+
+async def test_health_returns_the_answer():
+    answer = {"version": "1.0.0", "profile": "uk-gdpr", "controls": []}
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=answer))
+    async with RegulusClient("http://x", transport=transport) as client:
+        assert await client.health() == answer
+
+
 async def test_a_short_texts_answer_is_not_trusted():
     client = RegulusClient("http://x", transport=httpx.MockTransport(
         lambda r: httpx.Response(200, json={"decision": "allow", "texts": []})))
