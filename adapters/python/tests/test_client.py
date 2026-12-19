@@ -213,6 +213,26 @@ async def test_kill_switch_methods_raise_on_a_non_2xx_answer(call):
     assert exc.value.response.status_code == 503
 
 
+@pytest.mark.parametrize(("value", "expected"), [
+    (1e20, "1.0E20"),
+    (0.0001, "1.0E-4"),
+    (float("nan"), "NaN"),
+    (float("inf"), "Infinity"),
+    (float("-inf"), "-Infinity"),
+    (1.5, "1.5"),
+    (0.001, "0.001"),            # lower bound of Java's plain notation
+    (1e7, "1.0E7"),             # scientific notation starts here
+    (1000000.0, "1000000.0"),
+    (100.0, "100.0"),
+    (-0.0, "-0.0"),
+    (2.5e-5, "2.5E-5"),
+    (12345678.9, "1.23456789E7"),
+    (-1e20, "-1.0E20"),
+])
+def test_float_attributes_match_javas_double_tostring(value, expected):
+    assert rs.read({rs.ATTRIBUTE_PREFIX + "a": value}) == {"attributes": {"a": expected}}
+
+
 def test_state_mapping():
     assert rs.read(None) == {}
     assert rs.read({rs.PURPOSE_CODE: "  ", rs.REGION: "europe-west2"}) == {"region": "europe-west2"}
