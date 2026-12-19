@@ -28,8 +28,10 @@ of the site with that in mind. Open work is on the
   (OpenAPI 3.1), and `adapters/python` is a `google-adk` 2.x plugin that calls it and fails
   closed. CI runs the Python tests and an example agent against a real server. See
   [Other ADK languages](getting-started/other-languages.md).
-- **Tamper-evident audit chain**: `HashChainAuditChain` seals events with a SHA-256 hash chain,
-  and `regulus audit verify <chain.jsonl>` checks a chain offline.
+- **Tamper-evident audit chain**: `HashChainAuditChain` seals events with a SHA-256 hash chain;
+  when a `KeyProvider` is configured it also signs each event hash with Ed25519 and records the
+  signature and key id, and `regulus audit verify <chain.jsonl> [--public-key <pem>]` checks a
+  chain offline, failing closed when a signed chain is verified without its key.
 - **Identity**: the canonical `Identity` model, the OIDC adapter and `OidcSecurityContextFilter`,
   and identity-gated dual control in `regulus-ai-kill-switch`.
 - **ADK services**: the session, memory and artifact service wrappers check data residency at
@@ -50,8 +52,6 @@ of the site with that in mind. Open work is on the
   ([#92](https://github.com/esploro-group/regulus/issues/92), [#93](https://github.com/esploro-group/regulus/issues/93)).
 - **RFC 9421 signing for A2A calls.** `HttpMessageSignatureSigner.sign()` and `verify()` throw.
   Tracked in [#22](https://github.com/esploro-group/regulus/issues/22).
-- **Per-event audit signatures.** The chain records a key id but never signs. Tracked in
-  [#23](https://github.com/esploro-group/regulus/issues/23).
 - **The scaffolded `/chat` endpoint** is a stub that echoes the request. It does not call a
   model, and the scaffold defines no ADK agent yet; see `examples/adk-quickstart` for one.
 

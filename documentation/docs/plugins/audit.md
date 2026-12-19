@@ -5,8 +5,9 @@
     and run errors, and every other control records its own decisions (block, halt,
     confirmation, redaction) on it, so a blocked call is audited even though later plugins never
     see it. Events are sealed on a SHA-256 hash chain; the `jsonl` sink writes a file that
-    `regulus audit verify` checks. Not yet: profile-driven retention windows on the events and
-    per-event signatures ([#23](https://github.com/esploro-group/regulus/issues/23)). See [Project status](../status.md).
+    `regulus audit verify` checks. When a `KeyProvider` is configured each event hash is also
+    signed with Ed25519 and the offline verifier checks the signatures with `--public-key`.
+    Not yet: profile-driven retention windows on the events. See [Project status](../status.md).
 
 ## In one sentence
 
