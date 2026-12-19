@@ -56,4 +56,45 @@ class RoleBasedKillSwitchAuthorizerTest {
         var canonical = identityWithRoles(Set.of("regulus.killswitch.requester"));
         assertThat(authz.canRequest(canonical, KillSwitchState.Scope.GLOBAL)).isFalse();
     }
+
+    @Test
+    void servicePrincipalCannotApproveOrBypassByDefault() {
+        var authz = new RoleBasedKillSwitchAuthorizer();
+        var serviceApprover = identityWithType(Principal.PrincipalType.SERVICE,
+                Set.of("regulus.killswitch.approver", "regulus.killswitch.emergency", "regulus.killswitch.requester"));
+        var agentApprover = identityWithType(Principal.PrincipalType.AGENT,
+                Set.of("regulus.killswitch.approver", "regulus.killswitch.emergency"));
+
+        assertThat(authz.canApprove(serviceApprover, KillSwitchState.Scope.GLOBAL)).isFalse();
+        assertThat(authz.canEmergencyBypass(serviceApprover)).isFalse();
+        assertThat(authz.canApprove(agentApprover, KillSwitchState.Scope.GLOBAL)).isFalse();
+        assertThat(authz.canEmergencyBypass(agentApprover)).isFalse();
+        // Automation may still raise a request for a human to approve.
+        assertThat(authz.canRequest(serviceApprover, KillSwitchState.Scope.GLOBAL)).isTrue();
+        assertThat(authz.allowsServiceApprovers()).isFalse();
+    }
+
+    @Test
+    void servicePrincipalCanApproveOnlyWhenExplicitlyConfigured() {
+        var authz = new RoleBasedKillSwitchAuthorizer(
+                RoleBasedKillSwitchAuthorizer.DEFAULT_REQUESTER_ROLE,
+                RoleBasedKillSwitchAuthorizer.DEFAULT_APPROVER_ROLE,
+                RoleBasedKillSwitchAuthorizer.DEFAULT_EMERGENCY_ROLE,
+                true);
+        var serviceApprover = identityWithType(Principal.PrincipalType.SERVICE,
+                Set.of("regulus.killswitch.approver", "regulus.killswitch.emergency"));
+        var serviceWithoutRole = identityWithType(Principal.PrincipalType.SERVICE, Set.of("agent-operator"));
+
+        assertThat(authz.allowsServiceApprovers()).isTrue();
+        assertThat(authz.canApprove(serviceApprover, KillSwitchState.Scope.GLOBAL)).isTrue();
+        assertThat(authz.canEmergencyBypass(serviceApprover)).isTrue();
+        assertThat(authz.canApprove(serviceWithoutRole, KillSwitchState.Scope.GLOBAL)).isFalse();
+    }
+
+    private Identity identityWithType(Principal.PrincipalType type, Set<String> roles) {
+        return new Identity(
+                new Principal("svc-1", "Agent Runner", type),
+                new Claims("acme", Jurisdiction.UK, Set.of(), roles, Set.of(), Map.of()),
+                new Identity.Provenance("mtls", Instant.now(), null, null));
+    }
 }

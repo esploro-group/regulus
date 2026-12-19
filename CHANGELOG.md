@@ -8,6 +8,22 @@ API may change between minor versions.
 
 ### Added
 
+- **Identity adapters for service callers.** `regulus-ai-identity` gains `MtlsIdentityAdapter` (maps a
+  container-verified TLS client certificate to an `Identity` via ordered rules over `SUBJECT_CN`,
+  `SUBJECT_DN`, `SAN_URI`, `SAN_DNS` or `SAN_EMAIL`, with named `principal`/`tenant` groups,
+  configured jurisdiction and roles, and `SERVICE` principal type) and `OrderedIdentityAdapters`
+  (runs registered adapters strongest-first by `order()`; the selected adapter authenticates and a
+  rejection is final, so a weaker credential never rescues a rejected stronger one). The new
+  `regulus-ai-identity-service-spring-boot-starter` wires the mTLS adapter and a
+  `WorkloadIdentityAdapter` that verifies Google-signed ID tokens against Google's JWKS, checks
+  issuer, audience, expiry and `email_verified`, and maps the service-account email to a `SERVICE`
+  principal. Both adapters are opt-in, register servlet filters that bind the identity to
+  `IdentityHolder`, and are documented in `documentation/docs/advanced/identity-mtls.md` and
+  `identity-workload.md`. `OidcIdentityAdapter` now declares `recognizes`/`order` and coexists with
+  other `IdentityAdapter` beans through the composite. `AuditTrail` event metadata records
+  `identity_adapter` and `principal_type`; `RoleBasedKillSwitchAuthorizer` refuses `SERVICE` and
+  `AGENT` principals for approval and emergency bypass unless constructed with
+  `allowServiceApprovers = true` (#38).
 - **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
   governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
   file outbox (`FileEvidenceOutbox`, fsynced temp file + atomic move) before the first attempt and

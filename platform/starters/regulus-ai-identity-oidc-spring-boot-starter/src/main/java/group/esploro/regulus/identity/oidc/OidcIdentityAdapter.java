@@ -39,6 +39,21 @@ public final class OidcIdentityAdapter implements IdentityAdapter {
     }
 
     @Override
+    public int order() {
+        return 100;
+    }
+
+    /**
+     * Recognizes requests that carry Spring Security's authenticated
+     * {@link JwtAuthenticationToken} under {@code raw["springAuth"]}.
+     */
+    @Override
+    public boolean recognizes(RequestContext context) {
+        return context != null
+                && context.raw().get(SPRING_AUTH_KEY) instanceof JwtAuthenticationToken;
+    }
+
+    @Override
     public Identity authenticate(RequestContext context) throws AuthenticationException {
         Object raw = context.raw().get(SPRING_AUTH_KEY);
         if (!(raw instanceof JwtAuthenticationToken jwtAuth)) {

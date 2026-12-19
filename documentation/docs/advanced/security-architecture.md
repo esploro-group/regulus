@@ -145,9 +145,10 @@ public final class SamlIdentityAdapter implements IdentityAdapter {
 }
 ```
 
-Register it as a Spring bean — the `OidcIdentityAdapter` is itself
-`@ConditionalOnMissingBean`, so your SAML adapter steps ahead of the
-reference.
+Register it as a Spring bean — `OrderedIdentityAdapters` sorts registered
+adapters by `order()` and keeps registration order on ties, so a user-defined
+adapter (registered before autoconfiguration) with the default order `100`
+is tried ahead of the reference OIDC adapter.
 
 ## Reference OIDC adapter
 
@@ -191,6 +192,30 @@ The `OidcSecurityContextFilter` runs once per request: reads the
 `SecurityContextHolder`, hands the JWT to the adapter, places the
 resulting Identity in `IdentityHolder`, and clears the holder in a
 `finally` block when the chain unwinds.
+
+## Service-caller adapters
+
+Two adapters for non-human callers ship in
+`regulus-ai-identity-service-spring-boot-starter`:
+
+| Adapter | Order | Credential | Principal | Page |
+|---|---|---|---|---|
+| `MtlsIdentityAdapter` | 50 | client certificate verified by the servlet container | `SERVICE` (rule-configurable) | [mTLS client certificates](identity-mtls.md) |
+| `WorkloadIdentityAdapter` | 75 | Google-signed workload ID token (`Authorization: Bearer`) | `SERVICE` (service-account email) | [Workload identity tokens](identity-workload.md) |
+
+Both are opt-in via `regulus.identity.mtls.enabled` and
+`regulus.identity.workload.enabled`. With several `IdentityAdapter` beans
+registered, `OrderedIdentityAdapters` sorts them by `order()` (stable on
+ties), picks the first that `recognizes(RequestContext)` and keeps its
+adapter id on the minted identity; a rejection from the chosen adapter is
+final. The adapter id is recorded in the policy context
+(`regulus.identity.adapter`) and in `AuditTrail` event metadata
+(`identity_adapter`, `principal_type`).
+
+`RoleBasedKillSwitchAuthorizer` also gains a guard: approval and emergency
+bypass require a `HUMAN` principal unless the authorizer is explicitly
+constructed with `allowServiceApprovers = true`, so a service principal
+carrying the approver role cannot satisfy dual control on its own.
 
 ## Trust boundaries
 

@@ -32,6 +32,7 @@ include(
     "platform:starters:regulus-ai-safety-starter",
     "platform:starters:regulus-ai-adk-spring-boot-starter",
     "platform:starters:regulus-ai-identity-oidc-spring-boot-starter",
+    "platform:starters:regulus-ai-identity-service-spring-boot-starter",
 
     // DSL Parsers
     "platform:dsl:regulus-ai-dsl-kotlin",

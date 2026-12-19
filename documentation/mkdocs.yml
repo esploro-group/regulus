@@ -179,6 +179,8 @@ nav:
       - Custom profiles: operations/custom-profiles.md
   - Advanced:
       - Security architecture: advanced/security-architecture.md
+      - "mTLS identity adapter": advanced/identity-mtls.md
+      - "Workload identity adapter": advanced/identity-workload.md
       - Custom policy guards: advanced/custom-policy-guards.md
       - Custom privacy filters: advanced/custom-privacy-filters.md
       - DSL configuration: advanced/dsl-configuration.md

@@ -34,6 +34,19 @@ class OidcIdentityAdapterTest {
     }
 
     @Test
+    void recognizesOnlyRequestsCarryingTheSpringJwtToken() {
+        var adapter = new OidcIdentityAdapter();
+        JwtAuthenticationToken springJwt = jwt(Map.of("sub", "u-1"));
+
+        assertThat(adapter.order()).isEqualTo(100);
+        assertThat(adapter.recognizes(ctxWith(springJwt))).isTrue();
+        assertThat(adapter.recognizes(new RequestContext("https", Map.of(), Optional.empty(), Map.of())))
+                .isFalse();
+        assertThat(adapter.recognizes(new RequestContext("https", Map.of(), Optional.empty(),
+                Map.of(OidcIdentityAdapter.SPRING_AUTH_KEY, "not-a-jwt")))).isFalse();
+    }
+
+    @Test
     void mapsCanonicalClaims() throws AuthenticationException {
         var adapter = new OidcIdentityAdapter();
         var identity = adapter.authenticate(ctxWith(jwt(Map.of(

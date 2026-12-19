@@ -36,6 +36,7 @@ dependencies {
         api("group.esploro:regulus-ai-grc-adapters:${project.version}")
         api("group.esploro:regulus-ai-adk-spring-boot-starter:${project.version}")
         api("group.esploro:regulus-ai-identity-oidc-spring-boot-starter:${project.version}")
+        api("group.esploro:regulus-ai-identity-service-spring-boot-starter:${project.version}")
         api("group.esploro:regulus-cli:${project.version}")
 
         // Regulus Platform Modules — canonical identity (leaf)
