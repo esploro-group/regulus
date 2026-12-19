@@ -3,6 +3,7 @@ package group.esploro.regulus.adk.plugins;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Map;
@@ -39,6 +40,13 @@ class RegulusStateTest {
         CallContext context = RegulusState.read(Map.of(RegulusState.ATTRIBUTE_PREFIX + "a", value)).build();
 
         assertThat(context.attributes()).containsExactly(Map.entry("a", expected));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvFileSource(resources = "/identity-expiries.csv", numLinesToSkip = 1, ignoreLeadingAndTrailingWhitespace = false)
+    void identityExpiryMatchesPython(String value, String expected) {
+        CallContext context = RegulusState.read(Map.of(RegulusState.IDENTITY_EXPIRES_AT, value)).build();
+        assertThat(context.identityExpiresAt().toString()).isEqualTo(expected);
     }
 
     // Same cases as the Python adapter test (test_state_mapping in

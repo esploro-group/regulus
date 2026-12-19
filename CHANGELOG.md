@@ -85,6 +85,9 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter now treats compact dates, space-separated timestamps and times without
+  seconds in `regulus.identity.expires_at` as expired, matching Java. It sends valid expiries
+  in UTC and preserves up to nine fractional digits in timestamp strings (#160).
 - The Python adapter's `RegulusClient.record()` raises `RegulusUnavailableError` when the control
   plane answers 200 with a body that is not JSON, such as a proxy error page or a truncated
   response, instead of letting `json.JSONDecodeError` escape. `health()` does the same for an

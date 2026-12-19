@@ -99,7 +99,7 @@ The session-state keys are the same as the Java `RegulusState` keys:
 | `regulus.subject_id` | The data subject the call is about |
 | `regulus.tenant_id` | Tenant; also the kill-switch scope `tenant:<id>` |
 | `regulus.region` | Where the call is processed, checked against the residency allowlist |
-| `regulus.identity.expires_at` | ISO-8601 expiry of the caller's token; an unparseable value counts as expired |
+| `regulus.identity.expires_at` | Token expiry as a timezone-aware `datetime` or an ISO instant with seconds and an offset, e.g. `2030-01-01T05:30:00+05:30` or `2030-01-01T00:00:00Z`. The adapter sends UTC. An unparseable value counts as expired. |
 | `regulus.attr.<name>` | Policy attributes, e.g. `regulus.attr.vulnerable_customer` |
 
 ## Operating the kill switch

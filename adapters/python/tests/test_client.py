@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 import pytest
@@ -260,12 +262,33 @@ def test_float_attributes_match_javas_double_tostring(value, expected):
     assert rs.read({rs.ATTRIBUTE_PREFIX + "a": value}) == {"attributes": {"a": expected}}
 
 
+# RegulusStateTest reads the same inputs and expected wire values.
+def _identity_expiries():
+    with Path(__file__).with_name("identity-expiries.csv").open(encoding="utf-8", newline="") as cases:
+        return [(row["value"], row["expected"]) for row in csv.DictReader(cases)]
+
+
+@pytest.mark.parametrize(("value", "expected"), _identity_expiries())
+def test_identity_expiry_matches_java(value, expected):
+    assert rs.read({rs.IDENTITY_EXPIRES_AT: value}) == {"identity_expires_at": expected}
+
+
+def test_datetime_expiry_needs_a_timezone_and_is_sent_in_utc():
+    zone = timezone(timedelta(hours=5, minutes=30))
+    expiry = datetime(2030, 1, 1, 5, 30, microsecond=123000, tzinfo=zone)
+    assert rs.read({rs.IDENTITY_EXPIRES_AT: expiry}) == {"identity_expires_at": "2030-01-01T00:00:00.123Z"}
+    assert rs.read({rs.IDENTITY_EXPIRES_AT: expiry.replace(tzinfo=None)}) == {"identity_expires_at": rs.EPOCH}
+
+
+def test_expiry_outside_the_utc_datetime_range_fails_closed():
+    expiry = datetime.min.replace(tzinfo=timezone(timedelta(hours=1)))
+    assert rs.read({rs.IDENTITY_EXPIRES_AT: expiry}) == {"identity_expires_at": rs.EPOCH}
+
+
 def test_state_mapping():
     assert rs.read(None) == {}
     assert rs.read({rs.PURPOSE_CODE: "  ", rs.REGION: "europe-west2"}) == {"region": "europe-west2"}
-    assert rs.read({rs.IDENTITY_EXPIRES_AT: "2030-01-01T00:00:00Z"})["identity_expires_at"] == "2030-01-01T00:00:00+00:00"
-    assert rs.read({rs.IDENTITY_EXPIRES_AT: "2030-01-01T00:00:00"})["identity_expires_at"] == rs.EPOCH
-    assert rs.read({rs.IDENTITY_EXPIRES_AT: datetime(2030, 1, 1, tzinfo=timezone.utc)})["identity_expires_at"].startswith("2030")
+    assert rs.read({rs.IDENTITY_EXPIRES_AT: "  "}) == {}
     assert rs.read({rs.ATTRIBUTE_PREFIX + "a": True})["attributes"] == {"a": "true"}
     assert rs.read({rs.ATTRIBUTE_PREFIX + "a": False})["attributes"] == {"a": "false"}
     assert rs.read({rs.ATTRIBUTE_PREFIX + "a": 1})["attributes"] == {"a": "1"}

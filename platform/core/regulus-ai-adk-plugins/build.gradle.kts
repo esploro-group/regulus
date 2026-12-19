@@ -37,6 +37,11 @@ dependencies {
     testImplementation("org.mockito:mockito-core:5.11.0")
 }
 
+tasks.processTestResources {
+    // Both adapters exercise the same expiry strings and expected UTC values.
+    from(rootProject.file("adapters/python/tests/identity-expiries.csv"))
+}
+
 tasks.test {
     // Recheck the documented pattern catalogue when only the documentation changes.
     inputs.file(rootProject.file("documentation/docs/plugins/privacy.md"))

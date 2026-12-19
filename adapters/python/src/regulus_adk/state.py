@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime
+import re
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Mapping
 
@@ -21,6 +22,14 @@ ATTRIBUTE_PREFIX = "regulus.attr."
 """Prefix for policy attributes: ``regulus.attr.vulnerable_customer`` becomes ``vulnerable_customer``."""
 
 EPOCH = "1970-01-01T00:00:00Z"
+
+# fromisoformat also accepts compact dates, arbitrary separators and missing seconds.
+# Keep the fraction separate so Python's microsecond precision cannot truncate nanoseconds.
+_INSTANT = re.compile(
+    r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.(\d{0,9}))?"
+    r"(Z|[+-]\d{2}:[0-5]\d(?::[0-5]\d)?)",
+    re.ASCII | re.IGNORECASE,
+)
 
 # Java's Double.toString uses plain decimals inside 1e-3 <= |x| < 1e7, scientific outside.
 _PLAIN_MIN = Decimal("1e-3")
@@ -74,20 +83,44 @@ def _attribute(value: Any) -> str | None:
 
 
 def _instant(value: Any) -> str | None:
-    if isinstance(value, datetime):
-        if value.tzinfo is None:
-            return EPOCH  # a naive time is ambiguous: fail closed
-        return value.isoformat()
-    s = _string(value)
-    if s is None:
-        return None
+    """Send an expiry in UTC, treating malformed or ambiguous values as already expired."""
     try:
-        parsed = datetime.fromisoformat(s.replace("Z", "+00:00"))
-    except ValueError:
-        return EPOCH  # an unparseable expiry is treated as already expired
-    if parsed.tzinfo is None:
+        if isinstance(value, datetime):
+            if value.utcoffset() is None:
+                return EPOCH
+            utc = value.astimezone(UTC)
+            fraction = f"{utc.microsecond:06d}"
+        else:
+            s = _string(value)
+            if s is None:
+                return None
+            match = _INSTANT.fullmatch(s)
+            if not match:
+                return EPOCH
+            date, time, fraction, zone = match.groups(default="")
+            # Instant.parse maps 24:00:00 to the start of the following day
+            # and a leap second to the preceding second.
+            next_day = time == "24:00:00" and not fraction.strip("0")
+            if next_day:
+                time = "00:00:00"
+            elif time == "23:59:60":
+                time = "23:59:59"
+            parsed = datetime.fromisoformat(f"{date}T{time}{zone.upper()}")
+            offset = parsed.utcoffset()
+            if offset is None or abs(offset) > timedelta(hours=18):  # java.time.ZoneOffset limit
+                return EPOCH
+            if next_day:
+                parsed += timedelta(days=1)
+            utc = parsed.astimezone(UTC)
+    except (ValueError, OverflowError):
         return EPOCH
-    return parsed.isoformat()
+
+    # Instant.toString emits zero, three, six or nine fractional digits.
+    stamp = utc.replace(tzinfo=None).isoformat(timespec="seconds")
+    fraction = fraction.ljust(9, "0")
+    while fraction.endswith("000"):
+        fraction = fraction[:-3]
+    return f"{stamp}.{fraction}Z" if fraction else f"{stamp}Z"
 
 
 def read(state: Mapping[str, Any] | None) -> dict[str, Any]:
