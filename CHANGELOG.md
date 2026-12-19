@@ -85,6 +85,8 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter now rejects explicit timeout values that are zero, negative, non-finite, boolean, or non-numeric, matching the existing environment-variable validation (#165).
+
 - The Python adapter's `RegulusPlugin.after_model_callback()` now calls `_end_invocation()`
   when a `model_output` check returns a `halt` decision (kill switch), matching
   `before_model_callback` and the Java plugins so the invocation ends instead of continuing to

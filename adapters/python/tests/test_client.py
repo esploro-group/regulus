@@ -27,6 +27,24 @@ def test_explicit_timeout_wins_over_the_environment(monkeypatch):
     assert client.timeout == 9.0
 
 
+@pytest.mark.parametrize("timeout", [0, -1, float("nan"), float("inf"), float("-inf"), True, "5"])
+def test_invalid_explicit_timeout_is_an_error(timeout):
+    with pytest.raises(ValueError, match="timeout"):
+        RegulusClient("http://x", timeout=timeout)
+
+
+@pytest.mark.parametrize("timeout", [0.5, 5])
+def test_valid_explicit_timeout_is_preserved(timeout):
+    client = RegulusClient("http://x", timeout=timeout)
+    assert client.timeout == timeout
+
+
+def test_valid_explicit_timeout_wins_over_an_invalid_environment(monkeypatch):
+    monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", "nan")
+    client = RegulusClient("http://x", timeout=0.5)
+    assert client.timeout == 0.5
+
+
 def test_timeout_defaults_to_five_seconds(monkeypatch):
     monkeypatch.delenv("REGULUS_SERVER_TIMEOUT", raising=False)
     assert RegulusClient("http://x").timeout == 5.0

@@ -20,14 +20,28 @@ ADAPTER_CONTROL = "regulus-adapter"
 UNREACHABLE = "control_plane_unreachable"
 
 
-def _resolve_timeout(timeout: float | None) -> float:
+
+def _validate_timeout(value: object, *, name: str, display_value: object | None = None) -> float | int:
+    """Validate a timeout supplied by a caller or environment variable."""
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        shown = value if display_value is None else display_value
+        raise ValueError(f"{name} must be a positive number of seconds, got {shown!r}")
+    return value
+
+
+def _resolve_timeout(timeout: float | int | None) -> float | int:
     """Resolve the per-request timeout, reading ``$REGULUS_SERVER_TIMEOUT`` when unset.
 
     An explicit ``timeout`` wins. A set-but-invalid or non-positive environment value is an
     error rather than a silent fallback, so a bad deployment setting is noticed.
     """
     if timeout is not None:
-        return timeout
+        return _validate_timeout(timeout, name="timeout")
     raw = os.environ.get("REGULUS_SERVER_TIMEOUT")
     if raw is None:
         return DEFAULT_TIMEOUT
@@ -37,11 +51,7 @@ def _resolve_timeout(timeout: float | None) -> float:
         raise ValueError(
             f"REGULUS_SERVER_TIMEOUT must be a positive number of seconds, got {raw!r}"
         ) from exc
-    if not (math.isfinite(value) and value > 0):
-        raise ValueError(
-            f"REGULUS_SERVER_TIMEOUT must be a positive number of seconds, got {raw!r}"
-        )
-    return value
+    return _validate_timeout(value, name="REGULUS_SERVER_TIMEOUT", display_value=raw)
 
 
 class RegulusUnavailableError(RuntimeError):
@@ -148,7 +158,7 @@ class RegulusClient:
         base_url: str | None = None,
         *,
         token: str | None = None,
-        timeout: float | None = None,
+        timeout: float | int | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.base_url = (base_url or os.environ.get("REGULUS_SERVER_URL") or DEFAULT_URL).rstrip("/")
