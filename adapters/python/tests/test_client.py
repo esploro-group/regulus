@@ -111,6 +111,26 @@ async def test_garbage_is_a_block():
     assert (await client.check("run", {})).code == "control_plane_unreachable"
 
 
+@pytest.mark.parametrize(("answer", "texts"), [
+    ([], None),
+    ({}, None),
+    ({"decision": "allow", "texts": "xyz"}, ["one", "two", "three"]),
+    ({"decision": "allow", "texts": [1, 2]}, ["one", "two"]),
+    ({"decision": "allow", "redactions": ["EMAIL"]}, None),
+])
+async def test_an_unreadable_check_answer_fails_closed(answer, texts):
+    client = RegulusClient("http://x", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json=answer)))
+    d = await client.check("model", {}, texts=texts)
+    assert not d.allowed and d.code == "control_plane_unreachable"
+
+
+async def test_an_unknown_decision_is_not_allowed():
+    client = RegulusClient("http://x", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"decision": "ALLOW"})))
+    assert not (await client.check("model", {})).allowed
+
+
 def test_refusals_have_the_java_tool_result_shape():
     d = Decision("block", "regulus-policy", "tool_denied", "no mandate", "FCA SYSC 6.1.1R", "Regulus blocked this call")
     assert d.as_tool_result() == {
