@@ -253,7 +253,7 @@ The format is intentionally narrow: six match dimensions, three effects, no arit
 free-form expressions. An unsupported case is handled in Java behind a `PolicyDecider` that
 can still call `PolicyEvaluator` for the rules the format covers. Other policy engines (CEL,
 Cedar, OPA/Rego, an external decision point) were evaluated and rejected in
-[ADR-014](../../../docs/decisions/ADR-014-policy-language.md) (`docs/decisions/ADR-014-policy-language.md`).
+ADR-014 (`docs/decisions/ADR-014-policy-language.md` in the repository).
 
 - Format rules are enforced by `PolicySets`; a typo, unknown key or duplicate id is always an
   error, never ignored.
