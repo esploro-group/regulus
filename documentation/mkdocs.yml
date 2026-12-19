@@ -179,6 +179,7 @@ nav:
       - Custom profiles: operations/custom-profiles.md
   - Advanced:
       - Security architecture: advanced/security-architecture.md
+      - Durable audit chain: advanced/durable-audit-chain.md
       - Custom policy guards: advanced/custom-policy-guards.md
       - Custom privacy filters: advanced/custom-privacy-filters.md
       - "Policy language": advanced/policy-language.md

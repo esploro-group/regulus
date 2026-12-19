@@ -6,27 +6,45 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.AuditLogger.AuditSink;
+import group.esploro.regulus.observability.audit.integrity.CanonicalAuditJson;
+import group.esploro.regulus.observability.audit.integrity.ChainHead;
+import group.esploro.regulus.observability.audit.integrity.ChainHeadStore;
+import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.Savepoint;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Savepoint;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Database audit sink for persistent audit storage.
  * Supports batching for performance optimization.
+ *
+ * <p>When the logger seals events ({@link #writeSealed(SealedAuditEvent)}),
+ * the row keeps the chain identity and artefacts: {@code chain_id},
+ * {@code chain_index}, {@code prev_hash}, {@code event_hash}, the signature
+ * columns and the canonical event JSON that was hashed. The sink also answers
+ * {@link ChainHeadStore#findHead(String)} from the stored rows, so a restarted
+ * writer resumes its chain from the last committed event.
  */
-public class DatabaseAuditSink implements AuditSink, AutoCloseable {
+public class DatabaseAuditSink implements AuditSink, ChainHeadStore, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseAuditSink.class);
+
+    /** Tenant id stored on rows written through the constructor without a tenant. */
+    public static final String DEFAULT_TENANT_ID = "default";
 
     private static final String INSERT_SQL = """
         INSERT INTO audit_events (
@@ -34,24 +52,44 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
             model_id, tool_name, input_summary, output_summary, outcome,
             duration_ms, token_count, estimated_cost, policy_decision,
             policy_violations, lei, purpose_code, consent_granted,
-            kill_switch_active, metadata_json, source_ip, user_agent, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            kill_switch_active, metadata_json, source_ip, user_agent, created_at,
+            tenant_id, jurisdiction, chain_id, chain_index, prev_hash, event_hash,
+            signature, key_id, event_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP,
+                  ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """;
+
+    private static final String CHAIN_HEAD_SQL = """
+        SELECT chain_index, event_hash
+        FROM audit_events
+        WHERE chain_id = ?
+        ORDER BY chain_index DESC
+        LIMIT 1
         """;
 
     private final DataSource dataSource;
     private final ObjectMapper objectMapper;
     private final int batchSize;
     private final long flushIntervalMs;
+    private final String tenantId;
+    private final String jurisdiction;
 
-    private final BlockingQueue<AuditEvent> eventQueue;
+    private final BlockingQueue<QueuedEvent> eventQueue;
     private final ScheduledExecutorService scheduler;
     private final AtomicLong writtenCount = new AtomicLong(0);
     private final AtomicLong failedCount = new AtomicLong(0);
 
     public DatabaseAuditSink(DataSource dataSource, int batchSize, long flushIntervalMs) {
-        this.dataSource = dataSource;
+        this(dataSource, batchSize, flushIntervalMs, DEFAULT_TENANT_ID, null);
+    }
+
+    public DatabaseAuditSink(DataSource dataSource, int batchSize, long flushIntervalMs,
+                             String tenantId, String jurisdiction) {
+        this.dataSource = Objects.requireNonNull(dataSource, "dataSource");
         this.batchSize = batchSize;
         this.flushIntervalMs = flushIntervalMs;
+        this.tenantId = tenantId == null || tenantId.isBlank() ? DEFAULT_TENANT_ID : tenantId;
+        this.jurisdiction = jurisdiction == null || jurisdiction.isBlank() ? null : jurisdiction;
 
         this.objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
@@ -67,13 +105,23 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
         // Schedule periodic flush
         scheduler.scheduleAtFixedRate(this::flushBatch, flushIntervalMs, flushIntervalMs, TimeUnit.MILLISECONDS);
 
-        log.info("Database audit sink initialized: batchSize={}, flushInterval={}ms", batchSize, flushIntervalMs);
+        log.info("Database audit sink initialized: batchSize={}, flushInterval={}ms, tenant={}",
+            batchSize, flushIntervalMs, this.tenantId);
     }
 
     @Override
     public void write(AuditEvent event) {
-        if (!eventQueue.offer(event)) {
-            log.warn("Audit event queue full, dropping event: {}", event.correlationId());
+        enqueue(new QueuedEvent(event, null));
+    }
+
+    @Override
+    public void writeSealed(SealedAuditEvent sealed) {
+        enqueue(new QueuedEvent(sealed.event(), sealed));
+    }
+
+    private void enqueue(QueuedEvent queued) {
+        if (!eventQueue.offer(queued)) {
+            log.warn("Audit event queue full, dropping event: {}", queued.event().correlationId());
             failedCount.incrementAndGet();
             return;
         }
@@ -84,8 +132,30 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
         }
     }
 
+    /**
+     * The last committed sealed event of {@code chainId}. Unsealed rows have no
+     * chain columns and are ignored. Reads the durable state, which is what a
+     * restarted writer must resume from.
+     */
+    @Override
+    public Optional<ChainHead> findHead(String chainId) {
+        Objects.requireNonNull(chainId, "chainId");
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(CHAIN_HEAD_SQL)) {
+            stmt.setString(1, chainId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ChainHead(rs.getLong(1), rs.getString(2)));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to read audit chain head for " + chainId, e);
+        }
+    }
+
     private synchronized boolean flushBatch() {
-        List<AuditEvent> batch = new ArrayList<>(batchSize);
+        List<QueuedEvent> batch = new ArrayList<>(batchSize);
         eventQueue.drainTo(batch, batchSize);
 
         if (batch.isEmpty()) {
@@ -97,15 +167,15 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
 
             try (PreparedStatement stmt = conn.prepareStatement(INSERT_SQL)) {
                 try {
-                    List<AuditEvent> bound = new ArrayList<>(batch.size());
-                    for (AuditEvent event : batch) {
+                    List<QueuedEvent> bound = new ArrayList<>(batch.size());
+                    for (QueuedEvent queued : batch) {
                         try {
-                            setParameters(stmt, event);
+                            setParameters(stmt, queued);
                             stmt.addBatch();
-                            bound.add(event);
+                            bound.add(queued);
                         } catch (RuntimeException e) {
                             // Reject only this event so one malformed event cannot stop the rest
-                            reject(event, e);
+                            reject(queued.event(), e);
                         }
                     }
 
@@ -125,8 +195,8 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
             failedCount.addAndGet(batch.size());
 
             // Re-queue failed events (best effort)
-            for (AuditEvent event : batch) {
-                eventQueue.offer(event);
+            for (QueuedEvent queued : batch) {
+                eventQueue.offer(queued);
             }
 
             return false;
@@ -137,7 +207,7 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
      * Runs the batch. If the database rejects it on a data or constraint error, the transaction is
      * rolled back and each event is retried on its own, so only the violating events are rejected.
      */
-    private int insertBound(Connection conn, PreparedStatement stmt, List<AuditEvent> bound) throws SQLException {
+    private int insertBound(Connection conn, PreparedStatement stmt, List<QueuedEvent> bound) throws SQLException {
         try {
             int[] results = stmt.executeBatch();
             conn.commit();
@@ -153,14 +223,14 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
         }
     }
 
-    private int insertIndividually(Connection conn, PreparedStatement stmt, List<AuditEvent> events)
+    private int insertIndividually(Connection conn, PreparedStatement stmt, List<QueuedEvent> events)
         throws SQLException {
         stmt.clearBatch();
         int written = 0;
-        for (AuditEvent event : events) {
+        for (QueuedEvent queued : events) {
             Savepoint savepoint = conn.setSavepoint();
             try {
-                setParameters(stmt, event);
+                setParameters(stmt, queued);
                 stmt.executeUpdate();
                 written++;
             } catch (SQLException e) {
@@ -168,7 +238,7 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
                     throw e;
                 }
                 conn.rollback(savepoint);
-                reject(event, e);
+                reject(queued.event(), e);
             }
         }
         conn.commit();
@@ -196,9 +266,11 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
         log.error("Rejected audit event {}: {}", event.eventId(), e.toString());
     }
 
-    private void setParameters(PreparedStatement stmt, AuditEvent event) throws SQLException {
+    private void setParameters(PreparedStatement stmt, QueuedEvent queued) throws SQLException {
+        AuditEvent event = queued.event();
+        SealedAuditEvent sealed = queued.sealed();
         int i = 1;
-        stmt.setString(i++, java.util.UUID.randomUUID().toString());
+        stmt.setString(i++, event.eventId());
         stmt.setString(i++, event.correlationId());
         stmt.setString(i++, event.type().name());
         stmt.setTimestamp(i++, Timestamp.from(event.timestamp()));
@@ -221,6 +293,26 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
         stmt.setString(i++, serializeDetails(event));
         stmt.setString(i++, getDetailString(event, "sourceIp"));
         stmt.setString(i++, getDetailString(event, "userAgent"));
+
+        stmt.setString(i++, tenantId);
+        stmt.setString(i++, jurisdiction);
+        if (sealed == null) {
+            stmt.setNull(i++, Types.VARCHAR);   // chain_id
+            stmt.setNull(i++, Types.BIGINT);    // chain_index
+            stmt.setNull(i++, Types.VARCHAR);   // prev_hash
+            stmt.setNull(i++, Types.VARCHAR);   // event_hash
+            stmt.setNull(i++, Types.VARCHAR);   // signature
+            stmt.setNull(i++, Types.VARCHAR);   // key_id
+            stmt.setNull(i++, Types.VARCHAR);   // event_json
+            return;
+        }
+        stmt.setString(i++, sealed.chainId());
+        stmt.setLong(i++, sealed.chainIndex());
+        stmt.setString(i++, sealed.previousEventHash());
+        stmt.setString(i++, sealed.eventHash());
+        stmt.setString(i++, sealed.signature().orElse(null));
+        stmt.setString(i++, sealed.keyId().isBlank() ? null : sealed.keyId());
+        stmt.setString(i++, CanonicalAuditJson.string(event));
     }
 
     private String getDetailString(AuditEvent event, String key) {
@@ -313,5 +405,12 @@ public class DatabaseAuditSink implements AuditSink, AutoCloseable {
 
         log.info("Database audit sink closed: written={}, failed={}",
             writtenCount.get(), failedCount.get());
+    }
+
+    /** A queued audit event and, when the logger sealed it, its chain artefacts. */
+    private record QueuedEvent(AuditEvent event, SealedAuditEvent sealed) {
+        QueuedEvent {
+            Objects.requireNonNull(event, "event");
+        }
     }
 }

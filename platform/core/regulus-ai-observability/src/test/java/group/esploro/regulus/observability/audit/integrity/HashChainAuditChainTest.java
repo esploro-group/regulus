@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class HashChainAuditChainTest {
 
@@ -109,5 +110,47 @@ class HashChainAuditChainTest {
     @Test
     void emptyChainVerifiesTrue() {
         assertThat(new HashChainAuditChain().verify(List.of())).isTrue();
+    }
+
+    @Test
+    void sealedEventCarriesTheChainId() {
+        AuditChain chain = new HashChainAuditChain("writer-a", null);
+        SealedAuditEvent sealed = chain.append(event("a"));
+
+        assertThat(sealed.chainId()).isEqualTo("writer-a");
+        assertThat(sealed.chainIndex()).isZero();
+        assertThat(sealed.previousEventHash()).isEqualTo(HashChainAuditChain.GENESIS_HASH);
+    }
+
+    @Test
+    void resumedChainContinuesIndexesAndPreviousHash() {
+        AuditChain beforeRestart = new HashChainAuditChain("writer-a", null);
+        SealedAuditEvent first = beforeRestart.append(event("a"));
+        SealedAuditEvent second = beforeRestart.append(event("b"));
+
+        AuditChain resumed = new HashChainAuditChain(
+                "writer-a", new ChainHead(second.chainIndex(), second.eventHash()), null);
+        SealedAuditEvent third = resumed.append(event("c"));
+
+        assertThat(third.chainId()).isEqualTo("writer-a");
+        assertThat(third.chainIndex()).isEqualTo(2);
+        assertThat(third.previousEventHash()).isEqualTo(second.eventHash());
+        assertThat(new HashChainAuditChain().verify(List.of(first, second, third))).isTrue();
+    }
+
+    @Test
+    void verifyRejectsEventsFromDifferentChains() {
+        List<SealedAuditEvent> mixed = List.of(
+                new HashChainAuditChain("writer-a", null).append(event("a")),
+                new HashChainAuditChain("writer-b", null).append(event("b")));
+
+        assertThat(new HashChainAuditChain().verify(mixed)).isFalse();
+    }
+
+    @Test
+    void chainHeadRejectsInvalidPositions() {
+        assertThatThrownBy(() -> new ChainHead(-1, "hash")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ChainHead(0, "  ")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(new ChainHead(4, "hash").nextIndex()).isEqualTo(5L);
     }
 }

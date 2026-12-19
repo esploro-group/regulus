@@ -40,4 +40,5 @@ dependencies {
 
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.apache.kafka:kafka-clients:3.7.0")
 }

@@ -5,8 +5,10 @@
     and run errors, and every other control records its own decisions (block, halt,
     confirmation, redaction) on it, so a blocked call is audited even though later plugins never
     see it. Events are sealed on a SHA-256 hash chain; the `jsonl` sink writes a file that
-    `regulus audit verify` checks. Not yet: profile-driven retention windows on the events and
-    per-event signatures ([#23](https://github.com/esploro-group/regulus/issues/23)). See [Project status](../status.md).
+    `regulus audit verify` checks, and the database and Kafka sinks persist the sealed wrapper
+    so a chain stored in Postgres or a topic verifies the same way (see
+    [Durable audit chain](../advanced/durable-audit-chain.md)). Not yet: profile-driven retention
+    windows on the events and per-event signatures ([#23](https://github.com/esploro-group/regulus/issues/23)). See [Project status](../status.md).
 
 ## In one sentence
 

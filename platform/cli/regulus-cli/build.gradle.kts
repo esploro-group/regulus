@@ -28,8 +28,13 @@ dependencies {
         exclude(group = "io.opentelemetry")
     }
 
+    // `regulus audit verify --jdbc-url` reads sealed chains from Postgres.
+    runtimeOnly("org.postgresql:postgresql:42.7.3")
+
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testImplementation("org.assertj:assertj-core:3.25.3")
+    testImplementation("org.testcontainers:postgresql:1.21.4")
+    testImplementation("org.testcontainers:junit-jupiter:1.21.4")
 }
 
 // The ADK version the scaffold pins comes from adkVersion in the root gradle.properties

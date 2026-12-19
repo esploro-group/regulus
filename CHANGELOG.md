@@ -8,6 +8,23 @@ API may change between minor versions.
 
 ### Added
 
+- **Durable audit hash chain in Postgres.** Audit integrity is now persisted and verifiable
+  from storage. `SealedAuditEvent` carries `chainId` and each writer (process or replica)
+  appends its own chain; `HashChainAuditChain` resumes from the last committed `ChainHead`
+  after a restart (`ChainHeadStore`, implemented by `DatabaseAuditSink` from `audit_events`)
+  instead of restarting at genesis and colliding across replicas, and
+  `regulus.ai.observability.audit.integrity.chain-id` makes the chain id stable across
+  restarts. `DatabaseAuditSink.writeSealed` stores the chain identity, position, previous
+  and event hashes, signature columns and the canonical event JSON that was hashed (`id` is
+  now the event's `eventId`), and is scoped by `tenant_id` and `jurisdiction`; migration
+  `V003__audit_events_chain.sql` adds the columns, a unique `(chain_id, chain_index)`
+  constraint, a completeness check and an append-only trigger rejecting `UPDATE` and
+  `DELETE` on `audit_events`. `KafkaAuditSink.writeSealed` publishes the sealed wrapper
+  as the record value, repeats chain fields as headers and keys by `chainId` so a chain
+  stays in one partition. `regulus audit verify` now also accepts `--jdbc-url` /
+  `--db-user` / `--db-password` (`REGULUS_DB_PASSWORD`) / `--chain-id` to verify the
+  chain straight from `audit_events`, and groups JSONL lines by chain id so a file may
+  hold several chains. See `docs/decisions/ADR-015-durable-audit-chain.md` (#31).
 - **A policy language for Regulus guards.** New module `regulus-ai-policy-language` (pure
   Java, SnakeYAML only) defines a small strict YAML policy format (`apiVersion:
   regulus.esploro.io/v1`, `kind: PolicySet`, ordered `spec.rules`) whose rules match a call's

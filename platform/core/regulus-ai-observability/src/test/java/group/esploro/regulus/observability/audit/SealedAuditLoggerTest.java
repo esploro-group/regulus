@@ -1,0 +1,79 @@
+package group.esploro.regulus.observability.audit;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
+import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SealedAuditLoggerTest {
+
+    @Test
+    void sealedEventReachesSealedAwareSinkWithChainFields() {
+        AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+        List<SealedAuditEvent> received = new ArrayList<>();
+        logger.addSink(new AuditLogger.AuditSink() {
+            @Override
+            public void write(AuditEvent event) {
+                throw new AssertionError("sealed events must go through writeSealed");
+            }
+
+            @Override
+            public void writeSealed(SealedAuditEvent sealed) {
+                received.add(sealed);
+            }
+        });
+
+        logger.log(event("a"));
+        logger.log(event("b"));
+
+        assertThat(received).hasSize(2);
+        assertThat(received.get(0).chainId()).isEqualTo("writer-a");
+        assertThat(received.get(0).chainIndex()).isZero();
+        assertThat(received.get(1).chainIndex()).isEqualTo(1);
+        assertThat(received.get(1).previousEventHash()).isEqualTo(received.get(0).eventHash());
+    }
+
+    @Test
+    void auditLogLineIsSealedJsonWithChainFields() {
+        Logger auditLog = (Logger) LoggerFactory.getLogger("AUDIT");
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        auditLog.addAppender(appender);
+        try {
+            AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+            logger.log(event("a"));
+
+            assertThat(appender.list).hasSize(1);
+            String line = appender.list.get(0).getFormattedMessage();
+            assertThat(line)
+                    .contains("\"chainId\":\"writer-a\"")
+                    .contains("\"chainIndex\":0")
+                    .contains("\"eventHash\":")
+                    .contains("\"signature\":null");
+        } finally {
+            auditLog.detachAppender(appender);
+        }
+    }
+
+    private static AuditEvent event(String message) {
+        return AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId("corr-" + message)
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message(message)
+                .build();
+    }
+}

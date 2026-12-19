@@ -3,10 +3,15 @@ package group.esploro.regulus.observability.config;
 import group.esploro.regulus.identity.crypto.KeyProvider;
 import group.esploro.regulus.observability.audit.AuditLogger;
 import group.esploro.regulus.observability.audit.integrity.AuditChain;
+import group.esploro.regulus.observability.audit.integrity.ChainHead;
+import group.esploro.regulus.observability.audit.integrity.ChainHeadStore;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.metrics.AiMetrics;
 import group.esploro.regulus.observability.tracing.AiTracing;
 import io.micrometer.core.instrument.MeterRegistry;
+
+import java.lang.management.ManagementFactory;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -49,11 +54,28 @@ public class ObservabilityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(name = "regulus.ai.observability.audit.integrity.enabled", havingValue = "true")
-    public AuditChain auditChain(ObjectProvider<KeyProvider> keyProviders) {
+    public AuditChain auditChain(ObservabilityProperties properties,
+                                 ObjectProvider<KeyProvider> keyProviders,
+                                 ObjectProvider<ChainHeadStore> headStores) {
         KeyProvider provider = keyProviders.getIfAvailable();
-        log.info("Audit integrity enabled — using HashChainAuditChain (signing {})",
+        String chainId = chainId(properties.getAudit().getIntegrity());
+        ChainHeadStore headStore = headStores.getIfAvailable();
+        ChainHead head = headStore == null ? null : headStore.findHead(chainId).orElse(null);
+        log.info("Audit integrity enabled — chain '{}' ({}), signing {}",
+                chainId,
+                head == null ? "starting at genesis" : "resuming at index " + head.nextIndex(),
                 provider == null ? "disabled" : "enabled");
-        return new HashChainAuditChain(provider);
+        return new HashChainAuditChain(chainId, head, provider);
+    }
+
+    private static String chainId(ObservabilityProperties.IntegrityConfig integrity) {
+        String configured = integrity.getChainId();
+        if (configured != null && !configured.isBlank()) {
+            return configured.trim();
+        }
+        // Unique per process unless the operator configures a stable chain id,
+        // so two replicas never contend for the same chain by accident.
+        return "regulus-" + ManagementFactory.getRuntimeMXBean().getName();
     }
 
     @Bean

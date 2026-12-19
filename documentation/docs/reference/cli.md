@@ -92,26 +92,41 @@ regulus doctor: OK
 
 Exit codes: `0` if all checks pass, `1` otherwise.
 
-### `regulus audit verify <chain.jsonl>`
+### `regulus audit verify <chain.jsonl>` / `regulus audit verify --jdbc-url <url>`
 
-Verifies the integrity of an audit chain offline. This is the command an
-auditor or security architect runs against a copy of a production audit log
-to confirm tamper-evidence — no Regulus runtime is required.
+Verifies the integrity of an audit chain. This is the command an auditor or
+security architect runs against a copy of a production audit log, or a
+read-only connection to the `audit_events` table, to confirm tamper-evidence —
+no Regulus runtime is required.
 
-**Input.** `chain.jsonl` is a JSON Lines file with one sealed audit event per
-line. Each line is a `SealedAuditEvent`: the wrapped `AuditEvent` plus its
-zero-based `chainIndex`, the SHA-256 hash of the previous event
-(`previousEventHash`), this event's hash (`eventHash`), and optional
-signature metadata. Regulus writes this format when
-`regulus.ai.observability.audit.integrity.enabled=true`. Blank lines are
-ignored.
+**Input.** Either a JSONL file or a Postgres database:
 
-**What it checks.** For every event in order: `chainIndex` is contiguous,
-`previousEventHash` links to the predecessor's `eventHash`, and the
-recomputed SHA-256 hash of the event matches the stored `eventHash`.
+- `chain.jsonl` is a JSON Lines file with one sealed audit event per line.
+  Each line is a `SealedAuditEvent`: the wrapped `AuditEvent`, the writer's
+  chain id (`chainId`), its zero-based `chainIndex`, the SHA-256 hash of the
+  previous event (`previousEventHash`), this event's hash (`eventHash`), and
+  optional signature metadata. Regulus writes this format for the default
+  logging sink and the `jsonl` sink when
+  `regulus.ai.observability.audit.integrity.enabled=true`; the Kafka sink
+  publishes the same JSON as the record value. Blank lines are ignored.
+- `--jdbc-url <url>` reads the sealed events from `audit_events` (columns
+  added by migration `V003`), ordered by `chain_index`. `--db-user` and
+  `--db-password` are optional; when `--db-password` is omitted the command
+  reads `REGULUS_DB_PASSWORD`. `--chain-id <id>` selects the chain; when the
+  table holds one chain the option can be omitted, when it holds several the
+  command lists the available ids and exits `2`.
+
+**What it checks.** For every chain (lines in one JSONL file are grouped by
+`chainId`): events from different chain ids may not be interleaved in one
+chain, `chainIndex` is contiguous from 0, `previousEventHash` links to the
+predecessor's `eventHash`, and the recomputed SHA-256 hash of the event
+matches the stored `eventHash`.
 
 ```bash
 regulus audit verify ./prod-audit-2026-05-22.jsonl
+
+regulus audit verify --jdbc-url jdbc:postgresql://db:5432/regulus \
+  --db-user regulus_auditor --chain-id regulus-eu-0
 ```
 
 Output on success:
@@ -127,8 +142,11 @@ regulus audit verify: FAILED — chain integrity broken
 ```
 
 Exit codes for this subcommand: `0` = chain verified, `1` = chain integrity
-broken, `2` = file not found, I/O error, or a line that does not parse (the
-error is printed to stderr with the offending line number).
+broken, `2` = usage error (no source, both sources, `--chain-id` without
+`--jdbc-url`), file not found, unknown chain id, I/O or database error, or a
+line that does not parse (the error is printed to stderr). See
+[Durable audit chain](../advanced/durable-audit-chain.md) for the schema and
+how to verify a chain exported from Kafka.
 
 ### `regulus policy test <rules> <fixtures>`
 
@@ -170,11 +188,13 @@ help, for example `regulus init --help`, `regulus audit verify --help` or
 |---|---|
 | `0` | Success: command completed (`init` scaffolded the project; `audit verify` chain verified; `policy test` all fixtures passed). |
 | `1` | Generic failure (`doctor` checks failed; `audit verify` chain integrity broken; `policy test` a fixture failed). |
-| `2` | Usage or input error: `init` target directory exists (pass `--force` or pick a different name), unknown profile/framework/GRC adapter id, or for `audit verify` / `policy test` a missing file, I/O error, unparseable line or invalid policy document. |
+| `2` | Usage or input error: `init` target directory exists (pass `--force` or pick a different name), unknown profile/framework/GRC adapter id, or for `audit verify` / `policy test` a missing file, I/O error, unparseable line, unknown/ambiguous chain id, unreachable database or invalid policy document. |
 
 ## Environment variables
 
-The CLI itself has no required env vars. The scaffolded project's
+The CLI itself has no required env vars. `REGULUS_DB_PASSWORD` is read by
+`regulus audit verify --jdbc-url` when `--db-password` is omitted, so the
+password does not have to appear in shell history. The scaffolded project's
 `application.yaml` references env vars for GRC adapter credentials —
 documented per-adapter in [GRC integration](../governance/grc/index.md).
 

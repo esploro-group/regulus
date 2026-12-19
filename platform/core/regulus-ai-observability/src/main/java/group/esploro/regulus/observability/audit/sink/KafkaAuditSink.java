@@ -3,9 +3,11 @@ package group.esploro.regulus.observability.audit.sink;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.AuditLogger.AuditSink;
+import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 import org.apache.kafka.clients.producer.*;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -15,12 +17,17 @@ import org.slf4j.LoggerFactory;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Properties;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Kafka audit sink for durable audit event storage.
  * Publishes audit events to Kafka with exactly-once semantics.
+ *
+ * <p>When the logger seals events ({@link #writeSealed(SealedAuditEvent)}), the record
+ * value is the {@code SealedAuditEvent} JSON (the same shape the JSONL sink writes and
+ * {@code regulus audit verify} reads), the chain fields are repeated as headers, and the
+ * record is keyed by chain id so one writer's chain stays in a single partition in append
+ * order.
  */
 public class KafkaAuditSink implements AuditSink, AutoCloseable {
 
@@ -34,13 +41,25 @@ public class KafkaAuditSink implements AuditSink, AutoCloseable {
     private final AtomicLong failedCount = new AtomicLong(0);
 
     public KafkaAuditSink(KafkaAuditSinkConfig config) {
+        this(config, new KafkaProducer<>(producerProperties(config)));
+    }
+
+    KafkaAuditSink(KafkaAuditSinkConfig config, KafkaProducer<String, String> producer) {
         this.topic = config.getTopic();
         this.dlqTopic = config.getDlqTopic();
 
         this.objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
+            .registerModule(new Jdk8Module())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
+        this.producer = producer;
+
+        log.info("Kafka audit sink initialized: topic={}, dlq={}, servers={}",
+            topic, dlqTopic, config.getBootstrapServers());
+    }
+
+    private static Properties producerProperties(KafkaAuditSinkConfig config) {
         Properties props = new Properties();
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, config.getBootstrapServers());
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
@@ -59,47 +78,72 @@ public class KafkaAuditSink implements AuditSink, AutoCloseable {
 
         // Client ID for monitoring
         props.put(ProducerConfig.CLIENT_ID_CONFIG, "regulus-audit-producer");
-
-        this.producer = new KafkaProducer<>(props);
-
-        log.info("Kafka audit sink initialized: topic={}, dlq={}, servers={}",
-            topic, dlqTopic, config.getBootstrapServers());
+        return props;
     }
 
     @Override
     public void write(AuditEvent event) {
         try {
-            String key = event.correlationId();
             String value = objectMapper.writeValueAsString(event);
-
-            RecordHeaders headers = new RecordHeaders();
-            headers.add("event-type", event.type().name().getBytes(StandardCharsets.UTF_8));
-            headers.add("timestamp", String.valueOf(event.timestamp().toEpochMilli()).getBytes(StandardCharsets.UTF_8));
-            if (event.userId() != null) {
-                headers.add("user-id", event.userId().getBytes(StandardCharsets.UTF_8));
-            }
-
-            ProducerRecord<String, String> record = new ProducerRecord<>(
-                topic, null, event.timestamp().toEpochMilli(), key, value, headers
-            );
-
-            producer.send(record, (metadata, exception) -> {
-                if (exception != null) {
-                    handlePublishFailure(event, value, exception);
-                } else {
-                    publishedCount.incrementAndGet();
-                    log.debug("Audit event published: topic={}, partition={}, offset={}",
-                        metadata.topic(), metadata.partition(), metadata.offset());
-                }
-            });
-
+            publish(event.correlationId(), event, value, eventHeaders(event));
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize audit event: {}", e.getMessage());
             failedCount.incrementAndGet();
         }
     }
 
-    private void handlePublishFailure(AuditEvent event, String value, Exception exception) {
+    @Override
+    public void writeSealed(SealedAuditEvent sealed) {
+        AuditEvent event = sealed.event();
+        try {
+            String value = objectMapper.writeValueAsString(sealed);
+            RecordHeaders headers = eventHeaders(event);
+            headers.add("chain-id", bytes(sealed.chainId()));
+            headers.add("chain-index", bytes(Long.toString(sealed.chainIndex())));
+            headers.add("prev-hash", bytes(sealed.previousEventHash()));
+            headers.add("event-hash", bytes(sealed.eventHash()));
+            if (!sealed.keyId().isBlank()) {
+                headers.add("key-id", bytes(sealed.keyId()));
+            }
+            sealed.signature().ifPresent(signature -> headers.add("signature", bytes(signature)));
+            publish(sealed.chainId(), event, value, headers);
+        } catch (JsonProcessingException e) {
+            log.error("Failed to serialize sealed audit event: {}", e.getMessage());
+            failedCount.incrementAndGet();
+        }
+    }
+
+    private RecordHeaders eventHeaders(AuditEvent event) {
+        RecordHeaders headers = new RecordHeaders();
+        headers.add("event-type", bytes(event.type().name()));
+        headers.add("timestamp", bytes(String.valueOf(event.timestamp().toEpochMilli())));
+        if (event.userId() != null) {
+            headers.add("user-id", bytes(event.userId()));
+        }
+        return headers;
+    }
+
+    private void publish(String key, AuditEvent event, String value, RecordHeaders headers) {
+        ProducerRecord<String, String> record = new ProducerRecord<>(
+            topic, null, event.timestamp().toEpochMilli(), key, value, headers
+        );
+
+        producer.send(record, (metadata, exception) -> {
+            if (exception != null) {
+                handlePublishFailure(key, event, value, exception);
+            } else {
+                publishedCount.incrementAndGet();
+                log.debug("Audit event published: topic={}, partition={}, offset={}",
+                    metadata.topic(), metadata.partition(), metadata.offset());
+            }
+        });
+    }
+
+    private static byte[] bytes(String value) {
+        return value.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void handlePublishFailure(String key, AuditEvent event, String value, Exception exception) {
         log.error("Failed to publish audit event to {}: {}", topic, exception.getMessage());
         failedCount.incrementAndGet();
 
@@ -107,7 +151,7 @@ public class KafkaAuditSink implements AuditSink, AutoCloseable {
         if (dlqTopic != null && !dlqTopic.isBlank()) {
             try {
                 ProducerRecord<String, String> dlqRecord = new ProducerRecord<>(
-                    dlqTopic, event.correlationId(), value
+                    dlqTopic, key, value
                 );
                 dlqRecord.headers().add("original-topic", topic.getBytes(StandardCharsets.UTF_8));
                 dlqRecord.headers().add("error", exception.getMessage().getBytes(StandardCharsets.UTF_8));

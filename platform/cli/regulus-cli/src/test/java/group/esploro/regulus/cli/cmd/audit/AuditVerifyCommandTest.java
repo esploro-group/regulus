@@ -84,4 +84,57 @@ class AuditVerifyCommandTest {
                 .execute(tmp.resolve("nope.jsonl").toString());
         assertThat(code).isEqualTo(2);
     }
+
+    @Test
+    void chainsInOneJsonlFileAreVerifiedIndependently(@TempDir Path tmp) throws Exception {
+        HashChainAuditChain a = new HashChainAuditChain("writer-a", null);
+        HashChainAuditChain b = new HashChainAuditChain("writer-b", null);
+        Path file = writeChain(tmp, List.of(
+                a.append(event("a1")), b.append(event("b1")), a.append(event("a2"))));
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(file.toString());
+
+        assertThat(code).isZero();
+    }
+
+    @Test
+    void gapInsideOneChainStillFails(@TempDir Path tmp) throws Exception {
+        HashChainAuditChain a = new HashChainAuditChain("writer-a", null);
+        SealedAuditEvent first = a.append(event("a1"));
+        SealedAuditEvent second = a.append(event("a2"));
+        HashChainAuditChain b = new HashChainAuditChain("writer-b", null);
+        // writer-a's first event is missing, so its chain starts at index 1
+        Path file = writeChain(tmp, List.of(b.append(event("b1")), second));
+        assertThat(first.chainIndex()).isZero();
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(file.toString());
+
+        assertThat(code).isEqualTo(1);
+    }
+
+    @Test
+    void noSourceReturnsTwo() {
+        int code = new CommandLine(new AuditVerifyCommand()).execute();
+        assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void fileAndJdbcUrlTogetherReturnsTwo(@TempDir Path tmp) throws Exception {
+        Path file = writeChain(tmp, List.of(new HashChainAuditChain("writer-a", null).append(event("a"))));
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(
+                file.toString(), "--jdbc-url", "jdbc:postgresql://127.0.0.1:1/regulus");
+
+        assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void chainIdWithoutJdbcUrlReturnsTwo(@TempDir Path tmp) throws Exception {
+        Path file = writeChain(tmp, List.of(new HashChainAuditChain("writer-a", null).append(event("a"))));
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(
+                file.toString(), "--chain-id", "writer-a");
+
+        assertThat(code).isEqualTo(2);
+    }
 }

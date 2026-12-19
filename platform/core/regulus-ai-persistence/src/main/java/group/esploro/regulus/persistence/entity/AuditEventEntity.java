@@ -89,6 +89,33 @@ public class AuditEventEntity {
     @Column(length = 200)
     private String userAgent;
 
+    @Column(name = "tenant_id", nullable = false, length = 64)
+    private String tenantId;
+
+    @Column(length = 64)
+    private String jurisdiction;
+
+    @Column(length = 128)
+    private String chainId;
+
+    @Column(name = "chain_index")
+    private Long chainIndex;
+
+    @Column(name = "prev_hash", length = 64)
+    private String previousEventHash;
+
+    @Column(name = "event_hash", length = 64)
+    private String eventHash;
+
+    @Column(columnDefinition = "TEXT")
+    private String signature;
+
+    @Column(name = "key_id", length = 128)
+    private String keyId;
+
+    @Column(name = "event_json", columnDefinition = "TEXT")
+    private String eventJson;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -121,6 +148,15 @@ public class AuditEventEntity {
         this.metadataJson = builder.metadataJson;
         this.sourceIp = builder.sourceIp;
         this.userAgent = builder.userAgent;
+        this.tenantId = builder.tenantId != null ? builder.tenantId : "default";
+        this.jurisdiction = builder.jurisdiction;
+        this.chainId = builder.chainId;
+        this.chainIndex = builder.chainIndex;
+        this.previousEventHash = builder.previousEventHash;
+        this.eventHash = builder.eventHash;
+        this.signature = builder.signature;
+        this.keyId = builder.keyId;
+        this.eventJson = builder.eventJson;
         this.createdAt = Instant.now();
     }
 
@@ -152,6 +188,15 @@ public class AuditEventEntity {
     public String getMetadataJson() { return metadataJson; }
     public String getSourceIp() { return sourceIp; }
     public String getUserAgent() { return userAgent; }
+    public String getTenantId() { return tenantId; }
+    public String getJurisdiction() { return jurisdiction; }
+    public String getChainId() { return chainId; }
+    public Long getChainIndex() { return chainIndex; }
+    public String getPreviousEventHash() { return previousEventHash; }
+    public String getEventHash() { return eventHash; }
+    public String getSignature() { return signature; }
+    public String getKeyId() { return keyId; }
+    public String getEventJson() { return eventJson; }
     public Instant getCreatedAt() { return createdAt; }
 
     public static class Builder {
@@ -178,6 +223,15 @@ public class AuditEventEntity {
         private String metadataJson;
         private String sourceIp;
         private String userAgent;
+        private String tenantId;
+        private String jurisdiction;
+        private String chainId;
+        private Long chainIndex;
+        private String previousEventHash;
+        private String eventHash;
+        private String signature;
+        private String keyId;
+        private String eventJson;
 
         public Builder id(String id) { this.id = id; return this; }
         public Builder correlationId(String correlationId) { this.correlationId = correlationId; return this; }
@@ -202,6 +256,15 @@ public class AuditEventEntity {
         public Builder metadataJson(String metadataJson) { this.metadataJson = metadataJson; return this; }
         public Builder sourceIp(String sourceIp) { this.sourceIp = sourceIp; return this; }
         public Builder userAgent(String userAgent) { this.userAgent = userAgent; return this; }
+        public Builder tenantId(String tenantId) { this.tenantId = tenantId; return this; }
+        public Builder jurisdiction(String jurisdiction) { this.jurisdiction = jurisdiction; return this; }
+        public Builder chainId(String chainId) { this.chainId = chainId; return this; }
+        public Builder chainIndex(Long chainIndex) { this.chainIndex = chainIndex; return this; }
+        public Builder previousEventHash(String previousEventHash) { this.previousEventHash = previousEventHash; return this; }
+        public Builder eventHash(String eventHash) { this.eventHash = eventHash; return this; }
+        public Builder signature(String signature) { this.signature = signature; return this; }
+        public Builder keyId(String keyId) { this.keyId = keyId; return this; }
+        public Builder eventJson(String eventJson) { this.eventJson = eventJson; return this; }
 
         public AuditEventEntity build() {
             return new AuditEventEntity(this);

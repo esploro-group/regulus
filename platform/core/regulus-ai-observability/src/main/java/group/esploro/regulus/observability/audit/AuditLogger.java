@@ -3,6 +3,7 @@ package group.esploro.regulus.observability.audit;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import group.esploro.regulus.observability.audit.integrity.AuditChain;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
@@ -37,6 +38,7 @@ public class AuditLogger {
     public AuditLogger(AuditChain chain) {
         this.objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
+            .registerModule(new Jdk8Module())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         this.sinks = new CopyOnWriteArrayList<>();
         this.chain = Optional.ofNullable(chain);

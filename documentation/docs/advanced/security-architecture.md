@@ -290,6 +290,7 @@ on, every `AuditEvent` is appended to an `AuditChain` and the resulting
 ```java
 public record SealedAuditEvent(
         AuditEvent event,
+        String chainId,
         long chainIndex,
         String previousEventHash,
         String eventHash,
@@ -300,22 +301,34 @@ public record SealedAuditEvent(
 The default `HashChainAuditChain` computes
 `SHA-256(prev_hash | canonical_json(event))`. Canonical JSON sorts map
 keys, so equal events produce equal hashes regardless of ordering.
-`chainIndex` is contiguous and detects gaps. The optional `signature`
-slot is populated when a `KeyProvider` is configured — the SPI shape is
-stable today even though signing implementation lands in the next
-milestone.
+`chainIndex` is contiguous and detects gaps. `chainId` names the writer's
+chain: each process/replica appends to its own chain, and a restarted
+writer resumes from the last durable position instead of starting over.
+The optional `signature` slot is populated when a `KeyProvider` is
+configured — the SPI shape is stable today even though signing
+implementation lands in the next milestone.
+
+The sealed form is what sinks persist. `DatabaseAuditSink` keeps the chain
+columns, the canonical event JSON and the signature artefacts in
+`audit_events` (append-only by trigger), resumes its chain from the last
+committed event after a restart, and `KafkaAuditSink` publishes the sealed
+wrapper. See [Durable audit chain](durable-audit-chain.md) for where the
+chain lives, the resume wiring and the schema.
 
 Offline verification:
 
 ```bash
 regulus audit verify ./prod-audit-2026-05-22.jsonl
 # regulus audit verify: OK (12473 events)
+
+regulus audit verify --jdbc-url jdbc:postgresql://db:5432/regulus \
+  --db-user regulus_auditor --chain-id regulus-eu-0
 ```
 
 Returns 0 if the chain verifies, 1 if any event is mutated / reordered
-/ missing, 2 on I/O or parse errors. Auditors run this against a copy
-of the production log to prove tamper-evidence — no Regulus runtime
-required.
+/ missing, 2 on usage, I/O, database or parse errors. Auditors run this
+against a copy of the production log or a read-only connection to
+`audit_events` to prove tamper-evidence — no Regulus runtime required.
 
 ## Kill-switch authorization
 

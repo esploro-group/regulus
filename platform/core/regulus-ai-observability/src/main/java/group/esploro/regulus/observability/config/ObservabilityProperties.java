@@ -185,6 +185,7 @@ public class ObservabilityProperties {
     public static class IntegrityConfig {
         private boolean enabled = false;
         private String keyId;
+        private String chainId;
 
         public boolean isEnabled() {
             return enabled;
@@ -200,6 +201,19 @@ public class ObservabilityProperties {
 
         public void setKeyId(String keyId) {
             this.keyId = keyId;
+        }
+
+        /**
+         * Stable id of this writer's audit chain. Set it to the same value after a
+         * restart to continue the existing chain; when blank a per-process id is
+         * generated so replicas never share a chain id unintentionally.
+         */
+        public String getChainId() {
+            return chainId;
+        }
+
+        public void setChainId(String chainId) {
+            this.chainId = chainId;
         }
     }
 }
