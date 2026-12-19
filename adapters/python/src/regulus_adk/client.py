@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
@@ -89,6 +90,22 @@ class Decision:
 
     @classmethod
     def from_json(cls, body: dict[str, Any]) -> "Decision":
+        # check() catches TypeError/KeyError/ValueError and fails closed, so reject
+        # shapes that would otherwise be silently coerced into plausible-looking data.
+        if not isinstance(body, Mapping):
+            raise TypeError("a decision must be a JSON object")
+        texts = body.get("texts")
+        if texts is not None and (
+            not isinstance(texts, list) or not all(isinstance(t, str) for t in texts)
+        ):
+            raise TypeError("texts must be a list of strings")
+        redactions = body.get("redactions")
+        if redactions is not None and (
+            not isinstance(redactions, Mapping)
+            or not all(isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool)
+                       for k, v in redactions.items())
+        ):
+            raise TypeError("redactions must be a mapping of string to int")
         return cls(
             decision=body["decision"],
             control=body.get("control"),
@@ -96,8 +113,8 @@ class Decision:
             reason=body.get("reason"),
             clause=body.get("clause"),
             message=body.get("message"),
-            texts=list(body.get("texts") or []),
-            redactions=dict(body.get("redactions") or {}),
+            texts=list(texts or []),
+            redactions=dict(redactions or {}),
             audit=body.get("audit"),
         )
 
