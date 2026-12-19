@@ -19,6 +19,8 @@ dependencies {
     implementation(project(":platform:core:regulus-ai-compliance"))
     implementation(project(":platform:core:regulus-ai-governance"))
     implementation(project(":platform:core:regulus-ai-identity"))
+    implementation(project(":platform:core:regulus-ai-policy-language"))
+    implementation("org.yaml:snakeyaml:2.2")
     implementation(project(":platform:core:regulus-ai-observability")) {
         exclude(group = "org.springframework")
         exclude(group = "org.springframework.boot")

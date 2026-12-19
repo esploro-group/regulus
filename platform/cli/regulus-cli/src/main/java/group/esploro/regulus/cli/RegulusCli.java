@@ -3,6 +3,7 @@ package group.esploro.regulus.cli;
 import group.esploro.regulus.cli.cmd.DoctorCommand;
 import group.esploro.regulus.cli.cmd.InitCommand;
 import group.esploro.regulus.cli.cmd.audit.AuditCommand;
+import group.esploro.regulus.cli.cmd.policy.PolicyCommand;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 
@@ -32,7 +33,8 @@ import java.util.concurrent.Callable;
         subcommands = {
                 InitCommand.class,
                 DoctorCommand.class,
-                AuditCommand.class
+                AuditCommand.class,
+                PolicyCommand.class
         })
 public final class RegulusCli implements Callable<Integer> {
 

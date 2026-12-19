@@ -10,8 +10,8 @@ import org.gradle.api.Project;
  *   <li>{@code regulusComplianceScan} — verifies the project's ADK
  *       {@code App} declares at least one Regulus profile; fails the build
  *       otherwise.</li>
- *   <li>{@code regulusPolicyCompile} — compiles YAML / Kotlin DSL policy
- *       sources into a packaged resource.</li>
+ *   <li>{@code regulusPolicyCompile} — validates every declared policy source
+ *       ({@code *.yaml}/{@code *.yml}) against the Regulus policy language.</li>
  *   <li>{@code regulusComplianceMatrix} — renders the regulation × control
  *       matrix from the active profiles into Markdown.</li>
  *   <li>{@code regulusAdkDoctor} — sanity-checks ADK + Regulus version
@@ -36,7 +36,7 @@ public final class RegulusCompliancePlugin implements Plugin<Project> {
 
         project.getTasks().register("regulusPolicyCompile", RegulusPolicyCompileTask.class, task -> {
             task.setGroup("regulus");
-            task.setDescription("Compiles Regulus YAML/Kotlin DSL policies into a packaged resource.");
+            task.setDescription("Validates Regulus policy-language sources declared in regulusCompliance.policySources.");
         });
 
         project.getTasks().register("regulusComplianceMatrix", RegulusComplianceMatrixTask.class, task -> {

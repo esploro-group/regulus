@@ -8,6 +8,23 @@ API may change between minor versions.
 
 ### Added
 
+- **A policy language for Regulus guards.** New module `regulus-ai-policy-language` (pure
+  Java, SnakeYAML only) defines a small strict YAML policy format (`apiVersion:
+  regulus.esploro.io/v1`, `kind: PolicySet`, ordered `spec.rules`) whose rules match a call's
+  tenant, jurisdiction, purpose, target (`model`/`tool` by kind and id), identity claims and
+  attributes, and decide `allow`, `block` or `require_confirmation` with a code, reason and
+  cited regulation clause. Conditions accept a value, a list (any-of) or `{absent: true}`;
+  the first matching rule decides and no match allows; unknown keys, duplicate YAML keys,
+  duplicate rule ids and missing required fields fail with the document location. The three
+  built-in guards (`purpose-binding`, `automated-decisions-safeguards`,
+  `vulnerable-customer-handling`) are now shipped rules (`policies/builtin-policy.yaml`) bound
+  to the active profile's clause per mechanism, and `PolicyDecider.fromPolicySet(PolicySet)`
+  evaluates any set against a `PolicyContext` (`PolicyDecision.RequireConfirmation` now
+  carries the clause citation; `PolicyContextBridge` exposes `regulus.principal_type` and
+  `regulus.claims.<name>`). The CLI gains `regulus policy test <rules> <fixtures>` (per-fixture
+  PASS/FAIL, exit 0 pass / 1 fail / 2 invalid input) and the Gradle task
+  `regulusPolicyCompile` validates every declared `policySources` path, failing the build with
+  the file and problem. See `docs/decisions/ADR-014-policy-language.md` (#37).
 - **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
   governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
   file outbox (`FileEvidenceOutbox`, fsynced temp file + atomic move) before the first attempt and
@@ -74,6 +91,11 @@ API may change between minor versions.
 
 ### Removed
 
+- **Empty pipeline DSL stubs.** `platform/dsl/regulus-ai-dsl-yaml` and
+  `platform/dsl/regulus-ai-dsl-kotlin` declared parsers without an implementation; they are
+  removed from the build, the BOM and the docs, and `documentation/docs/advanced/dsl-configuration.md`
+  is replaced by `advanced/policy-language.md`, which documents the policy language that is
+  actually implemented (#37).
 - **Breaking:** the deprecated `group.esploro.regulus.adk.plugins.PolicyContext` record and
   `PolicyContextBridge.toAdkPlugin(...)`. `PolicyDecider.decide(...)` and `DefaultPolicyEngine`
   now take `group.esploro.regulus.policy.model.PolicyContext`; the target of a call is carried in

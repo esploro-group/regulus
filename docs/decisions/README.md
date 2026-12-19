@@ -28,6 +28,7 @@ An ADR is a short document that captures an important architectural decision alo
 | [ADR-011](./ADR-011-grc-integration-via-pluggable-adapters.md) | GRC Integration via Pluggable Adapters | Accepted | 2026-05-13 |
 | [ADR-012](./ADR-012-three-lines-of-defence-operating-model.md) | Three Lines of Defence Operating Model | Accepted | 2026-05-13 |
 | [ADR-013](./ADR-013-multi-language-adk-via-local-control-plane.md) | Other ADK Languages through a Local Control Plane | Accepted | 2026-12-16 |
+| [ADR-014](./ADR-014-policy-language.md) | A Small In-Repo Policy Language for Regulus Guards | Accepted | 2026-12-19 |
 
 ## ADR Template
 

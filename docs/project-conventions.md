@@ -38,12 +38,10 @@ regulus/
 │   │   └── regulus-ai-evals-client-starter/
 │   ├── core/                # Core libraries
 │   │   ├── regulus-ai-policy/
+│   │   ├── regulus-ai-policy-language/
 │   │   ├── regulus-ai-privacy/
 │   │   ├── regulus-ai-observability/
 │   │   └── regulus-ai-kill-switch/
-│   ├── dsl/                 # Pipeline DSL parsers
-│   │   ├── regulus-ai-dsl-kotlin/
-│   │   └── regulus-ai-dsl-yaml/
 │   ├── adapters/            # External system adapters
 │   │   ├── model-inventory-adapter/
 │   │   ├── grc-evidence-adapter/
@@ -155,7 +153,7 @@ docs/
 ### Module Naming
 
 - **Gradle Modules**: `regulus-ai-{feature}[-{variant}]`
-  - Examples: `regulus-ai-agents-spring-boot-starter`, `regulus-ai-policy`, `regulus-ai-dsl-kotlin`
+  - Examples: `regulus-ai-agents-spring-boot-starter`, `regulus-ai-policy`, `regulus-ai-policy-language`
 
 - **Packages**: `group.esploro.regulus.{module}.{component}`
   - Examples: `group.esploro.regulus.policy.guards`, `group.esploro.regulus.agents.planners`

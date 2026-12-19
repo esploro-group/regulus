@@ -47,6 +47,7 @@ dependencies {
         api("group.esploro:regulus-ai-governance-starter:${project.version}")
         api("group.esploro:regulus-ai-safety-starter:${project.version}")
         api("group.esploro:regulus-ai-policy:${project.version}")
+        api("group.esploro:regulus-ai-policy-language:${project.version}")
         api("group.esploro:regulus-ai-privacy:${project.version}")
         api("group.esploro:regulus-ai-kill-switch:${project.version}")
         api("group.esploro:regulus-ai-observability:${project.version}")

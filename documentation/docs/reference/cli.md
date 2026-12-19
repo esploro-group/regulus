@@ -130,18 +130,47 @@ Exit codes for this subcommand: `0` = chain verified, `1` = chain integrity
 broken, `2` = file not found, I/O error, or a line that does not parse (the
 error is printed to stderr with the offending line number).
 
+### `regulus policy test <rules> <fixtures>`
+
+Evaluates a policy-language ruleset against fixture cases offline and reports pass or fail
+per fixture.
+
+- `rules` is a policy YAML file, or a directory of policy files (`*.yaml` / `*.yml`,
+  recursive, merged in path order).
+- `fixtures` is a fixture YAML file, or a directory of fixture files. Each fixture has a
+  `name`, an `input` (tenant, jurisdiction, purpose, target, claims, attributes) and an
+  `expect` (`effect` required; `rule`, `code` and `clause` optional).
+
+```bash
+regulus policy test src/main/resources/policies src/test/resources/policy-fixtures.yaml
+```
+
+Output on mixed results:
+
+```
+PASS  policy-fixtures.yaml::blocks a non-UK credit decision
+FAIL  policy-fixtures.yaml::wrong expectation for customer support — expected effect=block, got allow
+PASS  policy-fixtures.yaml::blocks a missing purpose
+regulus policy test: 2 passed, 1 failed
+```
+
+Exit codes: `0` = every fixture passed, `1` = at least one fixture failed, `2` = a rules file,
+fixture file or argument could not be read or validated (the error is printed to stderr).
+The [policy language guide](../advanced/policy-language.md) documents the format.
+
 ### `regulus --version` / `--help`
 
 Standard Picocli surface. Use `regulus <sub> --help` for per-subcommand
-help, for example `regulus init --help` or `regulus audit verify --help`.
+help, for example `regulus init --help`, `regulus audit verify --help` or
+`regulus policy test --help`.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | Success: command completed (`init` scaffolded the project; `audit verify` chain verified). |
-| `1` | Generic failure (`doctor` checks failed; `audit verify` chain integrity broken). |
-| `2` | Usage or input error: `init` target directory exists (pass `--force` or pick a different name), unknown profile/framework/GRC adapter id, or for `audit verify` a missing file, I/O error or unparseable line. |
+| `0` | Success: command completed (`init` scaffolded the project; `audit verify` chain verified; `policy test` all fixtures passed). |
+| `1` | Generic failure (`doctor` checks failed; `audit verify` chain integrity broken; `policy test` a fixture failed). |
+| `2` | Usage or input error: `init` target directory exists (pass `--force` or pick a different name), unknown profile/framework/GRC adapter id, or for `audit verify` / `policy test` a missing file, I/O error, unparseable line or invalid policy document. |
 
 ## Environment variables
 

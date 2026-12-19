@@ -12,6 +12,8 @@ dependencies {
     // Re-use the CLI's Scaffold logic so `gradle initRegulusAgent` produces
     // identical output to `regulus init`.
     implementation(project(":platform:cli:regulus-cli"))
+    // Policy sources are validated with the same parser the runtime and CLI use.
+    implementation(project(":platform:core:regulus-ai-policy-language"))
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testImplementation("org.assertj:assertj-core:3.25.3")

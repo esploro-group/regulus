@@ -50,7 +50,7 @@ public record ControlDecision(Outcome outcome, String control, String code, Stri
         return switch (decision) {
             case PolicyDecision.Allow a -> ALLOW;
             case PolicyDecision.Block b -> block(control, b.code(), b.reason(), b.clauseCitation());
-            case PolicyDecision.RequireConfirmation r -> requireConfirmation(control, r.code(), r.reason(), null);
+            case PolicyDecision.RequireConfirmation r -> requireConfirmation(control, r.code(), r.reason(), r.clauseCitation());
         };
     }
 

@@ -33,8 +33,16 @@ tasks.named("check") { dependsOn("regulusComplianceScan") }
 
 ### `regulusPolicyCompile`
 
-Compiles YAML / Kotlin DSL policies under `policySources` into a packaged
-resource consumed by `RegulusPolicyPlugin.withDecider`.
+Validates every path in `regulusCompliance.policySources` against the
+Regulus [policy language](../advanced/policy-language.md). Each entry is one
+policy file or a directory of `*.yaml` / `*.yml` files (recursive). A missing
+path, a directory with no policy files, or any document that fails parsing or
+validation fails the build with the file name and the problem. With no
+`policySources` declared the task does nothing.
+
+```kotlin
+tasks.named("check") { dependsOn("regulusPolicyCompile") }
+```
 
 ### `regulusComplianceMatrix`
 

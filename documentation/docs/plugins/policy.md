@@ -27,9 +27,9 @@ Policy guards are the *first* control point in the request lifecycle: before
 the model is called, before any tool fires, the policy decider gets to say
 "allow," "block," or "require confirmation."
 
-The decision is driven by the active profile's `ControlBinding`s. If the
-profile says `purpose-binding` is required (GDPR / UK GDPR), the plugin
-refuses any call missing a `purposeCode`. If the profile says
+The decision is driven by the active profile's `ControlBinding`s, evaluated as the shipped
+policy rules in the Regulus policy language. If the profile says `purpose-binding` is required
+(GDPR / UK GDPR), the plugin refuses any call missing a `purposeCode`. If the profile says
 `automated-decisions-safeguards` is required (GDPR Art. 22, AI Act Art. 14),
 the plugin routes flagged calls through ADK's `ToolConfirmation` HITL flow
 before the model is consulted. If the profile says
@@ -51,8 +51,8 @@ To use the plugin, you need to:
 
 ## What Regulus does for you
 
-- Maps each profile's `ControlBinding` to a runtime check (in
-  `DefaultPolicyEngine`).
+- Maps each profile's `ControlBinding` to its shipped policy rule (in
+  `DefaultPolicyEngine` / `ShippedPolicies`).
 - Emits structured `PolicyDecision` outputs: `Allow`, `Block`,
   `RequireConfirmation`.
 - Surfaces clause citations on every block so the audit trail and the
@@ -120,10 +120,11 @@ RegulusPolicyPlugin custom = RegulusPolicyPlugin.withDecider(profile, decider);
 
 ## What this doesn't cover
 
-- **Policy authoring DSL.** YAML / Kotlin DSL parsers live in
-  `regulus-ai-dsl-yaml` and `regulus-ai-dsl-kotlin` and feed
-  `RegulusPolicyPlugin.withDecider`.
-- **Tenant-bespoke guards.** Implement a `PolicyDecider`.
+- **Policy authoring language.** YAML policy sets in the Regulus policy language
+  (`regulus-ai-policy-language`) feed `PolicyDecider.fromPolicySet` and
+  `RegulusPolicyPlugin.withDecider`; see [Policy language](../advanced/policy-language.md).
+- **Tenant-bespoke guards.** A policy set covers the common cases; anything outside it is
+  an implementation of `PolicyDecider`.
 - **The actual ToolConfirmation runtime.** That's ADK's primitive — we
   return `RequireConfirmation`; ADK does the user-prompt + resume.
 

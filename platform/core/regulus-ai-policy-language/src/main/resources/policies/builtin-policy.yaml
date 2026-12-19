@@ -1,0 +1,51 @@
+# Regulus built-in policy guards.
+#
+# Each rule is a template: it applies only when the active compliance profile binds its
+# mechanism, and "${binding}" is replaced by that binding's clause. The shipped rule set
+# allows these three mechanisms exactly as the profiles describe them. A firm's own rules
+# are ordinary policy sets (see documentation/docs/advanced/policy-language.md).
+apiVersion: regulus.esploro.io/v1
+kind: PolicySet
+metadata:
+  id: regulus-builtin
+  version: "1.0.0"
+  title: Regulus built-in policy guards
+spec:
+  rules:
+    - id: builtin-purpose-binding
+      description: Purpose limitation requires a non-blank purpose code on every governed call.
+      mechanism: purpose-binding
+      clause: "${binding}"
+      when:
+        purpose:
+          absent: true
+      then:
+        effect: block
+        code: missing_purpose
+        reason: "Purpose code is required under ${profile}"
+
+    - id: builtin-automated-decisions-safeguards
+      description: Automated decisions with legal effect on model calls require human intervention.
+      mechanism: automated-decisions-safeguards
+      clause: "${binding}"
+      when:
+        target:
+          kind: model
+        attributes:
+          automated_legal_effect: "true"
+      then:
+        effect: require_confirmation
+        code: art_22_safeguard
+        reason: "Automated decision with legal effect requires human intervention (${clause})"
+
+    - id: builtin-vulnerable-customer-handling
+      description: Calls flagged as involving a vulnerable customer require human confirmation.
+      mechanism: vulnerable-customer-handling
+      clause: "${binding}"
+      when:
+        attributes:
+          vulnerable_customer: "true"
+      then:
+        effect: require_confirmation
+        code: vulnerable_customer
+        reason: "Enhanced HITL required for vulnerable customer interactions (${clause})"

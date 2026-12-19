@@ -5,6 +5,7 @@ import group.esploro.regulus.identity.Identity;
 import group.esploro.regulus.identity.Principal;
 
 import java.util.Objects;
+import java.util.TreeSet;
 
 /**
  * Derives the policy-model {@code PolicyContext} from a canonical
@@ -57,10 +58,19 @@ public final class PolicyContextBridge {
         }
         b.attribute("regulus.tenant", claims.tenantId());
         b.attribute("regulus.jurisdiction", claims.jurisdiction().name());
-        b.attribute("regulus.lawful_bases", String.join(",", claims.lawfulBases()));
-        b.attribute("regulus.roles", String.join(",", claims.roles()));
-        b.attribute("regulus.purposes", String.join(",", claims.purposeCodes()));
+        b.attribute("regulus.principal_type", principal.type().name());
+        b.attribute("regulus.lawful_bases", String.join(",", new TreeSet<>(claims.lawfulBases())));
+        b.attribute("regulus.roles", String.join(",", new TreeSet<>(claims.roles())));
+        b.attribute("regulus.purposes", String.join(",", new TreeSet<>(claims.purposeCodes())));
         b.attribute("regulus.identity.adapter", identity.provenance().adapterId());
+        // Adapter-specific claims are exposed under regulus.claims.<name> so a policy rule
+        // can match them without colliding with reserved regulus.* fields; unknown values
+        // are ignored rather than leaked as "null".
+        claims.extensions().forEach((name, value) -> {
+            if (name != null && !name.isBlank() && value != null) {
+                b.attribute("regulus.claims." + name, value);
+            }
+        });
         return b.build();
     }
 }

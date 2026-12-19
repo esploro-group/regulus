@@ -181,7 +181,7 @@ nav:
       - Security architecture: advanced/security-architecture.md
       - Custom policy guards: advanced/custom-policy-guards.md
       - Custom privacy filters: advanced/custom-privacy-filters.md
-      - DSL configuration: advanced/dsl-configuration.md
+      - "Policy language": advanced/policy-language.md
       - Production hardening: advanced/production-hardening.md
   - Reference:
       - BOM coordinates: reference/bom.md

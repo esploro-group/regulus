@@ -18,6 +18,7 @@ dependencies {
     // Sibling Regulus modules whose mechanisms these plugins expose
     api(project(":platform:core:regulus-ai-identity"))
     api(project(":platform:core:regulus-ai-policy"))
+    api(project(":platform:core:regulus-ai-policy-language"))
     api(project(":platform:core:regulus-ai-privacy"))
     api(project(":platform:core:regulus-ai-kill-switch"))
     api(project(":platform:core:regulus-ai-observability"))
