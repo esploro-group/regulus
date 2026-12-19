@@ -380,6 +380,34 @@ public class DatabaseAuditSinkIntegrationTest {
             return super.getConnection();
         }
     }
+
+    @Test
+    void usesEventIdAsRowId() {
+
+        DatabaseAuditSink sink =
+                new DatabaseAuditSink(dataSource, 10, 60_000);
+
+        // Fixed literal so the test does not depend on generated ids.
+        String eventId = "0f8fad5b-d9cb-469f-a165-70867728950e";
+
+        AuditEvent event = AuditEvent.builder()
+                .eventId(eventId)
+                .type(AuditEvent.EventType.LLM_CALL)
+                .correlationId("correlation-fixed-id")
+                .build();
+
+        sink.write(event);
+        sink.close();
+
+        assertEquals(1, sink.getWrittenCount());
+
+        String rowId = jdbcTemplate.queryForObject(
+                "SELECT id FROM audit_events",
+                String.class
+        );
+
+        assertEquals(eventId, rowId);
+    }
 }
 
 
