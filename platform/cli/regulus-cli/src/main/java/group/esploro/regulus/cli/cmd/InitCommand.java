@@ -5,9 +5,12 @@ import group.esploro.regulus.compliance.ComplianceProfiles;
 import group.esploro.regulus.governance.GovernanceFrameworks;
 import group.esploro.regulus.cli.scaffold.ScaffoldRequest;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.Spec;
 
+import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
@@ -33,6 +36,9 @@ import java.util.regex.Pattern;
 public final class InitCommand implements Callable<Integer> {
 
     private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9._-]+");
+
+    @Spec
+    CommandSpec spec;
 
     @Parameters(index = "0", description = "Name of the agent directory to create.")
     private String name;
@@ -76,11 +82,13 @@ public final class InitCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        if (!validName(name)
-                || !allKnown("profile", profiles, ComplianceProfiles.all().keySet())
-                || !allKnown("framework", frameworks, GovernanceFrameworks.all().keySet())
+        PrintWriter out = spec != null ? spec.commandLine().getOut() : new PrintWriter(System.out, true);
+        PrintWriter err = spec != null ? spec.commandLine().getErr() : new PrintWriter(System.err, true);
+        if (!validName(name, err)
+                || !allKnown("profile", profiles, ComplianceProfiles.all().keySet(), err)
+                || !allKnown("framework", frameworks, GovernanceFrameworks.all().keySet(), err)
                 || !allKnown("GRC adapter", List.of(grcAdapter), List.of("stdout", "kafka",
-                        "servicenow-irm", "onetrust-ai-gov", "metricstream", "webhook"))) {
+                        "servicenow-irm", "onetrust-ai-gov", "metricstream", "webhook"), err)) {
             return 2;
         }
 
@@ -95,22 +103,22 @@ public final class InitCommand implements Callable<Integer> {
                 regulusVersion,
                 adkVersion,
                 force);
-        return new Scaffold().create(request);
+        return new Scaffold().create(request, out, err);
     }
 
-    private static boolean validName(String name) {
+    private static boolean validName(String name, PrintWriter err) {
         if (name == null || ".".equals(name) || "..".equals(name) || !VALID_NAME.matcher(name).matches()) {
-            System.err.println("regulus init: invalid name '" + name
+            err.println("regulus init: invalid name '" + name
                     + "': use a single directory name; pass --dir to choose where it goes");
             return false;
         }
         return true;
     }
 
-    private static boolean allKnown(String kind, List<String> given, Collection<String> known) {
+    private static boolean allKnown(String kind, List<String> given, Collection<String> known, PrintWriter err) {
         for (String id : given) {
             if (!known.contains(id)) {
-                System.err.println("regulus init: unknown " + kind + " '" + id
+                err.println("regulus init: unknown " + kind + " '" + id
                         + "'. Known: " + String.join(", ", known));
                 return false;
             }

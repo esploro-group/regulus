@@ -4,9 +4,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -19,17 +19,34 @@ class InitCommandTest {
 
     @Test
     void rejectsUnknownProfile() {
-        assertRejected("--profiles=uk-gpdr");
+        String err = assertRejected("--profiles=uk-gpdr");
+        assertThat(err).contains("regulus init: unknown profile 'uk-gpdr'");
     }
 
     @Test
     void rejectsUnknownFramework() {
-        assertRejected("--profiles=uk-gdpr", "--frameworks=iso-4201");
+        String err = assertRejected("--profiles=uk-gdpr", "--frameworks=iso-4201");
+        assertThat(err).contains("regulus init: unknown framework 'iso-4201'");
     }
 
     @Test
     void rejectsUnknownGrcAdapter() {
-        assertRejected("--profiles=uk-gdpr", "--grc-adapter=foo");
+        String err = assertRejected("--profiles=uk-gdpr", "--grc-adapter=foo");
+        assertThat(err).contains("regulus init: unknown GRC adapter 'foo'");
+    }
+
+    @Test
+    void rejectsExistingDirectory() throws Exception {
+        Path existing = Files.createDirectory(dir.resolve("my-agent"));
+        StringWriter err = new StringWriter();
+        CommandLine cli = new CommandLine(new InitCommand()).setErr(new PrintWriter(err));
+
+        int code = cli.execute("my-agent", "--dir=" + dir, "--profiles=uk-gdpr");
+
+        assertThat(code).isEqualTo(2);
+        assertThat(err.toString())
+                .contains("regulus init: directory exists: " + existing.toAbsolutePath().normalize())
+                .contains("--force");
     }
 
     @Test
@@ -37,18 +54,12 @@ class InitCommandTest {
         Path parent = dir.resolve("parent");
         Path absolute = dir.resolve("abs").toAbsolutePath();
         for (String bad : List.of("../x", "..\\x", absolute.toString(), "a/b", "..", ".", " ", "bad:name")) {
-            ByteArrayOutputStream err = new ByteArrayOutputStream();
-            PrintStream originalErr = System.err;
-            int code;
-            try {
-                System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
-                code = new CommandLine(new InitCommand())
-                        .execute(bad, "--dir=" + parent, "--profiles=uk-gdpr");
-            } finally {
-                System.setErr(originalErr);
-            }
+            StringWriter err = new StringWriter();
+            int code = new CommandLine(new InitCommand())
+                    .setErr(new PrintWriter(err))
+                    .execute(bad, "--dir=" + parent, "--profiles=uk-gdpr");
             assertThat(code).as("name=%s", bad).isEqualTo(2);
-            assertThat(err.toString(StandardCharsets.UTF_8))
+            assertThat(err.toString())
                     .contains("regulus init: invalid name '" + bad
                             + "': use a single directory name; pass --dir to choose where it goes");
         }
@@ -57,14 +68,30 @@ class InitCommandTest {
 
     @Test
     void acceptsValidAgentName() {
-        CommandLine cli = new CommandLine(new InitCommand());
+        StringWriter out = new StringWriter();
+        StringWriter err = new StringWriter();
+        CommandLine cli = new CommandLine(new InitCommand())
+                .setOut(new PrintWriter(out))
+                .setErr(new PrintWriter(err));
 
         assertThat(cli.execute("my-agent", "--dir=" + dir, "--profiles=uk-gdpr")).isZero();
         assertThat(dir.resolve("my-agent").resolve("settings.gradle.kts")).exists();
+        assertThat(out.toString()).contains("created " + dir.resolve("my-agent").toAbsolutePath().normalize());
+        assertThat(err.toString()).isEmpty();
     }
 
-    private void assertRejected(String... options) {
-        CommandLine cli = new CommandLine(new InitCommand());
+    @Test
+    void ofFallsBackToStandardStreamsWithoutPicocliSpec() throws Exception {
+        InitCommand cmd = InitCommand.of("direct-agent", List.of("uk-gdpr"), List.of(),
+                "stdout", "europe-west2", "com.example.agent", null, dir);
+
+        assertThat(cmd.call()).isZero();
+        assertThat(dir.resolve("direct-agent").resolve("settings.gradle.kts")).exists();
+    }
+
+    private String assertRejected(String... options) {
+        StringWriter err = new StringWriter();
+        CommandLine cli = new CommandLine(new InitCommand()).setErr(new PrintWriter(err));
         String[] args = new String[options.length + 2];
         args[0] = "demo";
         args[1] = "--dir=" + dir;
@@ -72,5 +99,6 @@ class InitCommandTest {
 
         assertThat(cli.execute(args)).isEqualTo(2);
         assertThat(dir.resolve("demo")).doesNotExist();
+        return err.toString();
     }
 }

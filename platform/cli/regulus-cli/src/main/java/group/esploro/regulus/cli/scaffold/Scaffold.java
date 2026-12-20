@@ -6,6 +6,7 @@ import group.esploro.regulus.cli.RegulusCli;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,10 +28,15 @@ public final class Scaffold {
     public static final String DEFAULT_ADK_VERSION     = BuildInfo.ADK_VERSION;
 
     public int create(ScaffoldRequest req) throws IOException {
+        return create(req, new PrintWriter(System.out, true), new PrintWriter(System.err, true));
+    }
+
+    public int create(ScaffoldRequest req, PrintWriter out, PrintWriter err) throws IOException {
         Path target = req.parentDir().toAbsolutePath().resolve(req.name()).normalize();
         if (Files.exists(target) && !req.force()) {
-            System.err.println("regulus init: directory exists: " + target);
-            System.err.println("  pass --force to overwrite, or pick a different name.");
+            err.println("regulus init: directory exists: " + target);
+            err.println("  pass --force to overwrite, or pick a different name.");
+            err.flush();
             return 2;
         }
         Files.createDirectories(target);
@@ -59,7 +65,7 @@ public final class Scaffold {
         // Make gradlew executable on POSIX
         try { target.resolve("gradlew").toFile().setExecutable(true); } catch (Exception ignored) {}
 
-        printSummary(target, req);
+        printSummary(target, req, out);
         return 0;
     }
 
@@ -142,20 +148,21 @@ public final class Scaffold {
         }
     }
 
-    private static void printSummary(Path target, ScaffoldRequest req) {
-        System.out.println();
-        System.out.println("✓ created " + target);
-        System.out.println("  profiles:   " + String.join(", ", req.profiles()));
+    private static void printSummary(Path target, ScaffoldRequest req, PrintWriter out) {
+        out.println();
+        out.println("✓ created " + target);
+        out.println("  profiles:   " + String.join(", ", req.profiles()));
         if (!req.frameworks().isEmpty()) {
-            System.out.println("  frameworks: " + String.join(", ", req.frameworks()));
+            out.println("  frameworks: " + String.join(", ", req.frameworks()));
         }
-        System.out.println("  region:     " + req.region());
-        System.out.println("  grc:        " + req.grcAdapter());
-        System.out.println();
-        System.out.println("Next steps:");
-        System.out.println("  cd " + target.getFileName() + " && gradle wrapper && ./gradlew bootRun");
-        System.out.println();
-        System.out.println("Docs:   https://github.com/esploro-group/regulus/tree/main/documentation/docs");
-        System.out.println("Issues: https://github.com/esploro-group/regulus/issues");
+        out.println("  region:     " + req.region());
+        out.println("  grc:        " + req.grcAdapter());
+        out.println();
+        out.println("Next steps:");
+        out.println("  cd " + target.getFileName() + " && gradle wrapper && ./gradlew bootRun");
+        out.println();
+        out.println("Docs:   https://github.com/esploro-group/regulus/tree/main/documentation/docs");
+        out.println("Issues: https://github.com/esploro-group/regulus/issues");
+        out.flush();
     }
 }
