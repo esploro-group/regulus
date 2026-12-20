@@ -45,7 +45,7 @@ my-agent/
 | `--frameworks`, `-f` | _empty_ | Comma-separated `GovernanceFramework` ids. |
 | `--grc-adapter` | `stdout` | One of: `stdout`, `kafka`, `servicenow-irm`, `onetrust-ai-gov`, `metricstream`, `webhook`. |
 | `--region` | `europe-west2` | Residency region pinned in `application.yaml`. |
-| `--package` | `com.example.agent` | Java package for `AgentApplication`. |
+| `--package` | `com.example.agent` | Java 21 package name for the generated sources. Invalid names return exit code `2` before scaffolding. |
 | `--regulus-version` | bundled | Regulus version pinned in `build.gradle.kts`. |
 | `--adk-version` | `2.0.0` (the ADK version this CLI was built against) | ADK version pinned in `build.gradle.kts`. |
 | `--dir` | `.` | Parent directory to create the project under. |

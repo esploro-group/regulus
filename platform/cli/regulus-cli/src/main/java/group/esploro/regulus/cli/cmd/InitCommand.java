@@ -17,6 +17,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
+import javax.lang.model.SourceVersion;
 
 /**
  * Scaffolds a new ADK + Regulus project in a target directory.
@@ -89,6 +90,11 @@ public final class InitCommand implements Callable<Integer> {
                 || !allKnown("framework", frameworks, GovernanceFrameworks.all().keySet(), err)
                 || !allKnown("GRC adapter", List.of(grcAdapter), List.of("stdout", "kafka",
                         "servicenow-irm", "onetrust-ai-gov", "metricstream", "webhook"), err)) {
+            return 2;
+        }
+        if (!SourceVersion.isName(javaPackage, SourceVersion.RELEASE_21)) {
+            err.println("regulus init: invalid --package '" + javaPackage
+                    + "': use dot-separated Java identifiers without reserved words.");
             return 2;
         }
 

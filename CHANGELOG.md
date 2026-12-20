@@ -141,6 +141,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus init` rejects invalid `--package` values with exit code 2 before creating project files (#190).
 - **Audit events are validated before sealing.** An event the database would reject (such as one missing a required field or with a value longer than its column) was previously sealed into the hash chain before validation, leaving a gap in the chain when the write failed. `AuditLogger` now rejects invalid events before sealing, checking the required fields and the field lengths defined in `AuditLimits` without truncating values. The rejected event is logged with its event id for now (#46).
 - The Python adapter's `RegulusClient` rejects a base URL that is not `http://` or `https://` when it is created, instead of blocking every call as "control plane unreachable" (#208).
 - The Python adapter's `RegulusClient.record()` and kill-switch methods raise `RegulusUnavailableError` when the server answers 200 with JSON that is not an object, as `health()` already does (#205).

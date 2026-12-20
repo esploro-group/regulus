@@ -2,8 +2,11 @@ package group.esploro.regulus.cli.cmd;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import picocli.CommandLine;
 
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -87,6 +90,42 @@ class InitCommandTest {
 
         assertThat(cmd.call()).isZero();
         assertThat(dir.resolve("direct-agent").resolve("settings.gradle.kts")).exists();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "com.example-agent", "com.example.class", "com..example", "",
+            ".com.example", "com.example.", "com.9example", "com.example ", "com.example._"
+    })
+    void rejectsInvalidJavaPackage(String javaPackage) {
+        String err = assertRejected("--profiles=uk-gdpr", "--package=" + javaPackage);
+        assertThat(err).contains("regulus init: invalid --package '" + javaPackage + "'");
+        assertThat(dir).isEmptyDirectory();
+    }
+
+    @Test
+    void invalidPackageWithForceLeavesExistingProjectIntact() throws IOException {
+        Path project = Files.createDirectory(dir.resolve("demo"));
+        Path buildFile = project.resolve("build.gradle.kts");
+        Files.writeString(buildFile, "// existing project");
+
+        int code = new CommandLine(new InitCommand())
+                .execute("demo", "--dir=" + dir, "--profiles=uk-gdpr", "--package=com.example.class", "--force");
+        assertThat(code).isEqualTo(2);
+        assertThat(Files.readString(buildFile)).isEqualTo("// existing project");
+        try (var files = Files.list(project)) {
+            assertThat(files).containsExactly(buildFile);
+        }
+    }
+
+    @Test
+    void scaffoldsWithValidJavaPackage() throws IOException {
+        int code = new CommandLine(new InitCommand())
+                .execute("demo", "--dir=" + dir, "--profiles=uk-gdpr", "--package=org.acme.agents");
+        assertThat(code).isZero();
+
+        Path application = dir.resolve("demo/src/main/java/org/acme/agents/AgentApplication.java");
+        assertThat(Files.readString(application)).startsWith("package org.acme.agents;");
     }
 
     private String assertRejected(String... options) {
