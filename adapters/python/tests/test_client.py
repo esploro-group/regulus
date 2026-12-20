@@ -283,6 +283,23 @@ async def test_kill_switch_methods_raise_on_a_non_2xx_answer(call):
     assert exc.value.response.status_code == 503
 
 
+@pytest.mark.parametrize("bad_scope", ["", " ", "tenant", "app:", "app: ", "region:eu"])
+@pytest.mark.parametrize("call", [
+    lambda c, s: c.kill_switch(s),
+    lambda c, s: c.activate_kill_switch(s, "alice"),
+    lambda c, s: c.request_kill_switch_deactivation(s, "alice"),
+    lambda c, s: c.confirm_kill_switch_deactivation(s, "bob"),
+])
+async def test_kill_switch_rejects_a_bad_scope_before_any_request(call, bad_scope):
+    seen: list[dict] = []
+    async with RegulusClient("http://x", transport=_kill_switch_recorder(seen)) as client:
+        with pytest.raises(ValueError) as exc:
+            await call(client, bad_scope)
+    assert seen == []
+    assert repr(bad_scope) in str(exc.value)
+    assert "global" in str(exc.value) and "app:<app_name>" in str(exc.value)
+
+
 # Same value list and expected strings as the Java test
 # (RegulusStateTest.floatAttributes), so the two adapters cannot drift apart.
 # Keep both tables identical.
