@@ -37,10 +37,10 @@ public final class DoctorCommand implements Callable<Integer> {
         boolean ok = true;
 
         Path buildFile = projectDir.resolve("build.gradle.kts");
-        Path appYaml = projectDir.resolve("src/main/resources/application.yaml");
+        Path appYaml = findApplicationYaml(projectDir.resolve("src/main/resources"));
 
         ok &= check(buildFile, "build.gradle.kts", out);
-        ok &= check(appYaml, "application.yaml", out);
+        ok &= check(appYaml, appYaml.getFileName().toString(), out);
 
         if (Files.exists(buildFile)) {
             String build = Files.readString(buildFile);
@@ -62,6 +62,17 @@ public final class DoctorCommand implements Callable<Integer> {
         out.println();
         out.println("Some checks failed. See above. For details: https://github.com/esploro-group/regulus/blob/main/documentation/docs/reference/cli.md");
         return 1;
+    }
+
+    /**
+     * Spring Boot reads {@code application.yaml} and {@code application.yml} alike. Prefer
+     * {@code .yaml}; when neither exists, return the {@code .yaml} path so the missing-file
+     * message keeps naming it.
+     */
+    private static Path findApplicationYaml(Path resourcesDir) {
+        Path yaml = resourcesDir.resolve("application.yaml");
+        Path yml = resourcesDir.resolve("application.yml");
+        return !Files.exists(yaml) && Files.exists(yml) ? yml : yaml;
     }
 
     private boolean check(Path file, String label, PrintWriter out) {

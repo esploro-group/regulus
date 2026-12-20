@@ -75,13 +75,46 @@ class DoctorCommandTest {
                 "✗ application.yaml missing");
     }
 
+    @Test
+    void applicationYmlIsAcceptedAndNamedInTheOutput(@TempDir Path tempDir) throws IOException {
+        writeWellFormedProject(tempDir, "application.yml");
+        StringWriter sw = new StringWriter();
+
+        int exit = new CommandLine(new DoctorCommand())
+                .setOut(new PrintWriter(sw, true))
+                .execute("--dir=" + tempDir);
+
+        assertThat(exit).isZero();
+        assertThat(sw.toString())
+                .contains("✓ application.yml present", "✓ profiles declared")
+                .doesNotContain("missing");
+    }
+
+    @Test
+    void applicationYamlWinsWhenBothFilesExist(@TempDir Path tempDir) throws IOException {
+        writeWellFormedProject(tempDir, "application.yaml");
+        Files.writeString(tempDir.resolve("src/main/resources/application.yml"), "unrelated: true\n");
+        StringWriter sw = new StringWriter();
+
+        int exit = new CommandLine(new DoctorCommand())
+                .setOut(new PrintWriter(sw, true))
+                .execute("--dir=" + tempDir);
+
+        assertThat(exit).isZero();
+        assertThat(sw.toString()).contains("✓ application.yaml present");
+    }
+
     private static void writeWellFormedProject(Path tempDir) throws IOException {
+        writeWellFormedProject(tempDir, "application.yaml");
+    }
+
+    private static void writeWellFormedProject(Path tempDir, String yamlName) throws IOException {
         Files.writeString(tempDir.resolve("build.gradle.kts"),
                 "dependencies {\n" +
                 "    implementation(\"com.google.adk:google-adk:1.2.0\")\n" +
                 "    implementation(\"group.esploro:regulus-ai-adk-plugins\")\n" +
                 "}\n");
-        Path appYaml = tempDir.resolve("src/main/resources/application.yaml");
+        Path appYaml = tempDir.resolve("src/main/resources").resolve(yamlName);
         Files.createDirectories(appYaml.getParent());
         Files.writeString(appYaml,
                 "regulus:\n" +

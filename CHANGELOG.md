@@ -205,6 +205,11 @@ API may change between minor versions.
   Docs move to `docs.esploro.group/regulus/` and the site to `regulus.esploro.group`
   (neither is live yet; see #11).
 
+### Fixed
+
+- `regulus doctor` also accepts `src/main/resources/application.yml` (Spring Boot reads both
+  extensions) and names the file it found; `application.yaml` still wins when both exist.
+
 ### Documentation
 
 - README and docs now state what works today and what does not: the ADK plugins do
