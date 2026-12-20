@@ -26,6 +26,7 @@ include(
     // Core Libraries — Governance + GRC
     "platform:core:regulus-ai-governance",
     "platform:core:regulus-ai-grc-adapters",
+    "platform:core:regulus-ai-model-registry",
 
     // Spring Boot Starters
     "platform:starters:regulus-ai-agents-spring-boot-starter",

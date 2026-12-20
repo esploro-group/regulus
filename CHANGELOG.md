@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- Model inventory: `AutoxgbInventoryReader` reads an autoxgb inventory record into a `ModelRegistryEntry` (#218).
 - **Durable audit hash chain in Postgres.** Audit integrity is now persisted and verifiable
   from storage. `SealedAuditEvent` carries `chainId` and each writer (process or replica)
   appends its own chain; `HashChainAuditChain` resumes from the last committed `ChainHead`
