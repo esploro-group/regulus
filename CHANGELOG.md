@@ -140,6 +140,10 @@ API may change between minor versions.
 
 ### Fixed
 
+- Both adapters now drop non-scalar policy attributes (anything other than string, boolean,
+  integer, float, or `Decimal` / Java `Number`, such as lists, dicts/maps, and datetimes) with
+  a warning naming the key and its type, instead of sending adapter-specific `str()` /
+  `String.valueOf()` spellings that do not match across Python and Java (#178).
 - `regulus audit verify` now names the first broken event (`chainIndex` and reason: index gap, chain-id mismatch, previous-hash mismatch or event-hash mismatch) instead of a bare "chain integrity broken", via the new `HashChainAuditChain.firstFailure()`. An empty or whitespace-only file, or a database with no events, now reports `no events found` and exits 2 instead of reporting `OK (0 events)` (#25).
 - The Python adapter now rejects explicit timeout values that are zero, negative, non-finite, boolean, or non-numeric, matching the existing environment-variable validation (#165).
 

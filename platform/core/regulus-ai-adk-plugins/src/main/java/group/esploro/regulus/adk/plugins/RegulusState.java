@@ -46,7 +46,10 @@ public final class RegulusState {
             if (key.startsWith(ATTRIBUTE_PREFIX)) {
                 String name = key.substring(ATTRIBUTE_PREFIX.length());
                 if (!name.isBlank()) {
-                    b.attribute(name, string(value));
+                    String text = PolicyContexts.attributeValue(name, value);
+                    if (text != null && !text.isBlank()) {
+                        b.attribute(name, text);
+                    }
                 }
             }
         });

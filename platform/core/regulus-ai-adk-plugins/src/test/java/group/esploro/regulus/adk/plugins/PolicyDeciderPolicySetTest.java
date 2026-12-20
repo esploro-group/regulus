@@ -5,6 +5,15 @@ import group.esploro.regulus.policy.language.PolicySet;
 import group.esploro.regulus.policy.language.PolicySets;
 import group.esploro.regulus.policy.model.PolicyContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvFileSource;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -195,5 +204,42 @@ class PolicyDeciderPolicySetTest {
         assertThat(decision.clause()).isEqualTo("FG22/5 §4");
         assertThat(decision.refusalMessage()).contains("[FG22/5 §4]");
         assertThat(ControlDecision.fromPolicy(RegulusPolicyPlugin.NAME, PolicyDecision.ALLOW).isAllowed()).isTrue();
+    }
+
+    // Same cases and expected strings as test_policy_attributes_match_java in
+    // adapters/python/tests/test_client.py.
+    private static final Map<String, Object> POLICY_ATTRIBUTE_VALUES = Map.ofEntries(
+            Map.entry("str", "hello"),
+            Map.entry("bool_true", true),
+            Map.entry("bool_false", false),
+            Map.entry("int", 42),
+            Map.entry("float", 1.5),
+            Map.entry("decimal", new BigDecimal("12.34")),
+            Map.entry("dict", Map.of("tier", 1)),
+            Map.entry("list", List.of(true, false)),
+            Map.entry("list_with_none", Collections.singletonList(null)),
+            Map.entry("datetime", OffsetDateTime.of(2026, 12, 20, 10, 0, 0, 0, ZoneOffset.UTC)));
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvFileSource(resources = "/policy-attributes.csv", numLinesToSkip = 1)
+    void policyAttributesMatchPython(String caseName, String expected) {
+        Object value = POLICY_ATTRIBUTE_VALUES.get(caseName);
+        PolicyContext context = PolicyContext.builder().attribute("attr", value).build();
+
+        PolicyInput input = PolicyContexts.toInput(context);
+
+        if (expected == null) {
+            assertThat(input.attributes()).doesNotContainKey("attr");
+            assertThat(RegulusState.read(Map.of(RegulusState.ATTRIBUTE_PREFIX + "attr", value))
+                            .build()
+                            .attributes())
+                    .doesNotContainKey("attr");
+        } else {
+            assertThat(input.attributes()).containsExactly(Map.entry("attr", expected));
+            assertThat(RegulusState.read(Map.of(RegulusState.ATTRIBUTE_PREFIX + "attr", value))
+                            .build()
+                            .attributes())
+                    .containsExactly(Map.entry("attr", expected));
+        }
     }
 }

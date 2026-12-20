@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Mapping
+
+log = logging.getLogger("regulus_adk")
 
 PURPOSE_CODE = "regulus.purpose_code"
 """Purpose of processing for the call, checked by ``purpose-binding`` profiles."""
@@ -67,19 +70,25 @@ def _java_double(value: float) -> str:
     return f"{mantissa}E{int(exponent)}"
 
 
-def _attribute(value: Any) -> str | None:
+def _attribute(value: Any, key: str) -> str | None:
     """Converts a policy attribute the way Java does.
 
     Booleans become ``true``/``false``; floats follow Java 21's ``Double.toString``
     (``NaN``, ``Infinity``, capital ``E``, scientific notation outside
     ``1e-3 <= |x| < 1e7``), matching Java 21's shortest round-tripping digits;
-    blank strings are dropped.
+    blank strings are dropped. Non-scalar values are dropped with a warning so
+    Python and Java never send different string spellings.
     """
+    if value is None:
+        return None
     if isinstance(value, bool):  # before anything else: bool is a subclass of int
         return "true" if value else "false"
     if isinstance(value, float):
         return _java_double(value)
-    return _string(value)
+    if isinstance(value, (str, int, Decimal)):
+        return _string(value)
+    log.warning("Dropping non-scalar policy attribute '%s' of type %s", key, type(value).__name__)
+    return None
 
 
 def _instant(value: Any) -> str | None:
@@ -134,13 +143,16 @@ def read(state: Mapping[str, Any] | None) -> dict[str, Any]:
         "region": _string(state.get(REGION)),
         "identity_expires_at": _instant(state.get(IDENTITY_EXPIRES_AT)),
     }
-    attributes = {
-        key[len(ATTRIBUTE_PREFIX):]: value
-        for key, value in (
-            (key, _attribute(raw)) for key, raw in state.items() if key.startswith(ATTRIBUTE_PREFIX)
-        )
-        if value is not None and key[len(ATTRIBUTE_PREFIX):].strip()
-    }
+    attributes: dict[str, str] = {}
+    for key, raw in state.items():
+        if not key.startswith(ATTRIBUTE_PREFIX):
+            continue
+        name = key[len(ATTRIBUTE_PREFIX):]
+        if not name.strip():
+            continue
+        value = _attribute(raw, name)
+        if value is not None:
+            attributes[name] = value
     if attributes:
         ctx["attributes"] = attributes
     return {k: v for k, v in ctx.items() if v is not None}

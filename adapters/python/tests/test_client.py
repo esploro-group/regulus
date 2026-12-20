@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -301,6 +303,42 @@ def test_datetime_expiry_needs_a_timezone_and_is_sent_in_utc():
 def test_expiry_outside_the_utc_datetime_range_fails_closed():
     expiry = datetime.min.replace(tzinfo=timezone(timedelta(hours=1)))
     assert rs.read({rs.IDENTITY_EXPIRES_AT: expiry}) == {"identity_expires_at": rs.EPOCH}
+
+
+# PolicyDeciderPolicySetTest reads the same cases and expected wire values.
+def _policy_attributes():
+    with Path(__file__).with_name("policy-attributes.csv").open(encoding="utf-8", newline="") as cases:
+        return [(row["case"], row["expected"]) for row in csv.DictReader(cases)]
+
+
+_POLICY_ATTRIBUTE_VALUES = {
+    "str": "hello",
+    "bool_true": True,
+    "bool_false": False,
+    "int": 42,
+    "float": 1.5,
+    "decimal": Decimal("12.34"),
+    "dict": {"tier": 1},
+    "list": [True, False],
+    "list_with_none": [None],
+    "datetime": datetime(2026, 12, 20, 10, tzinfo=timezone.utc),
+}
+
+
+@pytest.mark.parametrize(("case", "expected"), _policy_attributes())
+def test_policy_attributes_match_java(caplog, case, expected):
+    value = _POLICY_ATTRIBUTE_VALUES[case]
+    with caplog.at_level(logging.WARNING, logger="regulus_adk"):
+        result = rs.read({rs.ATTRIBUTE_PREFIX + "attr": value})
+    if expected == "":
+        assert "attributes" not in result
+        assert any(
+            "attr" in record.getMessage() and type(value).__name__ in record.getMessage()
+            for record in caplog.records
+        )
+    else:
+        assert result == {"attributes": {"attr": expected}}
+        assert not caplog.records
 
 
 def test_state_mapping():

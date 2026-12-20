@@ -2,6 +2,8 @@ package group.esploro.regulus.adk.plugins;
 
 import group.esploro.regulus.policy.language.PolicyInput;
 import group.esploro.regulus.policy.model.PolicyContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -25,10 +27,13 @@ import java.util.Set;
  *       removed, and an attribute that starts with {@code regulus.claims.} exposes the claim
  *       extension name after that prefix; comma-separated values (roles, purposes, lawful
  *       bases) are split into separate claim values;</li>
- *   <li>all remaining attributes are request attributes as strings.</li>
+ *   <li>all remaining scalar attributes (string, boolean, number) are request attributes as
+ *       strings; other values are dropped with a warning.</li>
  * </ul>
  */
 final class PolicyContexts {
+
+    private static final Logger log = LoggerFactory.getLogger(PolicyContexts.class);
 
     static final String IDENTITY_PREFIX = "regulus.";
     static final String EXTENSION_PREFIX = "regulus.claims.";
@@ -71,7 +76,22 @@ final class PolicyContexts {
             addClaim(claims, claimName.get(), String.valueOf(value));
             return;
         }
-        requestAttributes.put(key, String.valueOf(value));
+        String text = attributeValue(key, value);
+        if (text != null) {
+            requestAttributes.put(key, text);
+        }
+    }
+
+    /** Converts a scalar policy attribute to text, dropping non-scalar values with a warning. */
+    static String attributeValue(String key, Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof String || value instanceof Boolean || value instanceof Number) {
+            return String.valueOf(value);
+        }
+        log.warn("Dropping non-scalar policy attribute '{}' of type {}", key, value.getClass().getName());
+        return null;
     }
 
     /** The claim name a {@code regulus.*} attribute exposes, or empty for a request attribute. */

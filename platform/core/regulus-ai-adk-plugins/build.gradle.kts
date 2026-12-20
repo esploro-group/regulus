@@ -39,8 +39,9 @@ dependencies {
 }
 
 tasks.processTestResources {
-    // Both adapters exercise the same expiry strings and expected UTC values.
+    // Both adapters exercise the same expiry strings and policy-attribute cases.
     from(rootProject.file("adapters/python/tests/identity-expiries.csv"))
+    from(rootProject.file("adapters/python/tests/policy-attributes.csv"))
 }
 
 tasks.test {

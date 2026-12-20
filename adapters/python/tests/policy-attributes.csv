@@ -1,0 +1,11 @@
+case,expected
+str,hello
+bool_true,true
+bool_false,false
+int,42
+float,1.5
+decimal,12.34
+dict,
+list,
+list_with_none,
+datetime,
