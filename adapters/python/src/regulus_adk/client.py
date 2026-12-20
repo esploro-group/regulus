@@ -8,7 +8,7 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -19,6 +19,21 @@ DEFAULT_TIMEOUT = 5.0
 ADAPTER_CONTROL = "regulus-adapter"
 UNREACHABLE = "control_plane_unreachable"
 
+
+
+def _resolve_base_url(base_url: str | None) -> str:
+    """Resolve and validate the server base URL, reading ``$REGULUS_SERVER_URL`` when unset."""
+    if base_url is not None:
+        raw, source = base_url, "base_url"
+    elif env_url := os.environ.get("REGULUS_SERVER_URL"):
+        raw, source = env_url, "REGULUS_SERVER_URL"
+    else:
+        raw, source = DEFAULT_URL, "base_url"
+    url = raw.rstrip("/")
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"{source} must be an http:// or https:// URL, got {raw!r}")
+    return url
 
 
 def _validate_timeout(value: object, *, name: str, display_value: object | None = None) -> float | int:
@@ -165,6 +180,7 @@ class RegulusClient:
 
     Args:
       base_url: The server, ``$REGULUS_SERVER_URL`` or ``http://127.0.0.1:8787`` by default.
+        Must be an ``http://`` or ``https://`` URL with a host, or ``ValueError`` is raised.
       token: Bearer token, ``$REGULUS_SERVER_TOKEN`` by default.
       timeout: Seconds per request; ``$REGULUS_SERVER_TIMEOUT`` or 5.0 by default. An
         explicit value overrides the environment variable.
@@ -179,7 +195,7 @@ class RegulusClient:
         timeout: float | int | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self.base_url = (base_url or os.environ.get("REGULUS_SERVER_URL") or DEFAULT_URL).rstrip("/")
+        self.base_url = _resolve_base_url(base_url)
         token = token if token is not None else os.environ.get("REGULUS_SERVER_TOKEN")
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         self.timeout = _resolve_timeout(timeout)

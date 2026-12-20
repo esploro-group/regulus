@@ -16,6 +16,25 @@ from regulus_adk import Decision, RegulusClient, RegulusUnavailableError
 from regulus_adk import state as rs
 
 
+@pytest.mark.parametrize("bad", ["localhost:8787", "127.0.0.1:8787", "ftp://example.com", "http://"])
+def test_invalid_base_url_is_an_error(bad):
+    with pytest.raises(ValueError, match="base_url") as exc:
+        RegulusClient(bad)
+    assert bad in str(exc.value)
+
+
+def test_invalid_base_url_from_environment_names_the_variable(monkeypatch):
+    monkeypatch.setenv("REGULUS_SERVER_URL", "localhost:8787")
+    with pytest.raises(ValueError, match="REGULUS_SERVER_URL") as exc:
+        RegulusClient()
+    assert "localhost:8787" in str(exc.value)
+
+
+def test_valid_base_url_strips_trailing_slash():
+    client = RegulusClient("https://regulus.internal:8443/")
+    assert client.base_url == "https://regulus.internal:8443"
+
+
 def test_timeout_reads_the_environment(monkeypatch):
     monkeypatch.setenv("REGULUS_SERVER_TIMEOUT", "0.5")
     client = RegulusClient("http://x")
