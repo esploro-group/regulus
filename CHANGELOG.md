@@ -144,6 +144,7 @@ API may change between minor versions.
   `regulus.subject_id`, `regulus.tenant_id`, and `regulus.region`) with the same scalar
   formatting as policy attributes (`bool` as `"true"` / `"false"` and `float` via Java's
   `Double.toString` spelling) instead of `str()`, matching Java's `RegulusState` (#168).
+- `regulus init` now rejects agent names that are blank, `.` or `..`, or contain characters outside `[A-Za-z0-9._-]` (such as `/`, `\` or `:`), exiting 2 without creating files instead of resolving paths outside `--dir` (#194).
 - Both adapters now drop non-scalar policy attributes (anything other than string, boolean,
   integer, float, or `Decimal` / Java `Number`, such as lists, dicts/maps, and datetimes) with
   a warning naming the key and its type, instead of sending adapter-specific `str()` /
