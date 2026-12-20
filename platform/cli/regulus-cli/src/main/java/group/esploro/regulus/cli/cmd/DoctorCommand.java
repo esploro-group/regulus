@@ -30,10 +30,28 @@ public final class DoctorCommand implements Callable<Integer> {
         boolean ok = true;
 
         Path buildFile = projectDir.resolve("build.gradle.kts");
-        Path appYaml = projectDir.resolve("src/main/resources/application.yaml");
+        Path resources = projectDir.resolve("src/main/resources");
+        Path appYaml = resources.resolve("application.yaml");
+        Path appYml = resources.resolve("application.yml");
 
         ok &= check(buildFile, "build.gradle.kts");
-        ok &= check(appYaml, "application.yaml");
+
+        // Spring Boot reads application.yaml and application.yml equally. Check whichever
+        // exists, preferring .yaml; when both are present, say so (easy to edit the wrong one).
+        Path configFile = null;
+        if (Files.exists(appYaml)) {
+            configFile = appYaml;
+            ok &= check(appYaml, "application.yaml");
+            if (Files.exists(appYml)) {
+                System.out.println("  note: application.yml is also present (Spring loads both)");
+            }
+        } else if (Files.exists(appYml)) {
+            configFile = appYml;
+            ok &= check(appYml, "application.yml");
+        } else {
+            System.out.println("✗ application.yaml or application.yml missing");
+            ok = false;
+        }
 
         if (Files.exists(buildFile)) {
             String build = Files.readString(buildFile);
@@ -41,8 +59,8 @@ public final class DoctorCommand implements Callable<Integer> {
             ok &= contains(build, "group.esploro", "Regulus BOM / module declared");
         }
 
-        if (Files.exists(appYaml)) {
-            String yaml = Files.readString(appYaml);
+        if (configFile != null) {
+            String yaml = Files.readString(configFile);
             ok &= contains(yaml, "regulus:", "Regulus YAML root present");
             ok &= contains(yaml, "compliance:", "compliance section present");
             ok &= contains(yaml, "profiles:", "profiles declared");
