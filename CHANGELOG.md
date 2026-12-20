@@ -140,6 +140,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus init` now rejects agent names that are blank, `.` or `..`, or contain characters outside `[A-Za-z0-9._-]` (such as `/`, `\` or `:`), exiting 2 without creating files instead of resolving paths outside `--dir` (#194).
 - Both adapters now drop non-scalar policy attributes (anything other than string, boolean,
   integer, float, or `Decimal` / Java `Number`, such as lists, dicts/maps, and datetimes) with
   a warning naming the key and its type, instead of sending adapter-specific `str()` /

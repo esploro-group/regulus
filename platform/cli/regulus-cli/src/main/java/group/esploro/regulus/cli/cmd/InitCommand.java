@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.regex.Pattern;
 
 /**
  * Scaffolds a new ADK + Regulus project in a target directory.
@@ -30,6 +31,8 @@ import java.util.concurrent.Callable;
         description = "Create a new ADK + Regulus agent project.",
         mixinStandardHelpOptions = true)
 public final class InitCommand implements Callable<Integer> {
+
+    private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9._-]+");
 
     @Parameters(index = "0", description = "Name of the agent directory to create.")
     private String name;
@@ -73,7 +76,8 @@ public final class InitCommand implements Callable<Integer> {
 
     @Override
     public Integer call() throws Exception {
-        if (!allKnown("profile", profiles, ComplianceProfiles.all().keySet())
+        if (!validName(name)
+                || !allKnown("profile", profiles, ComplianceProfiles.all().keySet())
                 || !allKnown("framework", frameworks, GovernanceFrameworks.all().keySet())
                 || !allKnown("GRC adapter", List.of(grcAdapter), List.of("stdout", "kafka",
                         "servicenow-irm", "onetrust-ai-gov", "metricstream", "webhook"))) {
@@ -92,6 +96,15 @@ public final class InitCommand implements Callable<Integer> {
                 adkVersion,
                 force);
         return new Scaffold().create(request);
+    }
+
+    private static boolean validName(String name) {
+        if (name == null || ".".equals(name) || "..".equals(name) || !VALID_NAME.matcher(name).matches()) {
+            System.err.println("regulus init: invalid name '" + name
+                    + "': use a single directory name; pass --dir to choose where it goes");
+            return false;
+        }
+        return true;
     }
 
     private static boolean allKnown(String kind, List<String> given, Collection<String> known) {
