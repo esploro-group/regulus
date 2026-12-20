@@ -162,10 +162,17 @@ final class PolicyFixtures {
             throw new PolicyParseException("$.fixtures: must contain at least one fixture");
         }
         List<Fixture> fixtures = new ArrayList<>(list.size());
+        Map<String, String> firstSeen = new LinkedHashMap<>();
         for (int i = 0; i < list.size(); i++) {
             String where = "fixtures[" + i + "]";
             try {
-                fixtures.add(fixture(list.get(i), source, where));
+                Fixture fixture = fixture(list.get(i), source, where);
+                String previous = firstSeen.putIfAbsent(fixture.name(), where);
+                if (previous != null) {
+                    throw new PolicyParseException(
+                            where + " ('" + fixture.name() + "'): duplicate fixture name, first used at " + previous);
+                }
+                fixtures.add(fixture);
             } catch (PolicyParseException e) {
                 throw e;
             } catch (IllegalArgumentException e) {

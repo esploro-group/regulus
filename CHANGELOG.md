@@ -140,6 +140,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus policy test` rejects two fixtures with the same name in one file, so every PASS/FAIL line names exactly one fixture (#204).
 - `regulus doctor` now writes every line through picocli's `out` writer, so the output can be captured in tests and redirected by the Gradle task (#200).
 - The Python adapter's `Decision.from_json()` now raises `TypeError` when `decision` is not a string, when `control`, `code`, `reason`, `clause`, or `message` is neither a string nor `None`, or when `audit` is neither a mapping nor `None` (so `check()` fails closed), and `RegulusClient.health()` now raises `RegulusUnavailableError` (`Could not read health: unexpected response`) when `/v1/health` returns valid JSON that is not an object (#198).
 - `regulus init` now writes messages through picocli's `out`/`err` writers (and `Scaffold.create(req, out, err)`, falling back to `System.out`/`System.err` when called directly) instead of printing directly to global streams (#195).

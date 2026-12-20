@@ -203,6 +203,70 @@ class PolicyTestCommandTest {
     }
 
     @Test
+    void exitsTwoOnDuplicateFixtureNameInOneFile(@TempDir Path dir) throws Exception {
+        Path rules = Files.writeString(dir.resolve("rules.yaml"), RULES);
+        Path fixtures = Files.writeString(dir.resolve("cases.yaml"), """
+                fixtures:
+                  - name: same
+                    input:
+                      tenant: acme-uk
+                      jurisdiction: UK
+                      purpose: CUSTOMER_SUPPORT
+                    expect:
+                      effect: allow
+                  - name: same
+                    input:
+                      tenant: acme-uk
+                      jurisdiction: UK
+                      purpose: CREDIT_DECISION
+                    expect:
+                      effect: block
+                """);
+
+        Run run = Run.of("test", rules.toString(), fixtures.toString());
+
+        assertThat(run.code).isEqualTo(2);
+        assertThat(run.err)
+                .contains("regulus policy test:")
+                .contains("fixtures[1] ('same'): duplicate fixture name, first used at fixtures[0]");
+    }
+
+    @Test
+    void allowsSameFixtureNameAcrossDifferentFilesInADirectory(@TempDir Path dir) throws Exception {
+        Path rules = Files.writeString(dir.resolve("rules.yaml"), RULES);
+        Path cases = Files.createDirectories(dir.resolve("cases"));
+        Files.writeString(cases.resolve("a.yaml"), """
+                fixtures:
+                  - name: same
+                    input:
+                      tenant: acme-uk
+                      jurisdiction: UK
+                      purpose: CUSTOMER_SUPPORT
+                    expect:
+                      effect: allow
+                """);
+        Files.writeString(cases.resolve("b.yaml"), """
+                fixtures:
+                  - name: same
+                    input:
+                      tenant: acme-uk
+                      jurisdiction: UK
+                      purpose: CREDIT_DECISION
+                    expect:
+                      effect: block
+                """);
+
+        Run run = Run.of("test", rules.toString(), cases.toString());
+
+        assertThat(run.code).isZero();
+        assertThat(run.out)
+                .contains("PASS  a.yaml::same")
+                .contains("PASS  b.yaml::same")
+                .contains("2 passed, 0 failed");
+        assertThat(run.err).isEmpty();
+    }
+
+    @Test
     void policyCommandWithoutSubcommandPrintsUsage() {
         Run run = Run.of();
 
