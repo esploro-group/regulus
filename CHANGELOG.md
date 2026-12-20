@@ -140,6 +140,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter's `Decision.from_json()` now raises `TypeError` when `decision` is not a string, when `control`, `code`, `reason`, `clause`, or `message` is neither a string nor `None`, or when `audit` is neither a mapping nor `None` (so `check()` fails closed), and `RegulusClient.health()` now raises `RegulusUnavailableError` (`Could not read health: unexpected response`) when `/v1/health` returns valid JSON that is not an object (#198).
 - `regulus init` now writes messages through picocli's `out`/`err` writers (and `Scaffold.create(req, out, err)`, falling back to `System.out`/`System.err` when called directly) instead of printing directly to global streams (#195).
 - The Python adapter now converts plain context fields (`regulus.purpose_code`,
   `regulus.subject_id`, `regulus.tenant_id`, and `regulus.region`) with the same scalar

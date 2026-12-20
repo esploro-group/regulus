@@ -138,6 +138,17 @@ async def test_health_raises_unavailable_on_an_unreadable_200():
     assert isinstance(exc.value.__cause__, json.JSONDecodeError)
 
 
+@pytest.mark.parametrize("body", [[], "ok", 1, None])
+async def test_health_raises_unavailable_on_a_non_object_json_200(body):
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=json.dumps(body), headers={"content-type": "application/json"})
+    )
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await client.health()
+    assert str(exc.value) == "Could not read health: unexpected response"
+
+
 async def test_health_returns_the_answer():
     answer = {"version": "1.0.0", "profile": "uk-gdpr", "controls": []}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=answer))
@@ -160,6 +171,13 @@ async def test_garbage_is_a_block():
 @pytest.mark.parametrize(("answer", "texts"), [
     ([], None),
     ({}, None),
+    ({"decision": 1}, None),
+    ({"decision": "block", "control": ["x"]}, None),
+    ({"decision": "block", "code": 123}, None),
+    ({"decision": "block", "reason": {"a": 1}}, None),
+    ({"decision": "block", "clause": ["SYSC"]}, None),
+    ({"decision": "block", "message": False}, None),
+    ({"decision": "allow", "audit": "x"}, None),
     ({"decision": "allow", "texts": "xyz"}, ["one", "two", "three"]),
     ({"decision": "allow", "texts": [1, 2]}, ["one", "two"]),
     ({"decision": "allow", "redactions": ["EMAIL"]}, None),

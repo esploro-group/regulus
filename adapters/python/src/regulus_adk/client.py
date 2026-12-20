@@ -104,6 +104,13 @@ class Decision:
         # shapes that would otherwise be silently coerced into plausible-looking data.
         if not isinstance(body, Mapping):
             raise TypeError("a decision must be a JSON object")
+        decision = body["decision"]
+        if not isinstance(decision, str):
+            raise TypeError("decision must be a string")
+        for field_name in ("control", "code", "reason", "clause", "message"):
+            value = body.get(field_name)
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{field_name} must be a string or None")
         texts = body.get("texts")
         if texts is not None and (
             not isinstance(texts, list) or not all(isinstance(t, str) for t in texts)
@@ -116,8 +123,11 @@ class Decision:
                        for k, v in redactions.items())
         ):
             raise TypeError("redactions must be a mapping of string to int")
+        audit = body.get("audit")
+        if audit is not None and not isinstance(audit, Mapping):
+            raise TypeError("audit must be a mapping or None")
         return cls(
-            decision=body["decision"],
+            decision=decision,
             control=body.get("control"),
             code=body.get("code"),
             reason=body.get("reason"),
@@ -125,7 +135,7 @@ class Decision:
             message=body.get("message"),
             texts=list(texts or []),
             redactions=dict(redactions or {}),
-            audit=body.get("audit"),
+            audit=dict(audit) if audit is not None else None,
         )
 
     @classmethod
@@ -181,14 +191,18 @@ class RegulusClient:
         """Returns the control plane's ``/v1/health`` answer.
 
         Raises ``httpx.HTTPError`` if the server cannot be reached or answers with an error
-        status, and ``RegulusUnavailableError`` if it answers 200 with a body that is not JSON.
+        status, and ``RegulusUnavailableError`` if it answers 200 with a body that is not a
+        JSON object.
         """
         r = await self._http.get("/v1/health")
         r.raise_for_status()
         try:
-            return r.json()
+            body = r.json()
         except ValueError as e:
             raise RegulusUnavailableError("Could not read health: unreadable response") from e
+        if not isinstance(body, dict):
+            raise RegulusUnavailableError("Could not read health: unexpected response")
+        return body
 
     async def check(
         self,
