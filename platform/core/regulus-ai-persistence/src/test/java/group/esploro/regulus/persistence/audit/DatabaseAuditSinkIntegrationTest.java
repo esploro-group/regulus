@@ -3,6 +3,7 @@ package group.esploro.regulus.persistence.audit;
 
 import group.esploro.regulus.observability.audit.sink.DatabaseAuditSink;
 import group.esploro.regulus.observability.audit.AuditEvent;
+import group.esploro.regulus.observability.audit.AuditLimits;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.sql.Timestamp;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.List;
@@ -407,6 +409,50 @@ public class DatabaseAuditSinkIntegrationTest {
         );
 
         assertEquals(eventId, rowId);
+    }
+
+    @Test
+    void auditLimitsMatchTheSchemaColumnSizes() {
+        Map<String, Integer> actualColumns = new HashMap<>();
+        jdbcTemplate.query(
+                "SELECT column_name, character_maximum_length " +
+                "FROM information_schema.columns " +
+                "WHERE table_schema = current_schema() AND table_name = 'audit_events'",
+                rs -> {
+                    int length = rs.getInt("character_maximum_length");
+                    actualColumns.put(
+                            rs.getString("column_name"),
+                            rs.wasNull() ? null : length
+                    );
+                }
+        );
+
+        Map<String, Integer> expected = Map.ofEntries(
+                Map.entry("id", AuditLimits.EVENT_ID),
+                Map.entry("correlation_id", AuditLimits.CORRELATION_ID),
+                Map.entry("user_id", AuditLimits.USER_ID),
+                Map.entry("agent_id", AuditLimits.AGENT_ID),
+                Map.entry("model_id", AuditLimits.MODEL_ID),
+                Map.entry("tool_name", AuditLimits.TOOL_NAME),
+                Map.entry("policy_decision", AuditLimits.POLICY_DECISION),
+                Map.entry("lei", AuditLimits.LEI),
+                Map.entry("purpose_code", AuditLimits.PURPOSE_CODE),
+                Map.entry("source_ip", AuditLimits.SOURCE_IP),
+                Map.entry("user_agent", AuditLimits.USER_AGENT)
+        );
+
+        for (Map.Entry<String, Integer> entry : expected.entrySet()) {
+            String column = entry.getKey();
+            assertTrue(
+                    actualColumns.containsKey(column),
+                    "Missing column in audit_events: " + column
+            );
+            assertEquals(
+                    entry.getValue(),
+                    actualColumns.get(column),
+                    "audit_events." + column + " size does not match AuditLimits"
+            );
+        }
     }
 }
 
