@@ -232,6 +232,30 @@ async def test_kill_switch_percent_encodes_unsafe_scope_characters(scope, encode
     assert seen[0]["path"] == f"/v1/kill-switch/{encoded}/activate"
 
 
+@pytest.mark.parametrize(("call", "message"), [
+    (lambda c: c.kill_switch("app:bank"), "Could not read kill switch app:bank: unreadable response"),
+    (lambda c: c.activate_kill_switch("app:bank", "alice", "drill"),
+     "Could not activate kill switch app:bank: unreadable response"),
+    (lambda c: c.request_kill_switch_deactivation("app:bank", "alice", "drill"),
+     "Could not request deactivation of kill switch app:bank: unreadable response"),
+    (lambda c: c.confirm_kill_switch_deactivation("app:bank", "bob"),
+     "Could not confirm deactivation of kill switch app:bank: unreadable response"),
+])
+async def test_kill_switch_raises_unavailable_on_an_unreadable_200(call, message):
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, text="<html>"))
+    async with RegulusClient("http://x", transport=transport) as client:
+        with pytest.raises(RegulusUnavailableError) as exc:
+            await call(client)
+    assert str(exc.value) == message
+    assert isinstance(exc.value.__cause__, json.JSONDecodeError)
+
+
+async def test_kill_switch_error_status_still_raises_http_status_error():
+    async with RegulusClient("http://x", transport=_kill_switch_recorder([], status=503)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            await client.kill_switch("global")
+
+
 async def test_deactivation_and_confirmation_send_the_right_paths_and_bodies():
     seen: list[dict] = []
     async with RegulusClient("http://x", transport=_kill_switch_recorder(seen)) as client:

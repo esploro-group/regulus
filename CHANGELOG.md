@@ -146,6 +146,7 @@ API may change between minor versions.
   `String.valueOf()` spellings that do not match across Python and Java (#178).
 - `regulus audit verify` now names the first broken event (`chainIndex` and reason: index gap, chain-id mismatch, previous-hash mismatch or event-hash mismatch) instead of a bare "chain integrity broken", via the new `HashChainAuditChain.firstFailure()`. An empty or whitespace-only file, or a database with no events, now reports `no events found` and exits 2 instead of reporting `OK (0 events)` (#25).
 - The Python adapter now rejects explicit timeout values that are zero, negative, non-finite, boolean, or non-numeric, matching the existing environment-variable validation (#165).
+- The Python adapter's kill-switch calls now raise `RegulusUnavailableError` naming the action and scope, such as `Could not activate kill switch app:bank: unreadable response`, when the server answers 200 with a body that is not JSON, instead of a bare `json.JSONDecodeError`. HTTP error statuses still raise `httpx.HTTPStatusError` (#182).
 
 - The Python adapter's `RegulusPlugin.after_model_callback()` now calls `_end_invocation()`
   when a `model_output` check returns a `halt` decision (kill switch), matching

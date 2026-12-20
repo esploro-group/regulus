@@ -142,6 +142,14 @@ class Decision:
         )
 
 
+_KILL_SWITCH_ACTIONS = {
+    None: "read",
+    "activate": "activate",
+    "deactivate": "request deactivation of",
+    "confirm": "confirm deactivation of",
+}
+
+
 class RegulusClient:
     """Calls a Regulus control plane. Every failure becomes a ``block`` decision.
 
@@ -270,7 +278,12 @@ class RegulusClient:
         path = f"/v1/kill-switch/{quote(scope, safe=':')}" + (f"/{action}" if action else "")
         r = await self._http.request(method, path, json=body)
         r.raise_for_status()
-        return r.json()
+        try:
+            return r.json()
+        except ValueError as e:
+            raise RegulusUnavailableError(
+                f"Could not {_KILL_SWITCH_ACTIONS[action]} kill switch {scope}: unreadable response"
+            ) from e
 
     async def __aenter__(self) -> "RegulusClient":
         return self
