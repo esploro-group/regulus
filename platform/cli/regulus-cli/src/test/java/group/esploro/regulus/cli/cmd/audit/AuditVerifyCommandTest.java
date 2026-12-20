@@ -12,11 +12,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,9 +86,152 @@ class AuditVerifyCommandTest {
     }
 
     @Test
+    void tamperedChainNamesFirstBrokenEvent(@TempDir Path tmp) throws Exception {
+        HashChainAuditChain chain = new HashChainAuditChain();
+        SealedAuditEvent ev1 = chain.append(event("a"));
+        SealedAuditEvent ev2 = chain.append(event("b"));
+        SealedAuditEvent forged = new SealedAuditEvent(
+                ev2.event(), ev2.chainIndex(), ev2.previousEventHash(),
+                "0".repeat(64), Optional.empty(), ev2.keyId());
+        Path file = writeChain(tmp, List.of(ev1, forged));
+
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+            int code = new CommandLine(new AuditVerifyCommand()).execute(file.toString());
+            assertThat(code).isEqualTo(1);
+            String output = captured.toString(StandardCharsets.UTF_8);
+            assertThat(output).contains("chainIndex=1");
+            assertThat(output).contains("event-hash mismatch");
+        } finally {
+            System.setOut(originalOut);
+        }
+    }
+
+    @Test
+    void emptyAndWhitespaceOnlyFilesReturnTwo(@TempDir Path tmp) throws Exception {
+        Path empty = tmp.resolve("empty.jsonl");
+        Files.writeString(empty, "");
+        Path blanks = tmp.resolve("blanks.jsonl");
+        Files.writeString(blanks, "  \n\t\n\n");
+
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+            assertThat(new CommandLine(new AuditVerifyCommand()).execute(empty.toString())).isEqualTo(2);
+            assertThat(new CommandLine(new AuditVerifyCommand()).execute(blanks.toString())).isEqualTo(2);
+            assertThat(captured.toString(StandardCharsets.UTF_8)).contains("no events found");
+        } finally {
+            System.setOut(originalOut);
+        }
+    }
+
+    @Test
     void missingFileReturnsTwo(@TempDir Path tmp) {
         int code = new CommandLine(new AuditVerifyCommand())
                 .execute(tmp.resolve("nope.jsonl").toString());
         assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void chainsInOneJsonlFileAreVerifiedIndependently(@TempDir Path tmp) throws Exception {
+        HashChainAuditChain a = new HashChainAuditChain("writer-a", null);
+        HashChainAuditChain b = new HashChainAuditChain("writer-b", null);
+        Path file = writeChain(tmp, List.of(
+                a.append(event("a1")), b.append(event("b1")), a.append(event("a2"))));
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(file.toString());
+
+        assertThat(code).isZero();
+    }
+
+    @Test
+    void gapInsideOneChainStillFails(@TempDir Path tmp) throws Exception {
+        HashChainAuditChain a = new HashChainAuditChain("writer-a", null);
+        SealedAuditEvent first = a.append(event("a1"));
+        SealedAuditEvent second = a.append(event("a2"));
+        HashChainAuditChain b = new HashChainAuditChain("writer-b", null);
+        // writer-a's first event is missing, so its chain starts at index 1
+        Path file = writeChain(tmp, List.of(b.append(event("b1")), second));
+        assertThat(first.chainIndex()).isZero();
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(file.toString());
+
+        assertThat(code).isEqualTo(1);
+    }
+
+    @Test
+    void noSourceReturnsTwo() {
+        int code = new CommandLine(new AuditVerifyCommand()).execute();
+        assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void fileAndJdbcUrlTogetherReturnsTwo(@TempDir Path tmp) throws Exception {
+        Path file = writeChain(tmp, List.of(new HashChainAuditChain("writer-a", null).append(event("a"))));
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(
+                file.toString(), "--jdbc-url", "jdbc:postgresql://127.0.0.1:1/regulus");
+
+        assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void chainIdWithoutJdbcUrlReturnsTwo(@TempDir Path tmp) throws Exception {
+        Path file = writeChain(tmp, List.of(new HashChainAuditChain("writer-a", null).append(event("a"))));
+
+        int code = new CommandLine(new AuditVerifyCommand()).execute(
+                file.toString(), "--chain-id", "writer-a");
+
+        assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void dbPasswordFlagWithoutValuePromptsFromStdin() {
+        InputStream originalIn = System.in;
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream promptOut = new ByteArrayOutputStream();
+        try {
+            System.setIn(new ByteArrayInputStream("prompted-secret\n".getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(promptOut, true, StandardCharsets.UTF_8));
+
+            AuditVerifyCommand cmd = new AuditVerifyCommand(Map.of("REGULUS_DB_PASSWORD", "env-secret")::get);
+            new CommandLine(cmd).parseArgs(
+                    "--jdbc-url", "jdbc:postgresql://127.0.0.1:5432/regulus",
+                    "--db-user", "auditor",
+                    "--db-password",
+                    "--chain-id", "writer-a");
+
+            assertThat(cmd.dbPassword).isEqualTo("prompted-secret");
+            assertThat(cmd.chainId).isEqualTo("writer-a");
+            assertThat(cmd.connectionProperties().getProperty("password")).isEqualTo("prompted-secret");
+            assertThat(promptOut.toString(StandardCharsets.UTF_8)).contains("Database password:");
+        } finally {
+            System.setIn(originalIn);
+            System.setOut(originalOut);
+        }
+    }
+
+    @Test
+    void omitsDbPasswordFlagReadsRegulusDbPasswordEnv() {
+        AuditVerifyCommand cmd = new AuditVerifyCommand(Map.of("REGULUS_DB_PASSWORD", "env-secret")::get);
+        new CommandLine(cmd).parseArgs(
+                "--jdbc-url", "jdbc:postgresql://127.0.0.1:5432/regulus",
+                "--db-user", "auditor");
+
+        assertThat(cmd.dbPassword).isNull();
+        assertThat(cmd.connectionProperties().getProperty("password")).isEqualTo("env-secret");
+    }
+
+    @Test
+    void helpRecommendsEnvVarAndWarnsAgainstInlinePassword() {
+        StringWriter help = new StringWriter();
+        new CommandLine(new AuditVerifyCommand()).usage(new PrintWriter(help));
+
+        assertThat(help.toString())
+                .contains("REGULUS_DB_PASSWORD")
+                .contains("do not pass the password inline");
     }
 }
