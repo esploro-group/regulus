@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Callable;
+import java.util.function.Function;
 
 /**
  * {@code regulus audit verify <chain.jsonl>} or
@@ -49,6 +50,16 @@ public final class AuditVerifyCommand implements Callable<Integer> {
 
     private static final String DB_PASSWORD_ENV = "REGULUS_DB_PASSWORD";
 
+    private final Function<String, String> env;
+
+    public AuditVerifyCommand() {
+        this(System::getenv);
+    }
+
+    AuditVerifyCommand(Function<String, String> env) {
+        this.env = env;
+    }
+
     @Parameters(index = "0", arity = "0..1",
             description = "Path to a JSONL audit chain file (one SealedAuditEvent per line).")
     Path chainFile;
@@ -61,7 +72,10 @@ public final class AuditVerifyCommand implements Callable<Integer> {
     String dbUser;
 
     @Option(names = "--db-password",
-            description = "Database password for --jdbc-url. Falls back to REGULUS_DB_PASSWORD.")
+            interactive = true,
+            arity = "0..1",
+            prompt = "Database password: ",
+            description = "Prompt for the database password without echoing it. Prefer REGULUS_DB_PASSWORD for scripts and CI; do not pass the password inline.")
     String dbPassword;
 
     @Option(names = "--chain-id",
@@ -148,15 +162,19 @@ public final class AuditVerifyCommand implements Callable<Integer> {
     }
 
     private Connection openConnection() throws SQLException {
+        return DriverManager.getConnection(jdbcUrl, connectionProperties());
+    }
+
+    Properties connectionProperties() {
         Properties props = new Properties();
         if (dbUser != null && !dbUser.isBlank()) {
             props.setProperty("user", dbUser);
         }
-        String password = dbPassword != null ? dbPassword : System.getenv(DB_PASSWORD_ENV);
+        String password = dbPassword != null ? dbPassword : env.apply(DB_PASSWORD_ENV);
         if (password != null) {
             props.setProperty("password", password);
         }
-        return DriverManager.getConnection(jdbcUrl, props);
+        return props;
     }
 
     private Integer report(Map<String, List<SealedAuditEvent>> chains) {

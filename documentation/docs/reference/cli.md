@@ -110,11 +110,13 @@ no Regulus runtime is required.
   `regulus.ai.observability.audit.integrity.enabled=true`; the Kafka sink
   publishes the same JSON as the record value. Blank lines are ignored.
 - `--jdbc-url <url>` reads the sealed events from `audit_events` (columns
-  added by migration `V003`), ordered by `chain_index`. `--db-user` and
-  `--db-password` are optional; when `--db-password` is omitted the command
-  reads `REGULUS_DB_PASSWORD`. `--chain-id <id>` selects the chain; when the
-  table holds one chain the option can be omitted, when it holds several the
-  command lists the available ids and exits `2`.
+  added by migration `V003`), ordered by `chain_index`. Supply the database
+  password via `REGULUS_DB_PASSWORD` (recommended for scripts and CI) or pass
+  `--db-password` with no value to prompt without echoing; do not pass the
+  password inline on the command line (it leaks into shell history, process
+  listings, and CI logs). `--db-user` is optional. `--chain-id <id>` selects
+  the chain; when the table holds one chain the option can be omitted, when
+  it holds several the command lists the available ids and exits `2`.
 
 **What it checks.** For every chain (lines in one JSONL file are grouped by
 `chainId`): events from different chain ids may not be interleaved in one
@@ -125,8 +127,13 @@ matches the stored `eventHash`.
 ```bash
 regulus audit verify ./prod-audit-2026-05-22.jsonl
 
+# Non-interactive (recommended for scripts and CI; reads REGULUS_DB_PASSWORD):
 regulus audit verify --jdbc-url jdbc:postgresql://db:5432/regulus \
   --db-user regulus_auditor --chain-id regulus-eu-0
+
+# Interactive (prompts for the password without echoing):
+regulus audit verify --jdbc-url jdbc:postgresql://db:5432/regulus \
+  --db-user regulus_auditor --db-password --chain-id regulus-eu-0
 ```
 
 Output on success:
@@ -192,11 +199,14 @@ help, for example `regulus init --help`, `regulus audit verify --help` or
 
 ## Environment variables
 
-The CLI itself has no required env vars. `REGULUS_DB_PASSWORD` is read by
-`regulus audit verify --jdbc-url` when `--db-password` is omitted, so the
-password does not have to appear in shell history. The scaffolded project's
-`application.yaml` references env vars for GRC adapter credentials —
-documented per-adapter in [GRC integration](../governance/grc/index.md).
+The CLI itself has no required env vars. `REGULUS_DB_PASSWORD` is the
+recommended way to supply the database password to
+`regulus audit verify --jdbc-url` in scripts and CI (read whenever
+`--db-password` is omitted); for interactive one-off checks, pass
+`--db-password` with no value to prompt without echoing rather than passing
+the password inline. The scaffolded project's `application.yaml` references
+env vars for GRC adapter credentials — documented per-adapter in
+[GRC integration](../governance/grc/index.md).
 
 ## What the CLI doesn't do
 

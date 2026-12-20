@@ -12,11 +12,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -136,5 +143,52 @@ class AuditVerifyCommandTest {
                 file.toString(), "--chain-id", "writer-a");
 
         assertThat(code).isEqualTo(2);
+    }
+
+    @Test
+    void dbPasswordFlagWithoutValuePromptsFromStdin() {
+        InputStream originalIn = System.in;
+        PrintStream originalOut = System.out;
+        ByteArrayOutputStream promptOut = new ByteArrayOutputStream();
+        try {
+            System.setIn(new ByteArrayInputStream("prompted-secret\n".getBytes(StandardCharsets.UTF_8)));
+            System.setOut(new PrintStream(promptOut, true, StandardCharsets.UTF_8));
+
+            AuditVerifyCommand cmd = new AuditVerifyCommand(Map.of("REGULUS_DB_PASSWORD", "env-secret")::get);
+            new CommandLine(cmd).parseArgs(
+                    "--jdbc-url", "jdbc:postgresql://127.0.0.1:5432/regulus",
+                    "--db-user", "auditor",
+                    "--db-password",
+                    "--chain-id", "writer-a");
+
+            assertThat(cmd.dbPassword).isEqualTo("prompted-secret");
+            assertThat(cmd.chainId).isEqualTo("writer-a");
+            assertThat(cmd.connectionProperties().getProperty("password")).isEqualTo("prompted-secret");
+            assertThat(promptOut.toString(StandardCharsets.UTF_8)).contains("Database password:");
+        } finally {
+            System.setIn(originalIn);
+            System.setOut(originalOut);
+        }
+    }
+
+    @Test
+    void omitsDbPasswordFlagReadsRegulusDbPasswordEnv() {
+        AuditVerifyCommand cmd = new AuditVerifyCommand(Map.of("REGULUS_DB_PASSWORD", "env-secret")::get);
+        new CommandLine(cmd).parseArgs(
+                "--jdbc-url", "jdbc:postgresql://127.0.0.1:5432/regulus",
+                "--db-user", "auditor");
+
+        assertThat(cmd.dbPassword).isNull();
+        assertThat(cmd.connectionProperties().getProperty("password")).isEqualTo("env-secret");
+    }
+
+    @Test
+    void helpRecommendsEnvVarAndWarnsAgainstInlinePassword() {
+        StringWriter help = new StringWriter();
+        new CommandLine(new AuditVerifyCommand()).usage(new PrintWriter(help));
+
+        assertThat(help.toString())
+                .contains("REGULUS_DB_PASSWORD")
+                .contains("do not pass the password inline");
     }
 }

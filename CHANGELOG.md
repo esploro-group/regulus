@@ -93,6 +93,11 @@ API may change between minor versions.
 
 ### Changed
 
+- **`regulus audit verify --db-password` now prompts interactively without echoing.** Passing
+  `--db-password` with no value reads the password from the terminal without echoing (or from
+  stdin when no console is attached) so it does not leak into shell history, process listings
+  or CI logs. `REGULUS_DB_PASSWORD` remains the recommended non-interactive option for scripts
+  and CI (#176).
 - **Unregistered models are now blocked.** A model missing from the registry is refused with code
   `model_unregistered` (fail closed) instead of being allowed at the least restrictive tier; the
   refusal is still written to the audit trail. `#86`.

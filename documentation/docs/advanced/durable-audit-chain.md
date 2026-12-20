@@ -127,18 +127,26 @@ Grant the auditor read-only access and point the CLI at the database. No Regulus
 needed; the CLI only reads `audit_events`.
 
 ```bash
-export REGULUS_DB_PASSWORD='...'
+# Scripts and CI (recommended): read the password from REGULUS_DB_PASSWORD
 regulus audit verify \
   --jdbc-url jdbc:postgresql://db.internal:5432/regulus \
   --db-user regulus_auditor \
   --chain-id regulus-eu-0
 # regulus audit verify: OK (12473 events)
+
+# Interactive one-off check: pass --db-password with no value to prompt without echoing
+regulus audit verify \
+  --jdbc-url jdbc:postgresql://db.internal:5432/regulus \
+  --db-user regulus_auditor \
+  --db-password \
+  --chain-id regulus-eu-0
 ```
 
 - `--chain-id` selects the chain. When the table holds exactly one chain it can be omitted;
   when it holds several, the command prints the available chain ids and exits `2`.
-- `--db-password` is optional when `REGULUS_DB_PASSWORD` is set, which keeps the password out
-  of shell history and process listings.
+- Supply the password with `REGULUS_DB_PASSWORD` (recommended for scripts and CI) or pass
+  `--db-password` with no value to prompt without echoing; do not pass the password inline on
+  the command line, where it appears in shell history, process listings and CI logs.
 - Exit codes: `0` chain verified, `1` chain integrity broken (a mutated, reordered, missing or
   appended event, or a hash/prev-hash mismatch), `2` usage, connection, parse or missing-chain
   error. See the [CLI reference](../reference/cli.md).
