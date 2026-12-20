@@ -62,6 +62,10 @@ public class AuditLogger {
      * tamper-evident wrapper via {@link AuditSink#writeSealed(SealedAuditEvent)}.
      */
     public void log(AuditEvent event) {
+        if (!isValid(event)) {
+            log.warn("Rejecting invalid audit event: eventId={}", event == null ? null : event.eventId());
+            return;
+        }
         SealedAuditEvent sealed = chain.map(c -> c.append(event)).orElse(null);
         for (AuditSink sink : sinks) {
             try {
@@ -133,6 +137,37 @@ public class AuditLogger {
             .outcome(AuditEvent.Outcome.SUCCESS)
             .message(reason)
             .build());
+    }
+
+    private static boolean isValid(AuditEvent event) {
+        return event != null
+            && event.eventId() != null
+            && event.correlationId() != null
+            && event.type() != null
+            && event.timestamp() != null
+            && !tooLong(event.eventId(), AuditLimits.EVENT_ID)
+            && !tooLong(event.correlationId(), AuditLimits.CORRELATION_ID)
+            && !tooLong(event.userId(), AuditLimits.USER_ID)
+            && !tooLong(event.resource(), AuditLimits.TOOL_NAME)
+            && !tooLong(detail(event, "agentId"), AuditLimits.AGENT_ID)
+            && !tooLong(detail(event, "modelId"), AuditLimits.MODEL_ID)
+            && !tooLong(detail(event, "policyDecision"), AuditLimits.POLICY_DECISION)
+            && !tooLong(detail(event, "lei"), AuditLimits.LEI)
+            && !tooLong(detail(event, "purposeCode"), AuditLimits.PURPOSE_CODE)
+            && !tooLong(detail(event, "sourceIp"), AuditLimits.SOURCE_IP)
+            && !tooLong(detail(event, "userAgent"), AuditLimits.USER_AGENT);
+    }
+
+    private static String detail(AuditEvent event, String key) {
+        if (event.details() == null) {
+            return null;
+        }
+        Object value = event.details().get(key);
+        return value == null ? null : value.toString();
+    }
+
+    private static boolean tooLong(String value, int max) {
+        return value != null && value.codePointCount(0, value.length()) > max;
     }
 
     /**

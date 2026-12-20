@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,6 +63,79 @@ class SealedAuditLoggerTest {
         } finally {
             auditLog.detachAppender(appender);
         }
+    }
+
+    @Test
+    void eventMissingCorrelationIdIsRejectedBeforeSealing() {
+        AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+        List<SealedAuditEvent> received = new ArrayList<>();
+        logger.addSink(new AuditLogger.AuditSink() {
+            @Override
+            public void write(AuditEvent event) {
+                throw new AssertionError("sealed events must go through writeSealed");
+            }
+
+            @Override
+            public void writeSealed(SealedAuditEvent sealed) {
+                received.add(sealed);
+            }
+        });
+        AuditEvent invalid = AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId(null)
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message("invalid")
+                .build();
+
+        logger.log(event("before"));
+        logger.log(invalid);
+        logger.log(event("after"));
+
+        assertThat(received).hasSize(2);
+        assertThat(received.get(0).chainIndex()).isZero();
+        assertThat(received.get(1).chainIndex()).isEqualTo(1);
+        assertThat(received.get(1).previousEventHash()).isEqualTo(received.get(0).eventHash());
+    }
+
+    @Test
+    void eventWithOverlongUserAgentIsRejectedBeforeSealing() {
+        AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+        List<SealedAuditEvent> received = new ArrayList<>();
+        logger.addSink(new AuditLogger.AuditSink() {
+            @Override
+            public void write(AuditEvent event) {
+                throw new AssertionError("sealed events must go through writeSealed");
+            }
+
+            @Override
+            public void writeSealed(SealedAuditEvent sealed) {
+                received.add(sealed);
+            }
+        });
+        AuditEvent invalid = AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId("corr-invalid")
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message("invalid")
+                .details(Map.of("userAgent", "x".repeat(AuditLimits.USER_AGENT + 1)))
+                .build();
+
+        logger.log(event("before"));
+        logger.log(invalid);
+        logger.log(event("after"));
+
+        assertThat(received).hasSize(2);
+        assertThat(received.get(0).chainIndex()).isZero();
+        assertThat(received.get(1).chainIndex()).isEqualTo(1);
+        assertThat(received.get(1).previousEventHash()).isEqualTo(received.get(0).eventHash());
     }
 
     private static AuditEvent event(String message) {

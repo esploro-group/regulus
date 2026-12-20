@@ -47,6 +47,7 @@ class AuditLoggerTest {
         void shouldGenerateEventIdIfNotProvided() {
             AuditEvent event = AuditEvent.builder()
                 .type(AuditEvent.EventType.AGENT_INVOCATION)
+                .correlationId("corr-124")
                 .operation("agent.invoke")
                 .build();
 
@@ -152,6 +153,7 @@ class AuditLoggerTest {
 
             AuditEvent event = AuditEvent.builder()
                 .type(AuditEvent.EventType.DATA_ACCESS)
+                .correlationId("corr-125")
                 .operation("data.read")
                 .build();
 
