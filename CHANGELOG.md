@@ -8,6 +8,40 @@ API may change between minor versions.
 
 ### Added
 
+- **Durable audit hash chain in Postgres.** Audit integrity is now persisted and verifiable
+  from storage. `SealedAuditEvent` carries `chainId` and each writer (process or replica)
+  appends its own chain; `HashChainAuditChain` resumes from the last committed `ChainHead`
+  after a restart (`ChainHeadStore`, implemented by `DatabaseAuditSink` from `audit_events`)
+  instead of restarting at genesis and colliding across replicas, and
+  `regulus.ai.observability.audit.integrity.chain-id` makes the chain id stable across
+  restarts. `DatabaseAuditSink.writeSealed` stores the chain identity, position, previous
+  and event hashes, signature columns and the canonical event JSON that was hashed (`id` is
+  now the event's `eventId`), and is scoped by `tenant_id` and `jurisdiction`; migration
+  `V003__audit_events_chain.sql` adds the columns, a unique `(chain_id, chain_index)`
+  constraint, a completeness check and an append-only trigger rejecting `UPDATE` and
+  `DELETE` on `audit_events`. `KafkaAuditSink.writeSealed` publishes the sealed wrapper
+  as the record value, repeats chain fields as headers and keys by `chainId` so a chain
+  stays in one partition. `regulus audit verify` now also accepts `--jdbc-url` /
+  `--db-user` / `--db-password` (`REGULUS_DB_PASSWORD`) / `--chain-id` to verify the
+  chain straight from `audit_events`, and groups JSONL lines by chain id so a file may
+  hold several chains. See `docs/decisions/ADR-015-durable-audit-chain.md` (#31).
+- **A policy language for Regulus guards.** New module `regulus-ai-policy-language` (pure
+  Java, SnakeYAML only) defines a small strict YAML policy format (`apiVersion:
+  regulus.esploro.io/v1`, `kind: PolicySet`, ordered `spec.rules`) whose rules match a call's
+  tenant, jurisdiction, purpose, target (`model`/`tool` by kind and id), identity claims and
+  attributes, and decide `allow`, `block` or `require_confirmation` with a code, reason and
+  cited regulation clause. Conditions accept a value, a list (any-of) or `{absent: true}`;
+  the first matching rule decides and no match allows; unknown keys, duplicate YAML keys,
+  duplicate rule ids and missing required fields fail with the document location. The three
+  built-in guards (`purpose-binding`, `automated-decisions-safeguards`,
+  `vulnerable-customer-handling`) are now shipped rules (`policies/builtin-policy.yaml`) bound
+  to the active profile's clause per mechanism, and `PolicyDecider.fromPolicySet(PolicySet)`
+  evaluates any set against a `PolicyContext` (`PolicyDecision.RequireConfirmation` now
+  carries the clause citation; `PolicyContextBridge` exposes `regulus.principal_type` and
+  `regulus.claims.<name>`). The CLI gains `regulus policy test <rules> <fixtures>` (per-fixture
+  PASS/FAIL, exit 0 pass / 1 fail / 2 invalid input) and the Gradle task
+  `regulusPolicyCompile` validates every declared `policySources` path, failing the build with
+  the file and problem. See `docs/decisions/ADR-014-policy-language.md` (#37).
 - **Reliable GRC evidence delivery.** `regulus-ai-grc-adapters` gains a delivery layer between the
   governance plugin and the adapters: `ReliableEvidenceDelivery` writes each envelope to a durable
   file outbox (`FileEvidenceOutbox`, fsynced temp file + atomic move) before the first attempt and
@@ -59,6 +93,11 @@ API may change between minor versions.
 
 ### Changed
 
+- **`regulus audit verify --db-password` now prompts interactively without echoing.** Passing
+  `--db-password` with no value reads the password from the terminal without echoing (or from
+  stdin when no console is attached) so it does not leak into shell history, process listings
+  or CI logs. `REGULUS_DB_PASSWORD` remains the recommended non-interactive option for scripts
+  and CI (#176).
 - **Unregistered models are now blocked.** A model missing from the registry is refused with code
   `model_unregistered` (fail closed) instead of being allowed at the least restrictive tier; the
   refusal is still written to the audit trail. `#86`.
@@ -74,6 +113,22 @@ API may change between minor versions.
 
 ### Removed
 
+- **Unused persistence audit retention setting.** `regulus.ai.persistence.audit.retention-days`
+  (default 365) never deleted or archived anything, and with `audit_events` now append-only
+  it could not be enforced by deleting rows. The property is removed; the
+  [durable audit chain guide](documentation/docs/advanced/durable-audit-chain.md#retention)
+  describes how to retain and retire audit data by archiving whole chains and treating
+  retention periods as storage partitions (#171).
+- **Built-in guard precedence follows the rule file.** When several built-in guards match one
+  call, the first rule in `policies/builtin-policy.yaml` now decides, not the order of the
+  profile's controls. A call missing its purpose code is therefore blocked with
+  `missing_purpose` even when it is also flagged `vulnerable_customer` under a profile that
+  lists vulnerable-customer handling first; it previously got `require_confirmation` (#37).
+- **Empty pipeline DSL stubs.** `platform/dsl/regulus-ai-dsl-yaml` and
+  `platform/dsl/regulus-ai-dsl-kotlin` declared parsers without an implementation; they are
+  removed from the build, the BOM and the docs, and `documentation/docs/advanced/dsl-configuration.md`
+  is replaced by `advanced/policy-language.md`, which documents the policy language that is
+  actually implemented (#37).
 - **Breaking:** the deprecated `group.esploro.regulus.adk.plugins.PolicyContext` record and
   `PolicyContextBridge.toAdkPlugin(...)`. `PolicyDecider.decide(...)` and `DefaultPolicyEngine`
   now take `group.esploro.regulus.policy.model.PolicyContext`; the target of a call is carried in
@@ -85,6 +140,22 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus audit verify` now names the first broken event (`chainIndex` and reason: index gap, chain-id mismatch, previous-hash mismatch or event-hash mismatch) instead of a bare "chain integrity broken", via the new `HashChainAuditChain.firstFailure()`. An empty or whitespace-only file, or a database with no events, now reports `no events found` and exits 2 instead of reporting `OK (0 events)` (#25).
+- The Python adapter now rejects explicit timeout values that are zero, negative, non-finite, boolean, or non-numeric, matching the existing environment-variable validation (#165).
+
+- The Python adapter's `RegulusPlugin.after_model_callback()` now calls `_end_invocation()`
+  when a `model_output` check returns a `halt` decision (kill switch), matching
+  `before_model_callback` and the Java plugins so the invocation ends instead of continuing to
+  subsequent tools or turns (#163).
+- The Python adapter now treats compact dates, space-separated timestamps and times without
+  seconds in `regulus.identity.expires_at` as expired, matching Java. It sends valid expiries
+  in UTC and preserves up to nine fractional digits in timestamp strings (#160).
+- The Python adapter's `RegulusClient.record()` raises `RegulusUnavailableError` when the control
+  plane answers 200 with a body that is not JSON, such as a proxy error page or a truncated
+  response, instead of letting `json.JSONDecodeError` escape. `health()` does the same for an
+  unreadable 200 answer (#158).
+- Both adapters drop a policy attribute whose name is blank (`regulus.attr.` or
+  `regulus.attr. `) instead of sending an empty or blank attribute name to the server (#152).
 - The Python adapter sends a `bool` policy attribute as `"true"` / `"false"`, as Java does, instead of
   Python's `"True"` / `"False"`. Before, a Python agent that set `vulnerable_customer` or
   `automated_legal_effect` to `True` lost those controls, because the policy engine compares against
