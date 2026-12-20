@@ -83,8 +83,8 @@ public final class PolicySets {
      * Parses a policy file, or every {@code *.yaml} / {@code *.yml} file under a directory
      * (recursively, in path order).
      *
-     * @throws PolicyParseException when the path does not exist, contains no policy files or
-     *                              any file fails validation
+     * @throws PolicyParseException when the path does not exist, contains no policy files,
+     *                              any file fails validation or two files define the same rule id
      */
     public static List<PolicySet> parseAll(Path fileOrDirectory) {
         Objects.requireNonNull(fileOrDirectory, "fileOrDirectory");
@@ -108,8 +108,17 @@ public final class PolicySets {
                     fileOrDirectory + ": no policy files (*.yaml, *.yml) found under this directory");
         }
         List<PolicySet> sets = new ArrayList<>(files.size());
+        Map<String, Path> ruleSources = new LinkedHashMap<>();
         for (Path file : files) {
-            sets.add(parse(file));
+            PolicySet set = parse(file);
+            for (PolicyRule rule : set.rules()) {
+                Path previous = ruleSources.putIfAbsent(rule.id(), file);
+                if (previous != null) {
+                    throw new PolicyParseException("duplicate rule id '" + rule.id() + "' in " + file
+                            + " (first defined in " + previous + ")");
+                }
+            }
+            sets.add(set);
         }
         return sets;
     }

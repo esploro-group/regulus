@@ -424,6 +424,34 @@ class PolicySetsTest {
     }
 
     @Test
+    void parseAllNamesBothFilesOnDuplicateRuleId(@TempDir Path dir) throws Exception {
+        Path first = dir.resolve("a.yaml");
+        Path second = dir.resolve("b.yaml");
+        Files.writeString(first, doc("a").replace("rule-a", "block-crypto"));
+        Files.writeString(second, doc("b").replace("rule-b", "block-crypto"));
+
+        assertThatThrownBy(() -> PolicySets.parseAll(dir))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("duplicate rule id 'block-crypto'")
+                .hasMessageContaining(second.toString())
+                .hasMessageContaining(first.toString());
+    }
+
+    @Test
+    void parseAllNamesBothFilesOnDuplicateRuleIdInNestedDirectories(@TempDir Path dir) throws Exception {
+        Path first = dir.resolve("base.yaml");
+        Path nestedDir = Files.createDirectories(dir.resolve("nested"));
+        Path second = nestedDir.resolve("override.yml");
+        Files.writeString(first, doc("base").replace("rule-base", "shared-rule"));
+        Files.writeString(second, doc("override").replace("rule-override", "shared-rule"));
+
+        assertThatThrownBy(() -> PolicySets.parseAll(dir))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("duplicate rule id 'shared-rule'")
+                .hasMessageContaining("in " + second + " (first defined in " + first + ")");
+    }
+
+    @Test
     void parseFileNamesTheFileOnFailure(@TempDir Path dir) throws Exception {
         Path bad = dir.resolve("bad.yaml");
         Files.writeString(bad, "not: [valid");
