@@ -283,27 +283,44 @@ async def test_kill_switch_methods_raise_on_a_non_2xx_answer(call):
     assert exc.value.response.status_code == 503
 
 
-# Same value list and expected strings as the Java test
-# (RegulusStateTest.floatAttributes), so the two adapters cannot drift apart.
-# Keep both tables identical.
-@pytest.mark.parametrize(("value", "expected"), [
-    (1e20, "1.0E20"),
-    (0.0001, "1.0E-4"),
-    (float("nan"), "NaN"),
-    (float("inf"), "Infinity"),
-    (float("-inf"), "-Infinity"),
-    (1.5, "1.5"),
-    (0.001, "0.001"),            # lower bound of Java's plain notation
-    (1e7, "1.0E7"),             # scientific notation starts here
-    (1000000.0, "1000000.0"),
-    (100.0, "100.0"),
-    (-0.0, "-0.0"),
-    (2.5e-5, "2.5E-5"),
-    (12345678.9, "1.23456789E7"),
-    (-1e20, "-1.0E20"),
-])
+# RegulusStateTest reads the same scalar cases and expected wire values.
+def _parse_scalar(kind: str, raw: str):
+    if kind == "bool":
+        if raw == "true":
+            return True
+        if raw == "false":
+            return False
+        raise ValueError(f"unexpected bool fixture: {raw!r}")
+    if kind == "int":
+        return int(raw)
+    if kind == "float":
+        return float(raw)
+    raise ValueError(f"unexpected scalar fixture type: {kind!r}")
+
+
+def _state_scalars(kind: str | None = None):
+    with Path(__file__).with_name("state-scalars.csv").open(encoding="utf-8", newline="") as cases:
+        return [
+            (_parse_scalar(row["type"], row["value"]), row["expected"])
+            for row in csv.DictReader(cases)
+            if kind is None or row["type"] == kind
+        ]
+
+
+@pytest.mark.parametrize(("value", "expected"), _state_scalars("float"))
 def test_float_attributes_match_javas_double_tostring(value, expected):
     assert rs.read({rs.ATTRIBUTE_PREFIX + "a": value}) == {"attributes": {"a": expected}}
+
+
+@pytest.mark.parametrize(("state_key", "field_name"), [
+    (rs.PURPOSE_CODE, "purpose_code"),
+    (rs.SUBJECT_ID, "subject_id"),
+    (rs.TENANT_ID, "tenant_id"),
+    (rs.REGION, "region"),
+])
+@pytest.mark.parametrize(("value", "expected"), _state_scalars())
+def test_plain_fields_match_java(state_key, field_name, value, expected):
+    assert rs.read({state_key: value}) == {field_name: expected}
 
 
 # RegulusStateTest reads the same inputs and expected wire values.

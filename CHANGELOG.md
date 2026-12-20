@@ -140,6 +140,10 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Python adapter now converts plain context fields (`regulus.purpose_code`,
+  `regulus.subject_id`, `regulus.tenant_id`, and `regulus.region`) with the same scalar
+  formatting as policy attributes (`bool` as `"true"` / `"false"` and `float` via Java's
+  `Double.toString` spelling) instead of `str()`, matching Java's `RegulusState` (#168).
 - Both adapters now drop non-scalar policy attributes (anything other than string, boolean,
   integer, float, or `Decimal` / Java `Number`, such as lists, dicts/maps, and datetimes) with
   a warning naming the key and its type, instead of sending adapter-specific `str()` /

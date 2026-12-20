@@ -70,6 +70,17 @@ def _java_double(value: float) -> str:
     return f"{mantissa}E{int(exponent)}"
 
 
+def _scalar(value: Any) -> str | None:
+    """Converts a scalar value to its Java ``toString()`` spelling, or ``None`` if blank."""
+    if value is None:
+        return None
+    if isinstance(value, bool):  # before anything else: bool is a subclass of int
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return _java_double(value)
+    return _string(value)
+
+
 def _attribute(value: Any, key: str) -> str | None:
     """Converts a policy attribute the way Java does.
 
@@ -81,12 +92,8 @@ def _attribute(value: Any, key: str) -> str | None:
     """
     if value is None:
         return None
-    if isinstance(value, bool):  # before anything else: bool is a subclass of int
-        return "true" if value else "false"
-    if isinstance(value, float):
-        return _java_double(value)
-    if isinstance(value, (str, int, Decimal)):
-        return _string(value)
+    if isinstance(value, (bool, float, str, int, Decimal)):
+        return _scalar(value)
     log.warning("Dropping non-scalar policy attribute '%s' of type %s", key, type(value).__name__)
     return None
 
@@ -137,10 +144,10 @@ def read(state: Mapping[str, Any] | None) -> dict[str, Any]:
     if not state:
         return {}
     ctx: dict[str, Any] = {
-        "purpose_code": _string(state.get(PURPOSE_CODE)),
-        "subject_id": _string(state.get(SUBJECT_ID)),
-        "tenant_id": _string(state.get(TENANT_ID)),
-        "region": _string(state.get(REGION)),
+        "purpose_code": _scalar(state.get(PURPOSE_CODE)),
+        "subject_id": _scalar(state.get(SUBJECT_ID)),
+        "tenant_id": _scalar(state.get(TENANT_ID)),
+        "region": _scalar(state.get(REGION)),
         "identity_expires_at": _instant(state.get(IDENTITY_EXPIRES_AT)),
     }
     attributes: dict[str, str] = {}
