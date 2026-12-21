@@ -15,7 +15,7 @@ LINK = re.compile(
     r"(?:\s+(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?\s*\)"
 )
 REFERENCE = re.compile(
-    r"^ {0,3}\[[^\]]+\]:\s*(?:<(?P<angle>[^<>\n]*)>|(?P<bare>[^\s>]+))"
+    r"^ {0,3}\[(?!\^)[^\]]+\]:\s*(?:<(?P<angle>[^<>\n]*)>|(?P<bare>[^\s>]+))"
 )
 CODE_SPAN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "//")
@@ -42,11 +42,11 @@ def check(root: Path) -> list[str]:
                 continue
             line = CODE_SPAN.sub("", line)
             targets = [
-                match.group("angle") or match.group("bare")
+                match.group("angle") if match.group("angle") is not None else match.group("bare")
                 for match in LINK.finditer(line)
             ]
             targets.extend(
-                match.group("angle") or match.group("bare")
+                match.group("angle") if match.group("angle") is not None else match.group("bare")
                 for match in REFERENCE.finditer(line)
             )
             for target in targets:

@@ -78,6 +78,18 @@ def test_tab_indented_reference_definition_is_ignored(tmp_path):
     assert check(tmp_path) == []
 
 
+def test_footnote_definition_is_ignored(tmp_path):
+    (tmp_path / "guide.md").write_text("[^1]: See the appendix.\n", encoding="utf-8")
+
+    assert check(tmp_path) == []
+
+
+def test_empty_angle_targets_are_ignored(tmp_path):
+    (tmp_path / "guide.md").write_text("[link](<>)\n[ref]: <>\n", encoding="utf-8")
+
+    assert check(tmp_path) == []
+
+
 def test_untracked_directories_are_skipped(tmp_path):
     for directory in (".venv/pkg", "node_modules/x", "build", "site"):
         document = Path(directory) / "README.md"
