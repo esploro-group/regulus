@@ -25,6 +25,19 @@ def test_link_resolution(tmp_path, target, should_resolve):
     assert check(tmp_path) == expected
 
 
+def test_untracked_directories_are_skipped(tmp_path):
+    for directory in (".venv/pkg", "node_modules/x", "build", "site"):
+        document = Path(directory) / "README.md"
+        (tmp_path / document.parent).mkdir(parents=True)
+        (tmp_path / document).write_text("[broken](missing.md)\n", encoding="utf-8")
+
+    document = Path("docs") / "guide.md"
+    (tmp_path / document.parent).mkdir()
+    (tmp_path / document).write_text("[broken](missing.md)\n", encoding="utf-8")
+
+    assert check(tmp_path) == [f"{document}:1: broken relative link -> missing.md"]
+
+
 def test_tilde_fence_ignores_links(tmp_path):
     (tmp_path / "guide.md").write_text(
         "~~~markdown\n[example](related.md)\n~~~\n", encoding="utf-8"

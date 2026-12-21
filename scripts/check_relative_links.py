@@ -12,13 +12,14 @@ from urllib.parse import unquote, urlsplit
 
 LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "//")
+SKIP_DIRS = {"node_modules", "build", "site"}
 
 def check(root: Path) -> list[str]:
     broken = []
     for md in sorted(root.rglob("*.md")):
         rel = md.relative_to(root)
         # documentation/docs is excluded: mkdocs build --strict already validates it.
-        if rel.parts[0] == ".git" or rel.parts[:2] == ("documentation", "docs"):
+        if any(part.startswith(".") or part in SKIP_DIRS for part in rel.parts) or rel.parts[:2] == ("documentation", "docs"):
             continue
         fence_marker = None
         for lineno, line in enumerate(md.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
