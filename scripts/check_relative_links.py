@@ -33,7 +33,11 @@ def check(root: Path) -> list[str]:
                 path_part = unquote(urlsplit(target).path)
                 if not path_part:
                     continue
-                if not (md.parent / path_part).resolve().exists():
+                if path_part.startswith("/"):
+                    destination = root / path_part.lstrip("/")
+                else:
+                    destination = md.parent / path_part
+                if not destination.resolve().exists():
                     broken.append(f"{rel}:{lineno}: broken relative link -> {target}")
     return broken
 
