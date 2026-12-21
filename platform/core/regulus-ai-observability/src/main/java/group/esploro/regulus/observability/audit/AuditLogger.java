@@ -62,8 +62,10 @@ public class AuditLogger {
      * tamper-evident wrapper via {@link AuditSink#writeSealed(SealedAuditEvent)}.
      */
     public void log(AuditEvent event) {
-        if (!isValid(event)) {
-            log.warn("Rejecting invalid audit event: eventId={}", event == null ? null : event.eventId());
+        Optional<String> rejection = rejectionReason(event);
+        if (rejection.isPresent()) {
+            log.error("Rejecting invalid audit event: eventId={}, reason={}",
+                event == null ? null : event.eventId(), rejection.get());
             return;
         }
         SealedAuditEvent sealed = chain.map(c -> c.append(event)).orElse(null);
@@ -139,23 +141,41 @@ public class AuditLogger {
             .build());
     }
 
-    private static boolean isValid(AuditEvent event) {
-        return event != null
-            && event.eventId() != null
-            && event.correlationId() != null
-            && event.type() != null
-            && event.timestamp() != null
-            && !tooLong(event.eventId(), AuditLimits.EVENT_ID)
-            && !tooLong(event.correlationId(), AuditLimits.CORRELATION_ID)
-            && !tooLong(event.userId(), AuditLimits.USER_ID)
-            && !tooLong(event.resource(), AuditLimits.TOOL_NAME)
-            && !tooLong(detail(event, "agentId"), AuditLimits.AGENT_ID)
-            && !tooLong(detail(event, "modelId"), AuditLimits.MODEL_ID)
-            && !tooLong(detail(event, "policyDecision"), AuditLimits.POLICY_DECISION)
-            && !tooLong(detail(event, "lei"), AuditLimits.LEI)
-            && !tooLong(detail(event, "purposeCode"), AuditLimits.PURPOSE_CODE)
-            && !tooLong(detail(event, "sourceIp"), AuditLimits.SOURCE_IP)
-            && !tooLong(detail(event, "userAgent"), AuditLimits.USER_AGENT);
+    private static Optional<String> rejectionReason(AuditEvent event) {
+        if (event == null) {
+            return Optional.of("event is null");
+        }
+        if (event.eventId() == null) {
+            return Optional.of("eventId is missing");
+        }
+        if (event.correlationId() == null) {
+            return Optional.of("correlationId is missing");
+        }
+        if (event.type() == null) {
+            return Optional.of("type is missing");
+        }
+        if (event.timestamp() == null) {
+            return Optional.of("timestamp is missing");
+        }
+        return overLimit("eventId", event.eventId(), AuditLimits.EVENT_ID)
+            .or(() -> overLimit("correlationId", event.correlationId(), AuditLimits.CORRELATION_ID))
+            .or(() -> overLimit("userId", event.userId(), AuditLimits.USER_ID))
+            .or(() -> overLimit("resource", event.resource(), AuditLimits.TOOL_NAME))
+            .or(() -> overLimit("agentId", detail(event, "agentId"), AuditLimits.AGENT_ID))
+            .or(() -> overLimit("modelId", detail(event, "modelId"), AuditLimits.MODEL_ID))
+            .or(() -> overLimit("policyDecision", detail(event, "policyDecision"), AuditLimits.POLICY_DECISION))
+            .or(() -> overLimit("lei", detail(event, "lei"), AuditLimits.LEI))
+            .or(() -> overLimit("purposeCode", detail(event, "purposeCode"), AuditLimits.PURPOSE_CODE))
+            .or(() -> overLimit("sourceIp", detail(event, "sourceIp"), AuditLimits.SOURCE_IP))
+            .or(() -> overLimit("userAgent", detail(event, "userAgent"), AuditLimits.USER_AGENT));
+    }
+
+    private static Optional<String> overLimit(String field, String value, int max) {
+        if (!tooLong(value, max)) {
+            return Optional.empty();
+        }
+        int length = value.codePointCount(0, value.length());
+        return Optional.of(field + " has " + length + " characters, limit is " + max);
     }
 
     private static String detail(AuditEvent event, String key) {

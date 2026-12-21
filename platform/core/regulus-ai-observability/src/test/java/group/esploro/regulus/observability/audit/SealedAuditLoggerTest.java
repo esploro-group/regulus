@@ -1,5 +1,6 @@
 package group.esploro.regulus.observability.audit;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -149,5 +150,38 @@ class SealedAuditLoggerTest {
                 .outcome(AuditEvent.Outcome.SUCCESS)
                 .message(message)
                 .build();
+    }
+
+    @Test
+    void rejectedEventIsLoggedAtErrorNamingTheFailedCheck() {
+        Logger auditLoggerLog = (Logger) LoggerFactory.getLogger(AuditLogger.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        auditLoggerLog.addAppender(appender);
+        try {
+            AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+            AuditEvent invalid = AuditEvent.builder()
+                    .type(AuditEvent.EventType.LLM_CALL)
+                    .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                    .correlationId("corr-invalid")
+                    .userId("u-1")
+                    .operation("llm.call")
+                    .resource("gemini-1.5")
+                    .outcome(AuditEvent.Outcome.SUCCESS)
+                    .message("invalid")
+                    .details(Map.of("userAgent", "x".repeat(AuditLimits.USER_AGENT + 1)))
+                    .build();
+
+            logger.log(invalid);
+
+            assertThat(appender.list).anySatisfy(logged -> {
+                assertThat(logged.getLevel()).isEqualTo(Level.ERROR);
+                assertThat(logged.getFormattedMessage())
+                        .contains("userAgent")
+                        .contains(String.valueOf(AuditLimits.USER_AGENT));
+            });
+        } finally {
+            auditLoggerLog.detachAppender(appender);
+        }
     }
 }
