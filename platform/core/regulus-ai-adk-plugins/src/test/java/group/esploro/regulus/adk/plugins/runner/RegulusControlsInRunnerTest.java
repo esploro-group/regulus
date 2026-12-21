@@ -177,7 +177,9 @@ class RegulusControlsInRunnerTest {
             assertThat(f.auditWhere("code", "pii_redacted")).singleElement().satisfies(e -> {
                 assertThat(e.get("operation")).isEqualTo("decision.model");
                 Map<?, ?> d = (Map<?, ?>) e.get("details");
-                assertThat((Map<?, ?>) d.get("redactions")).containsEntry("NINO", 1).containsEntry("EMAIL", 1);
+                @SuppressWarnings("unchecked")
+                Map<String, Object> redactions = (Map<String, Object>) d.get("redactions");
+                assertThat(redactions).containsEntry("NINO", 1).containsEntry("EMAIL", 1);
             });
             assertThat(f.auditMaps.toString()).as("audit records counts, never the PII")
                     .doesNotContain("AB123456C").doesNotContain("jo@example.com");
