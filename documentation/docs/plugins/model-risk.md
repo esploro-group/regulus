@@ -111,6 +111,11 @@ regulus:
 
 - **The classification decision itself.** You decide; we enforce.
 - **Validation activity.** External process; we audit-link.
+
+  Related: if the model is one you fine-tuned on regulation text,
+  [regllm](https://github.com/esploro-group/regllm) can build its test set and score its answers
+  on citations and Yes/No verdicts, the same way on every fine-tuning service. That score is one
+  input to validation, not a validation: it does not show the model is right about the law.
 - **EU AI Act conformity assessment for high-risk providers.** That's a
   provider obligation, not a deployer one.
 
