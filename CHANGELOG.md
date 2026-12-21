@@ -91,6 +91,7 @@ API may change between minor versions.
   (`spring.config.import=configtree:`). The secret properties and the three supported sources
   (mounted files, environment variables, a Spring Cloud secret manager) are listed under
   [Secrets](documentation/docs/reference/configuration.md#secrets) (#66).
+- A runnable `examples/audit-chain/` with a valid hash-chained audit trail and a tampered copy, so `regulus audit verify` can be tried without writing Java; a test checks both files and the example is linked from the CLI reference (#30).
 
 ### Changed
 
