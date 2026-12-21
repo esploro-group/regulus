@@ -1,4 +1,4 @@
-"""Regression tests for the base directory of Markdown links."""
+"""Regression tests for the base directory of Markdown links and code spans."""
 from pathlib import Path
 
 import pytest
@@ -63,3 +63,27 @@ def test_different_fence_marker_does_not_close_block(tmp_path, outer, inner):
     )
 
     assert check(tmp_path) == ["guide.md:5: broken relative link -> missing.md"]
+
+
+def test_inline_code_span_ignores_markdown_link(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "Use `[text](path/to/page.md)` here.\n", encoding="utf-8"
+    )
+
+    assert check(tmp_path) == []
+
+
+def test_real_link_beside_inline_code_is_checked(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "`[text](example.md)` then [actual](missing.md)\n", encoding="utf-8"
+    )
+
+    assert check(tmp_path) == ["guide.md:1: broken relative link -> missing.md"]
+
+
+def test_double_backtick_code_span_ignores_single_backtick(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "`` a ` [x](missing.md) ``\n", encoding="utf-8"
+    )
+
+    assert check(tmp_path) == []
