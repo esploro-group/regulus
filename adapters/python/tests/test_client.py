@@ -219,10 +219,24 @@ async def test_an_unreadable_check_answer_fails_closed(answer, texts):
     assert not d.allowed and d.code == "control_plane_unreachable"
 
 
-async def test_an_unknown_decision_is_not_allowed():
+@pytest.mark.parametrize("answer", [
+    {"decision": "permit"},
+    {"decision": "ALLOW"},
+    {"decision": ""},
+])
+async def test_an_unknown_decision_fails_closed(answer):
     client = RegulusClient("http://x", transport=httpx.MockTransport(
-        lambda r: httpx.Response(200, json={"decision": "ALLOW"})))
-    assert not (await client.check("model", {})).allowed
+        lambda r: httpx.Response(200, json=answer)))
+    d = await client.check("model", {})
+    assert not d.allowed and d.code == "control_plane_unreachable"
+
+
+@pytest.mark.parametrize("decision", ["allow", "block", "require_confirmation", "halt"])
+async def test_valid_decisions_round_trip(decision):
+    client = RegulusClient("http://x", transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"decision": decision})))
+    d = await client.check("model", {})
+    assert d.decision == decision
 
 
 def test_refusals_have_the_java_tool_result_shape():

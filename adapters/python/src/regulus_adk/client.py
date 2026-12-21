@@ -18,6 +18,7 @@ DEFAULT_URL = "http://127.0.0.1:8787"
 DEFAULT_TIMEOUT = 5.0
 ADAPTER_CONTROL = "regulus-adapter"
 UNREACHABLE = "control_plane_unreachable"
+DECISIONS = ("allow", "block", "require_confirmation", "halt")
 
 
 
@@ -137,6 +138,8 @@ class Decision:
         decision = body["decision"]
         if not isinstance(decision, str):
             raise TypeError("decision must be a string")
+        if decision not in DECISIONS:
+            raise ValueError(f"unknown decision {decision!r}")
         for field_name in ("control", "code", "reason", "clause", "message"):
             value = body.get(field_name)
             if value is not None and not isinstance(value, str):
