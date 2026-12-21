@@ -2,15 +2,16 @@
 """Fail if a relative Markdown link outside documentation/docs points to a missing path.
 
 External URLs, mailto: links and pure #anchors are skipped. Links inside
-backtick or tilde fenced code blocks are ignored, so template examples
-(e.g. `related.md` in docs/project-conventions.md) never fail the check.
+backtick or tilde fenced code blocks and inline code spans are ignored, so
+template examples never fail the check.
 """
 import re
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^\s)>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+CODE_SPAN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "//")
 SKIP_DIRS = {"node_modules", "build", "site"}
 
@@ -33,7 +34,7 @@ def check(root: Path) -> list[str]:
                 continue
             if fence_marker is not None:
                 continue
-            for target in LINK.findall(line):
+            for target in LINK.findall(CODE_SPAN.sub("", line)):
                 if target.startswith(SKIP_PREFIXES):
                     continue
                 path_part = unquote(urlsplit(target).path)
