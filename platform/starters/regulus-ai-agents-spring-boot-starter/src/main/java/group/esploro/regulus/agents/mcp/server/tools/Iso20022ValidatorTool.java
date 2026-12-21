@@ -165,8 +165,10 @@ public class Iso20022ValidatorTool implements ToolHandler {
             }
         }
 
-        // Extract and validate BICs
+        // Extract and validate BICs. Older message versions (such as pain.001.001.03)
+        // carry them in <BIC>; version 04 onward (pacs.008, pain.001) use <BICFI>.
         List<String> bics = extractPattern(message, "<BIC>([^<]+)</BIC>");
+        bics.addAll(extractPattern(message, "<BICFI>([^<]+)</BICFI>"));
         for (String bic : bics) {
             if (!BIC_PATTERN.matcher(bic.trim()).matches()) {
                 issues.add(new ValidationIssue("ERROR", "INVALID_BIC",
