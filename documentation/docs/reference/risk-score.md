@@ -43,6 +43,7 @@ Everything below is read from that class.
 
 Country codes, the currency and `SWIFT` are matched case-insensitively. Missing required
 arguments, a malformed argument or an unsupported currency return a tool error instead of a score.
+A negative `amount` is rejected with a tool error (`amount must not be negative`).
 
 ## Currency conversion
 
