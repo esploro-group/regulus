@@ -34,6 +34,16 @@ def _resolve_base_url(base_url: str | None) -> str:
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ValueError(f"{source} must be an http:// or https:// URL, got {raw!r}")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(
+            f"{source} must be an http:// or https:// URL with a valid port (1-65535), got {raw!r}"
+        ) from exc
+    if port == 0:
+        raise ValueError(
+            f"{source} must be an http:// or https:// URL with a valid port (1-65535), got {raw!r}"
+        )
     return url
 
 
