@@ -16,6 +16,7 @@ API may change between minor versions.
   `V004__create_audit_dead_letters.sql`, storing only identifiers, the failed check
   (`error_class`, `error_message`) and `event_hash`, the SHA-256 of the canonical event
   JSON, never the event contents (#46).
+- `regulus-server serve --kill-switch-store <file>` keeps kill-switch state in a JSON file (`FileKillSwitchStore`, written atomically), so an active switch and a pending deactivation request survive a restart and lifting the switch still needs a second operator. An unreadable store stops the server from starting; the start-up line names the store, and the server warns when the state is in memory only (#256).
 - The privacy plugin now redacts PII in tool results before they go back to the model: every string value in a `functionResponse` part, nested maps and lists included, with the same token numbering as the text parts and the counts on the same `decision.model` audit event. Function-call arguments are left alone. The Python adapter does the same through `POST /v1/check` (#94).
 
 - Kill-switch scopes are validated client-side before any request is sent: `global` or `app:`/`tenant:`/`agent:` with a non-blank name, with a `ValueError` naming the accepted forms instead of a confusing 404/400 from the server (#187).
@@ -156,6 +157,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- iso20022_validate checks BICs in <BICFI> elements, so current pacs.008 and pain.001 messages no longer skip BIC validation (#249).
 - scripts/check_relative_links.py checks links with single-quoted or parenthesised titles and reference-style link definitions (#233).
 - risk_score rejects a negative amount instead of scoring it as low risk (#250).
 - The relative-link checker no longer reports Markdown links written inside inline code as broken (#244).

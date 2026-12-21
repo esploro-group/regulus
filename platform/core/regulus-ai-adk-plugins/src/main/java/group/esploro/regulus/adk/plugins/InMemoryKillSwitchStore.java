@@ -4,7 +4,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Process-local kill-switch state. Suitable for development and tests; real
- * deployments substitute a persistent store via {@link RegulusKillSwitchPlugin#withStore}.
+ * deployments substitute a persistent store via {@link RegulusKillSwitchPlugin#withStore},
+ * for example {@link FileKillSwitchStore}.
  */
 public final class InMemoryKillSwitchStore implements KillSwitchStore {
 

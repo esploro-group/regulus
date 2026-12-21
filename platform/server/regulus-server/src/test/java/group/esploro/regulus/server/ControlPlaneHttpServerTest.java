@@ -1,11 +1,14 @@
 package group.esploro.regulus.server;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
+import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
 import group.esploro.regulus.compliance.ComplianceProfiles;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
@@ -13,6 +16,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -116,6 +120,42 @@ class ControlPlaneHttpServerTest {
         assertThat(json(send("POST", "/v1/kill-switch/tenant:acme/confirm", Map.of("operator", "bob"), TOKEN)))
                 .containsEntry("active", false);
         assertThat(check(Map.of("phase", "run", "context", CONTEXT))).containsEntry("decision", "allow");
+    }
+
+    @Test
+    void anActiveKillSwitchSurvivesARestartWithAFileStore(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("kill-switch.json");
+        restartWith(file);
+        assertThat(json(send("GET", "/v1/kill-switch/desk", null, TOKEN))).containsEntry("active", false);
+        assertThat(json(send("POST", "/v1/kill-switch/desk/activate",
+                Map.of("operator", "alice", "reason", "incident"), TOKEN))).containsEntry("active", true);
+
+        restartWith(file);
+        assertThat(json(send("GET", "/v1/kill-switch/desk", null, TOKEN))).containsEntry("active", true);
+        assertThat(json(send("POST", "/v1/kill-switch/desk/deactivate", Map.of("operator", "alice"), TOKEN)))
+                .containsEntry("active", true).containsEntry("pending_confirmation", true);
+
+        restartWith(file);
+        assertThat(json(send("GET", "/v1/kill-switch/desk", null, TOKEN)))
+                .as("a pending request does not lift the switch").containsEntry("active", true);
+        assertThat(send("POST", "/v1/kill-switch/desk/confirm", Map.of("operator", "alice"), TOKEN).statusCode())
+                .as("the requester is remembered across the restart").isEqualTo(409);
+        assertThat(json(send("POST", "/v1/kill-switch/desk/confirm", Map.of("operator", "bob"), TOKEN)))
+                .containsEntry("active", false);
+
+        restartWith(file);
+        assertThat(json(send("GET", "/v1/kill-switch/desk", null, TOKEN))).containsEntry("active", false);
+    }
+
+    /** Stops the running server and starts a new one over a fresh store opened from {@code file}. */
+    private void restartWith(Path file) throws Exception {
+        server.close();
+        RegulusPlugins plugins = RegulusPlugins.builder(ComplianceProfiles.byId("uk-gdpr"))
+                .auditSink(audit::add)
+                .killSwitch(RegulusKillSwitchPlugin.withStore(FileKillSwitchStore.open(file)))
+                .build();
+        server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
+        server.start();
     }
 
     @Test

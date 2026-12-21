@@ -151,4 +151,54 @@ class Iso20022ValidatorToolTest {
 
         assertThat(validation.get("valid")).isEqualTo(false);
     }
+
+    private Map<?, ?> validateBicMessage(String messageType, String element, String bic) {
+        String message = """
+        <Document><FIToFICstmrCdtTrf>
+          <GrpHdr><MsgId>1</MsgId></GrpHdr>
+          <CdtTrfTxInf><DbtrAgt><FinInstnId><%1$s>%2$s</%1$s></FinInstnId></DbtrAgt></CdtTrfTxInf>
+        </FIToFICstmrCdtTrf></Document>
+        """.formatted(element, bic);
+
+        ToolResult result = tool.handle(Map.of(
+                "message", message,
+                "messageType", messageType
+        ));
+
+        assertThat(result.isError()).isFalse();
+        return (Map<?, ?>) result.content().getFirst().data();
+    }
+
+    private static boolean hasIssue(Map<?, ?> validation, String code) {
+        return ((java.util.List<?>) validation.get("issues")).stream()
+                .anyMatch(issue -> issue.toString().contains(code));
+    }
+
+    @Test
+    void rejectsMalformedBicfi() {
+        var validation = validateBicMessage("pacs.008", "BICFI", "not-a-bic");
+
+        assertThat(validation.get("valid")).isEqualTo(false);
+        assertThat(hasIssue(validation, "INVALID_BIC")).isTrue();
+        assertThat(((Map<?, ?>) validation.get("metadata")).get("bicsFound")).isEqualTo(1);
+    }
+
+    @Test
+    void countsWellFormedBicfi() {
+        var validation = validateBicMessage("pacs.008", "BICFI", "DEUTDEFF");
+
+        assertThat(hasIssue(validation, "INVALID_BIC")).isFalse();
+        assertThat(((Map<?, ?>) validation.get("metadata")).get("bicsFound")).isEqualTo(1);
+    }
+
+    @Test
+    void stillChecksLegacyBicElement() {
+        var invalid = validateBicMessage("pacs.008", "BIC", "not-a-bic");
+        assertThat(invalid.get("valid")).isEqualTo(false);
+        assertThat(hasIssue(invalid, "INVALID_BIC")).isTrue();
+
+        var valid = validateBicMessage("pacs.008", "BIC", "DEUTDEFF");
+        assertThat(hasIssue(valid, "INVALID_BIC")).isFalse();
+        assertThat(((Map<?, ?>) valid.get("metadata")).get("bicsFound")).isEqualTo(1);
+    }
 }

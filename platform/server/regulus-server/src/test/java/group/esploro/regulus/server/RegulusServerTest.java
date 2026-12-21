@@ -1,6 +1,9 @@
 package group.esploro.regulus.server;
 
+import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
+import group.esploro.regulus.adk.plugins.InMemoryKillSwitchStore;
 import group.esploro.regulus.adk.plugins.ModelRegistry;
+import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin.Tier;
 import group.esploro.regulus.server.RegulusServer.Serve;
 import group.esploro.regulus.server.RegulusServer.Serve.LoadedModel;
@@ -11,6 +14,7 @@ import picocli.CommandLine;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -113,5 +117,51 @@ class RegulusServerTest {
                 }
                 """.formatted(modelId));
         return file;
+    }
+
+    @Test
+    void killSwitchStoreFlagSelectsTheFileStore(@TempDir Path tempDir) {
+        Path file = tempDir.resolve("ks.json");
+        Serve serve = new Serve();
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr", "--kill-switch-store", file.toString());
+
+        RegulusKillSwitchPlugin plugin = Serve.killSwitch(serve.noKillSwitch, serve.killSwitchStore);
+        assertThat(plugin.store()).isInstanceOf(FileKillSwitchStore.class);
+        assertThat(plugin.isDualControl()).isTrue();
+        assertThat(Serve.describeKillSwitch(plugin)).isEqualTo("file " + file.toAbsolutePath());
+        assertThat(file).exists();
+    }
+
+    @Test
+    void withoutAStoreTheKillSwitchIsInMemoryAndSaysSo() {
+        RegulusKillSwitchPlugin plugin = Serve.killSwitch(false, null);
+        assertThat(plugin.store()).isInstanceOf(InMemoryKillSwitchStore.class);
+        assertThat(Serve.describeKillSwitch(plugin)).isEqualTo("in-memory");
+        assertThat(Serve.IN_MEMORY_WARNING).contains("--kill-switch-store");
+        assertThat(Serve.killSwitch(true, null)).isNull();
+        assertThat(Serve.describeKillSwitch(null)).isEqualTo("off");
+    }
+
+    @Test
+    void noKillSwitchAndAStoreCannotBeCombined(@TempDir Path tempDir) {
+        assertThatThrownBy(() -> Serve.killSwitch(true, tempDir.resolve("ks.json")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cannot be used together");
+    }
+
+    @Test
+    void unreadableKillSwitchStoreStopsStartup(@TempDir Path tempDir) throws IOException {
+        Path broken = tempDir.resolve("broken-ks.json");
+        Files.writeString(broken, "{\"version\":1,\"scopes\":");
+        assertThatThrownBy(() -> Serve.killSwitch(false, broken)).isInstanceOf(UncheckedIOException.class);
+
+        StringWriter err = new StringWriter();
+        int exit = new CommandLine(new RegulusServer())
+                .setErr(new PrintWriter(err))
+                .execute("serve", "--profiles", "uk-gdpr", "--port", "0", "--audit-stdout",
+                        "--kill-switch-store", broken.toString());
+
+        assertThat(exit).isEqualTo(2);
+        assertThat(err.toString()).contains("broken-ks.json", "Cannot read kill-switch store");
     }
 }
