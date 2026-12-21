@@ -49,6 +49,21 @@ def _validate_timeout(value: object, *, name: str, display_value: object | None 
     return value
 
 
+def _validate_scope(scope: object) -> str:
+    """Validate a kill-switch scope before any request is sent."""
+    accepted = '"global", "app:<app_name>", "tenant:<tenant_id>", "agent:<agent_name>"'
+    if not isinstance(scope, str):
+        raise ValueError(f"invalid kill-switch scope {scope!r}; accepted forms: {accepted}")
+    if scope.strip() != scope:
+        raise ValueError(f"invalid kill-switch scope {scope!r}; accepted forms: {accepted}")
+    if scope == "global":
+        return scope
+    prefix, sep, target = scope.partition(":")
+    if sep and prefix in ("app", "tenant", "agent") and target.strip():
+        return scope
+    raise ValueError(f"invalid kill-switch scope {scope!r}; accepted forms: {accepted}")
+
+
 def _resolve_timeout(timeout: float | int | None) -> float | int:
     """Resolve the per-request timeout, reading ``$REGULUS_SERVER_TIMEOUT`` when unset.
 
@@ -309,6 +324,7 @@ class RegulusClient:
 
     async def _kill_switch(self, method: str, scope: str, action: str | None,
                            body: dict[str, Any] | None) -> dict[str, Any]:
+        _validate_scope(scope)
         path = f"/v1/kill-switch/{quote(scope, safe=':')}" + (f"/{action}" if action else "")
         r = await self._http.request(method, path, json=body)
         r.raise_for_status()
