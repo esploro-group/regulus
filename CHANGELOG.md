@@ -95,6 +95,7 @@ API may change between minor versions.
 
 ### Changed
 
+- `regulus-ai-observability` no longer leaks Spring Boot, Actuator and AOP to consumers as `api` dependencies; they are now `implementation` details, so a plain Google ADK app using only the audit and tiering pieces stays framework-free (#88).
 - **`regulus audit verify --db-password` now prompts interactively without echoing.** Passing
   `--db-password` with no value reads the password from the terminal without echoing (or from
   stdin when no console is attached) so it does not leak into shell history, process listings
