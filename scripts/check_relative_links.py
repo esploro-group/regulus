@@ -10,7 +10,13 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^\s)>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+LINK = re.compile(
+    r"!?\[[^\]]*\]\(\s*(?:<(?P<angle>[^<>\n]*)>|(?P<bare>[^\s)]+))"
+    r"(?:\s+(?:\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?\s*\)"
+)
+REFERENCE = re.compile(
+    r"^ {0,3}\[[^\]]+\]:\s*(?:<(?P<angle>[^<>\n]*)>|(?P<bare>[^\s>]+))"
+)
 CODE_SPAN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "//")
 SKIP_DIRS = {"node_modules", "build", "site"}
@@ -34,7 +40,16 @@ def check(root: Path) -> list[str]:
                 continue
             if fence_marker is not None:
                 continue
-            for target in LINK.findall(CODE_SPAN.sub("", line)):
+            line = CODE_SPAN.sub("", line)
+            targets = [
+                match.group("angle") or match.group("bare")
+                for match in LINK.finditer(line)
+            ]
+            targets.extend(
+                match.group("angle") or match.group("bare")
+                for match in REFERENCE.finditer(line)
+            )
+            for target in targets:
                 if target.startswith(SKIP_PREFIXES):
                     continue
                 path_part = unquote(urlsplit(target).path)

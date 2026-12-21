@@ -146,6 +146,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- scripts/check_relative_links.py checks links with single-quoted or parenthesised titles and reference-style link definitions (#233).
 - The relative-link checker no longer reports Markdown links written inside inline code as broken (#244).
 - The Java adapter reads an identity expiry stored as a ZonedDateTime or OffsetDateTime as that instant instead of treating it as expired, matching the Python adapter (#242).
 - The Python adapter's `RegulusClient` rejects a base URL with a non-numeric or out-of-range port when it is created, naming `base_url` or `REGULUS_SERVER_URL`, instead of failing later (#239).

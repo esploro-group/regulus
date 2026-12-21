@@ -25,6 +25,59 @@ def test_link_resolution(tmp_path, target, should_resolve):
     assert check(tmp_path) == expected
 
 
+@pytest.mark.parametrize("title", ['"Title"', "'Title'", '(Title)'])
+def test_link_title_forms_are_checked(tmp_path, title):
+    (tmp_path / "guide.md").write_text(f"[link](missing.md {title})\n", encoding="utf-8")
+
+    assert check(tmp_path) == ["guide.md:1: broken relative link -> missing.md"]
+
+
+@pytest.mark.parametrize("title", ['"A \\"quoted\\" title"', "'It\\'s a title'"])
+def test_link_title_escapes_are_checked(tmp_path, title):
+    (tmp_path / "guide.md").write_text(f"[link](missing.md {title})\n", encoding="utf-8")
+
+    assert check(tmp_path) == ["guide.md:1: broken relative link -> missing.md"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["[link](<missing file.md>)\n", "[ref]: <missing file.md>\n"],
+)
+def test_angle_targets_with_spaces_are_checked(tmp_path, line):
+    (tmp_path / "guide.md").write_text(line, encoding="utf-8")
+
+    assert check(tmp_path) == ["guide.md:1: broken relative link -> missing file.md"]
+
+
+def test_reference_definition_is_checked(tmp_path):
+    (tmp_path / "guide.md").write_text("[link][ref]\n\n[ref]: missing.md\n", encoding="utf-8")
+
+    assert check(tmp_path) == ["guide.md:3: broken relative link -> missing.md"]
+
+
+def test_reference_definition_external_and_existing_targets_are_skipped(tmp_path):
+    (tmp_path / "README.md").touch()
+    (tmp_path / "guide.md").write_text(
+        "[ref]: https://example.com\n[local]: README.md\n", encoding="utf-8"
+    )
+
+    assert check(tmp_path) == []
+
+
+def test_reference_definition_inside_fence_is_ignored(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "```markdown\n[ref]: missing.md\n```\n", encoding="utf-8"
+    )
+
+    assert check(tmp_path) == []
+
+
+def test_tab_indented_reference_definition_is_ignored(tmp_path):
+    (tmp_path / "guide.md").write_text("\t[ref]: missing.md\n", encoding="utf-8")
+
+    assert check(tmp_path) == []
+
+
 def test_untracked_directories_are_skipped(tmp_path):
     for directory in (".venv/pkg", "node_modules/x", "build", "site"):
         document = Path(directory) / "README.md"
