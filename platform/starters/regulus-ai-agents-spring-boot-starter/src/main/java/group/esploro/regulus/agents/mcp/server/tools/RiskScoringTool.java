@@ -108,6 +108,11 @@ public class RiskScoringTool implements ToolHandler {
             return ToolResult.error("transactionId, amount, and currency are required");
         }
 
+        double amount = amountNum.doubleValue();
+        if (amount < 0) {
+            return ToolResult.error("amount must not be negative");
+        }
+
         String code = currency.toUpperCase(Locale.ROOT);
         Double rate = GBP_RATES.get(code);
         if (rate == null) {
@@ -120,7 +125,6 @@ public class RiskScoringTool implements ToolHandler {
                 String.join(", ", new TreeSet<>(GBP_RATES.keySet())));
         }
 
-        double amount = amountNum.doubleValue();
         String senderCountry = args.string("senderCountry", "GB");
         String receiverCountry = args.string("receiverCountry", "GB");
         String paymentType = args.string("paymentType", "UNKNOWN");

@@ -147,11 +147,13 @@ API may change between minor versions.
 ### Fixed
 
 - scripts/check_relative_links.py checks links with single-quoted or parenthesised titles and reference-style link definitions (#233).
+- risk_score rejects a negative amount instead of scoring it as low risk (#250).
 - The relative-link checker no longer reports Markdown links written inside inline code as broken (#244).
 - The Java adapter reads an identity expiry stored as a ZonedDateTime or OffsetDateTime as that instant instead of treating it as expired, matching the Python adapter (#242).
 - The Python adapter's `RegulusClient` rejects a base URL with a non-numeric or out-of-range port when it is created, naming `base_url` or `REGULUS_SERVER_URL`, instead of failing later (#239).
 - scripts/check_relative_links.py skips hidden folders such as .venv, and node_modules and build output, so it passes locally after the Python adapter quickstart (#232).
 - Python adapter: an unknown decision value from the server fails closed as control_plane_unreachable instead of a refusal with no control or code (#234).
+- The Spring filter and ADK plugin now check the country-specific length and checksum before redacting an IBAN. Words after the IBAN are kept (#53).
 - The policy language now rejects unquoted YAML 1.1 booleans and numbers in identifier fields (`tenant`, `jurisdiction`, `purpose`, `target.kind`, `target.id`, claim values) with a message naming the location and the exact spelling, e.g. `rules[0].when.jurisdiction: NO was read as a boolean; quote it ("NO")`. `jurisdiction: NO` no longer silently becomes `false` (and `[SE, NO]` no longer becomes `[SE, false]`). Attributes still accept `true`/`false` but reject other YAML boolean spellings (`yes`, `no`, `on`, `off`) and numbers with a leading zero (`010`). Attribute numbers are canonicalised to the adapters' spelling (`1.50` / `1e3` / `+5` / `1_000` become `1.5` / `1000.0` / `5` / `1000`) so policy values keep matching (#172).
 - check_relative_links.py skips links inside ~~~ fenced code blocks, not only backtick fences (#213).
 - check_relative_links.py resolves links that start with / against the repository root, not the filesystem root (#212).

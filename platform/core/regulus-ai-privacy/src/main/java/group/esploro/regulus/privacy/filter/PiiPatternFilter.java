@@ -1,5 +1,6 @@
 package group.esploro.regulus.privacy.filter;
 
+import group.esploro.regulus.privacy.Iban;
 import group.esploro.regulus.privacy.model.RedactionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,6 +94,15 @@ public class PiiPatternFilter implements PrivacyFilter {
 
     private List<PiiPattern> buildDefaultPatterns() {
         return List.of(
+            // Match the whole IBAN before a numeric part can be mistaken for a card or account number.
+            new PiiPattern(
+                "iban",
+                "BANK_ACCOUNT",
+                Iban.CANDIDATE,
+                "[IBAN:redacted]",
+                Iban::isValid
+            ),
+
             // UK National Insurance Number
             new PiiPattern(
                 "uk-nino",
@@ -160,15 +170,6 @@ public class PiiPatternFilter implements PrivacyFilter {
                 "DATE_OF_BIRTH",
                 Pattern.compile("\\b(?:0?[1-9]|[12]\\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\\d{2}\\b"),
                 "[DOB:**/**/****]"
-            ),
-
-            // IBAN (International Bank Account Number): compact and ISO 13616-1
-            // paper format (groups of four with a final 1-4 group).
-            new PiiPattern(
-                "iban",
-                "BANK_ACCOUNT",
-                Pattern.compile("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]{4}){2,} ?[A-Z0-9]{1,4}\\b", Pattern.CASE_INSENSITIVE),
-                "[IBAN:redacted]"
             ),
 
             // BIC/SWIFT Code

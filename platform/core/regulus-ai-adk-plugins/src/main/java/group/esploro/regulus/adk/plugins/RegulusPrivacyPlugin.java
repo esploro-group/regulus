@@ -6,6 +6,7 @@ import com.google.adk.models.LlmResponse;
 import com.google.adk.plugins.BasePlugin;
 import com.google.genai.types.Content;
 import com.google.genai.types.Part;
+import group.esploro.regulus.privacy.Iban;
 import io.reactivex.rxjava3.core.Maybe;
 
 import java.util.ArrayList;
@@ -159,6 +160,7 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
 
         public Builder builtin(BuiltInPattern p) {
             Predicate<String> validator = switch (p) {
+                case IBAN -> Iban::isValid;
                 case NHS_NUMBER -> NhsNumber::isValid;
                 case BIC -> Bic::isValid;
                 case UK_ACCOUNT_NUMBER -> UkAccountNumber::isValid;

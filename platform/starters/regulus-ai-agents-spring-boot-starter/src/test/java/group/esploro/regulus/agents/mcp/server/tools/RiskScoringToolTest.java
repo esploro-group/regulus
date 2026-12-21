@@ -4,11 +4,13 @@ import group.esploro.regulus.agents.mcp.server.McpServer.ToolResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -182,5 +184,29 @@ class RiskScoringToolTest {
         assertThat(result.isError()).isTrue();
         assertThat(result.content().getFirst().data().toString())
                 .contains("amount", "number");
+    }
+
+    static Stream<Object> negativeAmounts() {
+        return Stream.of(-1, -0.01, "-50000");
+    }
+
+    @ParameterizedTest
+    @MethodSource("negativeAmounts")
+    void rejectsNegativeAmounts(Object amount) {
+        ToolResult result = score("GBP", amount);
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content().getFirst().data().toString())
+                .contains("amount", "negative");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 100})
+    void acceptsZeroAndPositiveAmounts(int amount) {
+        ToolResult result = score("GBP", amount);
+
+        assertThat(result.isError()).isFalse();
+        var assessment = (Map<?, ?>) result.content().getFirst().data();
+        assertThat(assessment.get("score")).isEqualTo(0);
     }
 }

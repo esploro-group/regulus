@@ -48,6 +48,55 @@ class BuiltInPatternsTest {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.IBAN, "DE89 3704 0044 0532 0130 00")).isTrue();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GB82 WEST 1234 5698 7654 32", "DE89 3704 0044 0532 0130 00", "BE68 5390 0754 7034",
+            "gb82west12345698765432", "gB82 WeSt 1234 5698 7654 32", "RU0304452522540817810538091310419"
+    })
+    void redactsValidIbans(String iban) {
+        Redactor redactor = RegulusPrivacyPlugin.withPatterns(RegulusPrivacyPlugin.BuiltInPattern.IBAN).build().redactor();
+
+        RedactionResult result = redactor.redact("Pay " + iban + ".");
+
+        assertThat(result.text()).isEqualTo("Pay <IBAN_1>.");
+        assertThat(result.counts()).containsEntry("IBAN", 1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "GB82 WEST 1234 5698 7654 33", // Wrong checksum.
+            "ab12 test case here",         // Ordinary words with an IBAN-like shape.
+            "GB88WEST1234569876543",       // Valid checksum, wrong national length.
+            "GB00WEST12345698000026",      // Invalid check digits.
+            "BE68 5390 0754 7034X"         // No boundary after the valid prefix.
+    })
+    void ignoresInvalidIbanCandidates(String text) {
+        Redactor redactor = RegulusPrivacyPlugin.withPatterns(RegulusPrivacyPlugin.BuiltInPattern.IBAN).build().redactor();
+
+        RedactionResult result = redactor.redact(text);
+
+        assertThat(result.text()).isEqualTo(text);
+        assertThat(result.counts()).isEmpty();
+    }
+
+    @Test
+    void preservesWordsBetweenIbansAndCountsOnlyValidMatches() {
+        Redactor redactor = RegulusPrivacyPlugin.withPatterns(RegulusPrivacyPlugin.BuiltInPattern.IBAN).build().redactor();
+
+        RedactionResult result = redactor.redact("BE68 5390 0754 7034 then DE89 3704 0044 0532 0130 00, GB82 WEST 1234 5698 7654 33");
+
+        assertThat(result.text()).isEqualTo("<IBAN_1> then <IBAN_2>, GB82 WEST 1234 5698 7654 33");
+        assertThat(result.counts()).containsEntry("IBAN", 2);
+    }
+
+    @Test
+    void customPatternsWithoutValidatorsStillRedact() {
+        Redactor redactor = RegulusPrivacyPlugin.withPatterns(RegulusPrivacyPlugin.BuiltInPattern.IBAN)
+                .pattern("REF", Pattern.compile("ref-\\d+")).build().redactor();
+
+        assertThat(redactor.redact("ref-42 BE68 5390 0754 7034 then").text()).isEqualTo("<REF_1> <IBAN_1> then");
+    }
+
     @Test
     void bicMatches() {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.BIC, "DEUTDEFF")).isTrue();
