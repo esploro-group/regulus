@@ -1,10 +1,14 @@
 package group.esploro.regulus.observability.config;
 
+import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.AuditLogger;
 import group.esploro.regulus.observability.audit.integrity.AuditChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,6 +49,26 @@ class ObservabilityAutoConfigurationTest {
                     assertThat(ctx).hasSingleBean(AuditLogger.class);
                     assertThat(ctx.getBean(ObservabilityProperties.class).getAudit().getIntegrity().getChainId())
                             .isEqualTo("test-chain");
+                });
+    }
+
+    @Test
+    void registersRejectionHandlerBeansOnTheAuditLogger() {
+        List<AuditEvent> received = new ArrayList<>();
+
+        context.withBean(AuditLogger.RejectionHandler.class,
+                        () -> (event, reason) -> received.add(event))
+                .run(ctx -> {
+                    AuditLogger logger = ctx.getBean(AuditLogger.class);
+
+                    AuditEvent invalid = AuditEvent.builder()
+                            .type(AuditEvent.EventType.LLM_CALL)
+                            .correlationId(null)
+                            .build();
+
+                    logger.log(invalid);
+
+                    assertThat(received).containsExactly(invalid);
                 });
     }
 }

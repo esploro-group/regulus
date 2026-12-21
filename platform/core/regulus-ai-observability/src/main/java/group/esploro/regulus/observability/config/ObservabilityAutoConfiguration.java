@@ -81,10 +81,14 @@ public class ObservabilityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(name = "regulus.ai.observability.audit.enabled", havingValue = "true", matchIfMissing = true)
-    public AuditLogger auditLogger(ObservabilityProperties properties, ObjectProvider<AuditChain> chains) {
+    public AuditLogger auditLogger(ObservabilityProperties properties,
+                                   ObjectProvider<AuditChain> chains,
+                                   ObjectProvider<AuditLogger.RejectionHandler> rejectionHandlers) {
         log.info("Creating AuditLogger with sink: {}", properties.getAudit().getSink());
         AuditChain chain = chains.getIfAvailable();
         AuditLogger logger = new AuditLogger(chain);
+
+        rejectionHandlers.orderedStream().forEach(logger::addRejectionHandler);
 
         // Add Kafka sink if configured
         if ("kafka".equals(properties.getAudit().getSink()) ||
