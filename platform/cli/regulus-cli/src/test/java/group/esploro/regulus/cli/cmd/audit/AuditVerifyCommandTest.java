@@ -234,4 +234,16 @@ class AuditVerifyCommandTest {
                 .contains("REGULUS_DB_PASSWORD")
                 .contains("do not pass the password inline");
     }
+
+    @Test
+    void sampleChainFixturesVerifyAndDetectTampering() {
+        // Tests run with the module directory as the working directory.
+        Path valid = Path.of("../../../examples/audit-chain/chain.jsonl");
+        Path tampered = Path.of("../../../examples/audit-chain/chain-tampered.jsonl");
+        assertThat(valid).exists();
+        assertThat(tampered).exists();
+
+        assertThat(new CommandLine(new AuditVerifyCommand()).execute(valid.toString())).isZero();
+        assertThat(new CommandLine(new AuditVerifyCommand()).execute(tampered.toString())).isEqualTo(1);
+    }
 }
