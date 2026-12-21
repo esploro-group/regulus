@@ -1,12 +1,14 @@
 package group.esploro.regulus.persistence.audit;
 
 import group.esploro.regulus.observability.audit.AuditEvent;
+import group.esploro.regulus.observability.audit.AuditLimits;
 import group.esploro.regulus.observability.audit.AuditLogger;
 import group.esploro.regulus.observability.audit.integrity.ChainHead;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.audit.integrity.JdbcAuditChainReader;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 import group.esploro.regulus.observability.audit.sink.DatabaseAuditSink;
+import group.esploro.regulus.observability.audit.sink.DatabaseRejectionHandler;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,7 +66,7 @@ class DurableAuditChainIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE audit_events");
+        jdbcTemplate.execute("TRUNCATE TABLE audit_events, audit_dead_letters");
     }
 
     @Test
@@ -167,6 +169,77 @@ class DurableAuditChainIntegrationTest {
                 .hasMessageContaining("append-only");
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_events", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void rejectedEventIsDeadLetteredWithoutPayloadWhileValidEventsVerify() throws SQLException {
+        String secretUserAgent = "SECRET-" + "x".repeat(AuditLimits.USER_AGENT + 1 - "SECRET-".length());
+        AuditEvent invalid = AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId("corr-invalid")
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message("invalid")
+                .details(Map.of("userAgent", secretUserAgent))
+                .build();
+
+        AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+        try (DatabaseAuditSink sink = new DatabaseAuditSink(dataSource, 10, 60_000)) {
+            logger.addSink(sink);
+            logger.addRejectionHandler(new DatabaseRejectionHandler(dataSource, "default"));
+            logger.log(event("before"));
+            logger.log(invalid);
+            logger.log(event("after"));
+        }
+
+        List<SealedAuditEvent> stored = readChain("writer-a");
+        assertThat(stored).hasSize(2);
+        assertThat(stored).extracting(SealedAuditEvent::chainIndex).containsExactly(0L, 1L);
+        assertThat(new HashChainAuditChain().verify(stored)).isTrue();
+
+        List<Map<String, Object>> deadLetters =
+                jdbcTemplate.queryForList("SELECT * FROM audit_dead_letters");
+        assertThat(deadLetters).hasSize(1);
+        Map<String, Object> row = deadLetters.get(0);
+        assertThat(row.get("event_id")).isEqualTo(invalid.eventId());
+        assertThat(row.get("error_class")).isEqualTo("validation");
+        assertThat((String) row.get("error_message"))
+                .contains("userAgent")
+                .contains("201");
+        assertThat((String) row.get("event_hash")).matches("[0-9a-f]{64}");
+        assertThat(row.toString()).doesNotContain("SECRET");
+    }
+
+    @Test
+    void overlongCorrelationIdIsDeadLetteredTruncatedTo256() {
+        String longCorrelationId = "c".repeat(300);
+        AuditEvent invalid = AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId(longCorrelationId)
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message("overlong correlation id")
+                .build();
+
+        AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+        logger.addRejectionHandler(new DatabaseRejectionHandler(dataSource, "default"));
+        logger.log(invalid);
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT correlation_id, error_message, event_hash FROM audit_dead_letters");
+        assertThat((String) row.get("correlation_id"))
+                .hasSize(256)
+                .isEqualTo(longCorrelationId.substring(0, 256));
+        assertThat((String) row.get("error_message"))
+                .contains("correlationId")
+                .contains("300");
+        assertThat((String) row.get("event_hash")).matches("[0-9a-f]{64}");
     }
 
     private static void writeThroughSink(String chainId, String... messages) {
