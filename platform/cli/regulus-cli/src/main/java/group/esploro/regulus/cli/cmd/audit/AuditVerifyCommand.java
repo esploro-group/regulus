@@ -1,4 +1,3 @@
-
 package group.esploro.regulus.cli.cmd.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

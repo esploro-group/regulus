@@ -596,8 +596,3 @@ demoted `regulus-ai-llm` module): see
 [0.2.1]: https://github.com/esploro-group/regulus/releases/tag/v0.2.1
 [0.2.0]: https://github.com/esploro-group/regulus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/esploro-group/regulus/releases/tag/v0.1.0
-Context window full
-Start a new chat with an automatic summary of this conversation, or upgrade to continue here with more context available in every chat.
-
-
-
