@@ -141,6 +141,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- The policy language now rejects unquoted YAML 1.1 booleans and numbers in identifier fields (`tenant`, `jurisdiction`, `purpose`, `target.kind`, `target.id`, claim values) with a message naming the location and the exact spelling, e.g. `rules[0].when.jurisdiction: NO was read as a boolean; quote it ("NO")`. `jurisdiction: NO` no longer silently becomes `false` (and `[SE, NO]` no longer becomes `[SE, false]`). Attributes still accept `true`/`false` but reject other YAML boolean spellings (`yes`, `no`, `on`, `off`) and numbers with a leading zero (`010`). Attribute numbers are canonicalised to the adapters' spelling (`1.50` / `1e3` / `+5` / `1_000` become `1.5` / `1000.0` / `5` / `1000`) so policy values keep matching (#172).
 - check_relative_links.py skips links inside ~~~ fenced code blocks, not only backtick fences (#213).
 - check_relative_links.py resolves links that start with / against the repository root, not the filesystem root (#212).
 - `regulus init` rejects invalid `--package` values with exit code 2 before creating project files (#190).
