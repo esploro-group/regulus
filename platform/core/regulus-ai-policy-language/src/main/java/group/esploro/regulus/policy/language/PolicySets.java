@@ -2,8 +2,12 @@ package group.esploro.regulus.policy.language;
 
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.Construct;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 import org.yaml.snakeyaml.error.YAMLException;
+import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.Tag;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,6 +44,64 @@ public final class PolicySets {
             Set.of("tenant", "jurisdiction", "purpose", "target", "claims", "attributes");
     private static final Set<String> TARGET_KEYS = Set.of("kind", "id");
     private static final Set<String> OUTCOME_KEYS = Set.of("effect", "code", "reason");
+
+    /**
+     * An unquoted scalar that SnakeYAML resolved to a boolean or a number. We keep the
+     * original text so an identifier typo such as {@code jurisdiction: NO} can be reported
+     * with the exact spelling and a quoting hint, instead of the resolved {@code false}.
+     */
+    private record YamlScalar(String text, boolean bool, boolean number, String canonical) {
+        boolean isBoolean() {
+            return bool;
+        }
+
+        boolean isNumber() {
+            return number;
+        }
+
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+
+    /**
+     * Keeps the original text of plain booleans and numbers (YAML 1.1 reads {@code NO} as
+     * {@code false} and {@code 010} as octal {@code 8}); quoted strings still arrive as
+     * plain {@link String} values and need no special handling.
+     */
+    private static final class PolicyConstructor extends SafeConstructor {
+        PolicyConstructor(LoaderOptions options) {
+            super(options);
+            // Keep SnakeYAML's own constructors so attribute numbers can be canonicalised
+            // exactly as the adapters spell them (String.valueOf / Double.toString).
+            Construct nativeInt = this.yamlConstructors.get(Tag.INT);
+            Construct nativeFloat = this.yamlConstructors.get(Tag.FLOAT);
+            Construct keepText = new Construct() {
+                @Override
+                public Object construct(Node node) {
+                    ScalarNode scalar = (ScalarNode) node;
+                    Tag tag = scalar.getTag();
+                    boolean bool = Tag.BOOL.equals(tag);
+                    boolean number = Tag.INT.equals(tag) || Tag.FLOAT.equals(tag);
+                    String canonical = null;
+                    if (number) {
+                        Object resolved = (Tag.FLOAT.equals(tag) ? nativeFloat : nativeInt).construct(node);
+                        canonical = String.valueOf(resolved);
+                    }
+                    return new YamlScalar(scalar.getValue(), bool, number, canonical);
+                }
+
+                @Override
+                public void construct2ndStep(Node node, Object object) {
+                    // scalars have no second step
+                }
+            };
+            this.yamlConstructors.put(Tag.BOOL, keepText);
+            this.yamlConstructors.put(Tag.INT, keepText);
+            this.yamlConstructors.put(Tag.FLOAT, keepText);
+        }
+    }
 
     private PolicySets() {
     }
@@ -174,7 +236,7 @@ public final class PolicySets {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         options.setMaxAliasesForCollections(50);
-        return new Yaml(new SafeConstructor(options));
+        return new Yaml(new PolicyConstructor(options));
     }
 
     private static String readFile(Path file) {
@@ -289,12 +351,12 @@ public final class PolicySets {
             targetId = condition(target, "id", where + ".target");
         }
 
-        Map<String, ValueCondition> claims = conditions(tree.get("claims"), where + ".claims");
-        Map<String, ValueCondition> attributes = conditions(tree.get("attributes"), where + ".attributes");
+        Map<String, ValueCondition> claims = conditions(tree.get("claims"), where + ".claims", true);
+        Map<String, ValueCondition> attributes = conditions(tree.get("attributes"), where + ".attributes", false);
         return new RuleMatch(tenant, jurisdiction, purpose, targetKind, targetId, claims, attributes);
     }
 
-    private static Map<String, ValueCondition> conditions(Object raw, String where) {
+    private static Map<String, ValueCondition> conditions(Object raw, String where, boolean identifier) {
         if (raw == null) {
             return Map.of();
         }
@@ -304,18 +366,19 @@ public final class PolicySets {
             if (name.isBlank()) {
                 throw new PolicyParseException(where + ": name must not be blank");
             }
-            out.put(name, valueCondition(value, where + "." + name));
+            out.put(name, valueCondition(value, where + "." + name, identifier));
         });
         return out;
     }
 
     private static ValueCondition condition(Map<String, Object> tree, String key, String where) {
-        return tree.containsKey(key) ? valueCondition(tree.get(key), where + "." + key) : null;
+        return tree.containsKey(key) ? valueCondition(tree.get(key), where + "." + key, true) : null;
     }
 
-    private static ValueCondition valueCondition(Object raw, String where) {
-        if (raw instanceof String || raw instanceof Number || raw instanceof Boolean) {
-            String text = scalarText(raw, where);
+    private static ValueCondition valueCondition(Object raw, String where, boolean identifier) {
+        if (raw instanceof String || raw instanceof YamlScalar
+                || raw instanceof Number || raw instanceof Boolean) {
+            String text = scalarText(raw, where, identifier);
             if (text.isBlank()) {
                 throw new PolicyParseException(where + ": condition value must not be blank");
             }
@@ -328,11 +391,12 @@ public final class PolicySets {
             List<String> values = new ArrayList<>(list.size());
             for (int i = 0; i < list.size(); i++) {
                 Object item = list.get(i);
-                if (!(item instanceof String || item instanceof Number || item instanceof Boolean)) {
+                if (!(item instanceof String || item instanceof YamlScalar
+                        || item instanceof Number || item instanceof Boolean)) {
                     throw new PolicyParseException(
                             where + "[" + i + "]: condition values must be strings, numbers or booleans");
                 }
-                String text = scalarText(item, where + "[" + i + "]");
+                String text = scalarText(item, where + "[" + i + "]", identifier);
                 if (text.isBlank()) {
                     throw new PolicyParseException(where + "[" + i + "]: condition value must not be blank");
                 }
@@ -348,7 +412,10 @@ public final class PolicySets {
                         where + ": condition map must contain absent (expected value, list or {absent: true})");
             }
             Object absent = tree.get("absent");
-            if (!Boolean.TRUE.equals(absent)) {
+            boolean isTrue = Boolean.TRUE.equals(absent)
+                    || (absent instanceof YamlScalar ys && ys.isBoolean()
+                        && "true".equalsIgnoreCase(ys.text()));
+            if (!isTrue) {
                 throw new PolicyParseException(
                         where + ".absent: must be true (a condition cannot assert presence)");
             }
@@ -379,9 +446,61 @@ public final class PolicySets {
         return value == null ? null : scalarText(value, where + "." + key);
     }
 
+    /**
+     * Metadata/text scalar: an unquoted YAML boolean or number is still accepted as its
+     * original text (e.g. {@code version: 2} becomes {@code "2"}), preserving existing
+     * behaviour for non-identifier fields.
+     */
     private static String scalarText(Object value, String where) {
         if (value instanceof String s) {
             return s;
+        }
+        if (value instanceof YamlScalar ys) {
+            return ys.text();
+        }
+        if (value instanceof Number || value instanceof Boolean) {
+            return String.valueOf(value);
+        }
+        throw new PolicyParseException(where + ": must be a string, number or boolean (quote dates and versions)");
+    }
+
+    /**
+     * Condition scalar. Identifiers (tenant, jurisdiction, purpose, target, claim values)
+     * must be quoted strings: an unquoted YAML 1.1 boolean ({@code NO}, {@code yes}) or
+     * number ({@code 010}, {@code 1e6}) is rejected with a quoting hint. Attributes keep
+     * accepting {@code true}/{@code false} but reject other YAML 1.1 boolean spellings and
+     * numbers with a leading zero.
+     */
+    private static String scalarText(Object value, String where, boolean identifier) {
+        if (value instanceof String s) {
+            return s;
+        }
+        if (value instanceof YamlScalar ys) {
+            if (identifier) {
+                String kind = ys.isBoolean() ? "a boolean" : "a number";
+                throw new PolicyParseException(where + ": " + ys.text() + " was read as " + kind
+                        + "; quote it (\"" + ys.text() + "\")");
+            }
+            // attributes: only true/false are valid booleans; reject yes/no/on/off and the like
+            if (ys.isBoolean()) {
+                String raw = ys.text();
+                if (!"true".equalsIgnoreCase(raw) && !"false".equalsIgnoreCase(raw)) {
+                    throw new PolicyParseException(where + ": " + raw
+                            + " is a YAML boolean; use true or false, or quote the value");
+                }
+                return raw.toLowerCase(Locale.ROOT);
+            }
+            // attributes: reject numbers written with a leading zero (YAML 1.1 octal)
+            String raw = ys.text();
+            String unsigned = raw.startsWith("-") || raw.startsWith("+") ? raw.substring(1) : raw;
+            if (unsigned.length() > 1 && unsigned.charAt(0) == '0'
+                    && unsigned.charAt(1) >= '0' && unsigned.charAt(1) <= '9') {
+                throw new PolicyParseException(where + ": " + raw
+                        + " was read as a number with a leading zero; quote the value");
+            }
+            // Canonicalise the number the way the adapters spell it, so a policy value keeps
+            // matching after parsing (1.50 -> 1.5, 1e3 -> 1000.0, +5 -> 5, 1_000 -> 1000).
+            return ys.canonical();
         }
         if (value instanceof Number || value instanceof Boolean) {
             return String.valueOf(value);
