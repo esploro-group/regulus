@@ -1,7 +1,9 @@
 package group.esploro.regulus.adk.plugins;
 
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAccessor;
 import java.util.Map;
 
 /**
@@ -64,6 +66,13 @@ public final class RegulusState {
 
     private static Instant instant(Object value) {
         if (value instanceof Instant i) return i;
+        if (value instanceof TemporalAccessor t) {
+            try {
+                return Instant.from(t);
+            } catch (DateTimeException e) {
+                return Instant.EPOCH;
+            }
+        }
         String s = string(value);
         if (s == null) return null;
         try {

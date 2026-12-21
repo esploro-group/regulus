@@ -146,6 +146,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- The Java adapter reads an identity expiry stored as a ZonedDateTime or OffsetDateTime as that instant instead of treating it as expired, matching the Python adapter (#242).
 - The Python adapter's `RegulusClient` rejects a base URL with a non-numeric or out-of-range port when it is created, naming `base_url` or `REGULUS_SERVER_URL`, instead of failing later (#239).
 - scripts/check_relative_links.py skips hidden folders such as .venv, and node_modules and build output, so it passes locally after the Python adapter quickstart (#232).
 - Python adapter: an unknown decision value from the server fails closed as control_plane_unreachable instead of a refusal with no control or code (#234).
