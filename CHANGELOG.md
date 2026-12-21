@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- `regulus-server serve --kill-switch-store <file>` keeps kill-switch state in a JSON file (`FileKillSwitchStore`, written atomically), so an active switch and a pending deactivation request survive a restart and lifting the switch still needs a second operator. An unreadable store stops the server from starting; the start-up line names the store, and the server warns when the state is in memory only (#256).
 - The privacy plugin now redacts PII in tool results before they go back to the model: every string value in a `functionResponse` part, nested maps and lists included, with the same token numbering as the text parts and the counts on the same `decision.model` audit event. Function-call arguments are left alone. The Python adapter does the same through `POST /v1/check` (#94).
 
 - Kill-switch scopes are validated client-side before any request is sent: `global` or `app:`/`tenant:`/`agent:` with a non-blank name, with a `ValueError` naming the accepted forms instead of a confusing 404/400 from the server (#187).

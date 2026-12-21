@@ -43,8 +43,9 @@ fast-restart.
 ## What it actually requires of an engineer
 
 - Persist kill state somewhere durable. The built-in
-  `InMemoryKillSwitchStore` is for dev / tests; production needs Postgres,
-  Firestore, or similar.
+  `InMemoryKillSwitchStore` is for dev / tests: a restart clears every
+  switch. `FileKillSwitchStore` keeps state in a JSON file on one host;
+  a replicated deployment needs Postgres, Firestore, or similar.
 - Wire your operator identity into the calls — `operator` strings should
   resolve to authenticated humans, not service accounts.
 - Operate the runbook (rotation, drill cadence, post-incident review).
@@ -69,6 +70,21 @@ RegulusKillSwitchPlugin killSwitch = RegulusKillSwitchPlugin.dualControl();
 ```
 
 (Uses `InMemoryKillSwitchStore` — fine for tests, not for prod.)
+
+## Code: single host
+
+```java
+RegulusKillSwitchPlugin killSwitch = RegulusKillSwitchPlugin.withStore(
+        FileKillSwitchStore.open(Path.of("/var/lib/regulus/kill-switch.json")));
+```
+
+`FileKillSwitchStore` rewrites the file atomically on every activation,
+deactivation request and confirmation. After a restart an active switch is
+still active, and a pending deactivation request is still pending, so
+turning the switch off still needs a second operator. `open` throws if the
+file exists but cannot be read, so the process refuses to start rather than
+start with every switch off. `regulus-server serve --kill-switch-store <file>`
+uses it.
 
 ## Code: production
 

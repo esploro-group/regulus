@@ -1,8 +1,10 @@
 package group.esploro.regulus.server;
 
 import group.esploro.regulus.adk.plugins.AuditSink;
+import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
 import group.esploro.regulus.adk.plugins.ModelRegistry;
 import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
+import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin.Tier;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
@@ -17,6 +19,7 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -110,12 +113,20 @@ public final class RegulusServer {
         @Option(names = "--no-kill-switch", description = "Run without the kill switch.")
         boolean noKillSwitch;
 
+        @Option(names = "--kill-switch-store", paramLabel = "<file>",
+                description = "JSON file that keeps kill-switch state across restarts. An active switch, and a "
+                        + "pending deactivation request, are reloaded on start. Without it the state is in memory "
+                        + "and a restart clears every switch.")
+        Path killSwitchStore;
+
         @Override
         public Integer call() throws Exception {
             List<LoadedModel> inventory;
+            RegulusKillSwitchPlugin killSwitch;
             try {
                 inventory = loadInventories(modelInventories, modelTiers);
-            } catch (IllegalArgumentException e) {
+                killSwitch = killSwitch(noKillSwitch, killSwitchStore);
+            } catch (IllegalArgumentException | UncheckedIOException e) {
                 PrintWriter err = spec != null ? spec.commandLine().getErr() : new PrintWriter(System.err, true);
                 err.println("regulus-server: " + e.getMessage());
                 err.flush();
@@ -134,7 +145,7 @@ public final class RegulusServer {
                     .auditSink(auditStdout ? AuditSink.stdout() : AuditSink.jsonl(auditFile))
                     .residency(residencyPlugin)
                     .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers, inventory)));
-            if (noKillSwitch) b.killSwitch(null);
+            b.killSwitch(killSwitch);
             RegulusPlugins plugins = b.build();
 
             ControlPlaneHttpServer server = new ControlPlaneHttpServer(
@@ -143,9 +154,14 @@ public final class RegulusServer {
             for (LoadedModel model : inventory) {
                 System.err.println(formatInventoryLine(model));
             }
-            System.err.printf("regulus-server %s listening on http://%s:%d (profile %s; audit %s; token %s)%n",
+            System.err.printf("regulus-server %s listening on http://%s:%d (profile %s; audit %s; token %s; "
+                            + "kill switch %s)%n",
                     version(), host, server.port(), profile.id(),
-                    auditStdout ? "stdout" : auditFile.toAbsolutePath(), token == null || token.isBlank() ? "off" : "on");
+                    auditStdout ? "stdout" : auditFile.toAbsolutePath(), token == null || token.isBlank() ? "off" : "on",
+                    describeKillSwitch(killSwitch));
+            if (killSwitch != null && !(killSwitch.store() instanceof FileKillSwitchStore)) {
+                System.err.println(IN_MEMORY_WARNING);
+            }
             CountDownLatch stop = new CountDownLatch(1);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 server.close();
@@ -153,6 +169,33 @@ public final class RegulusServer {
             }));
             stop.await();
             return 0;
+        }
+
+        static final String IN_MEMORY_WARNING = "regulus-server: warning: kill-switch state is in memory only; "
+                + "a restart clears an active switch. Use --kill-switch-store <file> to keep it.";
+
+        /**
+         * The kill switch to run with: none, a file-backed one, or the in-memory default.
+         *
+         * @throws IllegalArgumentException if both {@code --no-kill-switch} and a store are given
+         * @throws UncheckedIOException if the store file cannot be read or created; the server must
+         *         not start with every switch off in that case
+         */
+        static RegulusKillSwitchPlugin killSwitch(boolean disabled, Path storeFile) {
+            if (disabled) {
+                if (storeFile != null) {
+                    throw new IllegalArgumentException("--no-kill-switch and --kill-switch-store cannot be used together");
+                }
+                return null;
+            }
+            if (storeFile == null) return RegulusKillSwitchPlugin.dualControl();
+            return RegulusKillSwitchPlugin.withStore(FileKillSwitchStore.open(storeFile));
+        }
+
+        static String describeKillSwitch(RegulusKillSwitchPlugin killSwitch) {
+            if (killSwitch == null) return "off";
+            if (killSwitch.store() instanceof FileKillSwitchStore f) return "file " + f.file();
+            return "in-memory";
         }
 
         record LoadedModel(String modelId, Tier tier, List<String> missingFields) {}

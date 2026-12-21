@@ -35,6 +35,7 @@ java -jar platform/server/regulus-server/build/libs/regulus-server-*.jar serve \
 | `--audit-file` / `--audit-stdout` | `regulus-audit.jsonl` | Where the hash-chained audit trail goes; check it with `regulus audit verify` |
 | `--allowed-regions`, `--deployment-region` | the profiles' allowlist | Data residency |
 | `--tenant-tier`, `--model-tier id=TIER` | `STANDARD` | Model-risk ceiling and extra registry entries |
+| `--kill-switch-store <file>` | in memory | JSON file that keeps kill-switch state across restarts. Without it a restart clears an active switch (the server warns at start). If the file cannot be read, the server refuses to start |
 | `--no-kill-switch` | | Run without the kill switch |
 
 Run it next to the agent (a local process or a sidecar), not as a shared network service.
