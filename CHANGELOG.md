@@ -97,6 +97,7 @@ API may change between minor versions.
 
 ### Changed
 
+- `regulus-ai-observability` no longer puts Spring on the runtime classpath of non-Spring consumers (#236).
 - `regulus-ai-observability` no longer leaks Spring Boot, Actuator and AOP to consumers as `api` dependencies; they are now `implementation` details, so a plain Google ADK app using only the audit and tiering pieces stays framework-free (#88).
 - **`regulus audit verify --db-password` now prompts interactively without echoing.** Passing
   `--db-password` with no value reads the password from the terminal without echoing (or from
