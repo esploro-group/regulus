@@ -23,6 +23,38 @@ async def test_pii_is_redacted_before_the_model_and_in_its_reply():
     assert h.plane.operations() == ["agent.start", "model.call"]
 
 
+async def test_pii_in_a_tool_result_is_redacted_before_it_goes_back_to_the_model():
+    h = make_harness([call_tool("lookup_customer", {"customer_id": "cust-9"}), text("Found them.")])
+    events, _ = await h.run("Look up customer cust-9")
+
+    sent = h.llm.everything_sent()
+    assert "<NINO_1>" in sent and "<EMAIL_1>" in sent
+    assert "AB123456C" not in sent and "jo@example.com" not in sent
+    second = h.llm.requests[1]
+    response = next(p.function_response.response for c in second.contents for p in (c.parts or [])
+                    if p.function_response is not None)
+    assert response == {"nino": "<NINO_1>", "notes": ["mail <EMAIL_1>"], "balance": 1200}
+
+    # The tool got its real argument, and its own result (kept in the session) is unchanged.
+    assert h.tools.lookups == ["cust-9"]
+    assert tool_response(events, "lookup_customer") == {
+        "nino": "AB123456C", "notes": ["mail jo@example.com"], "balance": 1200}
+
+    model_checks = [c for c in h.plane.checks if c["phase"] == "model"]
+    assert model_checks[1]["texts"][-2:] == ["AB123456C", "mail jo@example.com"]
+    assert "cust-9" not in model_checks[1]["texts"], "function-call arguments are not sent for redaction"
+
+
+async def test_a_short_texts_answer_fails_closed_rather_than_send_a_tool_result_unredacted():
+    plane = FakeControlPlane(
+        decide=lambda b: {"decision": "allow", "texts": b["texts"][:1]} if len(b.get("texts", [])) > 1 else None)
+    h = make_harness([call_tool("lookup_customer", {"customer_id": "cust-9"}), text("Found them.")], plane)
+    events, _ = await h.run("Look up customer cust-9")
+
+    assert len(h.llm.requests) == 1, "the request carrying the tool result never reached the model"
+    assert "control_plane_unreachable" in final_text(events)
+
+
 async def test_the_context_comes_from_session_state():
     h = make_harness([text("hi")])
     await h.run("hello", {**_ok(), rs.SUBJECT_ID: "cust-9", rs.ATTRIBUTE_PREFIX + "vulnerable_customer": "false",

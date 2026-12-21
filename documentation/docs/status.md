@@ -43,8 +43,7 @@ of the site with that in mind. Open work is on the
 
 - **Gaps in the plugins.** The kill-switch plugin uses `KillSwitchStore` dual control (two
   different operator names), not the identity-gated dual control in `regulus-ai-kill-switch`
-  ([#87](https://github.com/esploro-group/regulus/issues/87)). PII in
-  tool results is not redacted before it goes back to the model ([#94](https://github.com/esploro-group/regulus/issues/94)). Profile-driven
+  ([#87](https://github.com/esploro-group/regulus/issues/87)). Profile-driven
   retention is not applied to the audit events.
 - **Go and TypeScript adapters** for `regulus-server`
   ([#92](https://github.com/esploro-group/regulus/issues/92), [#93](https://github.com/esploro-group/regulus/issues/93)).

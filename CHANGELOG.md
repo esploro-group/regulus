@@ -8,6 +8,8 @@ API may change between minor versions.
 
 ### Added
 
+- The privacy plugin now redacts PII in tool results before they go back to the model: every string value in a `functionResponse` part, nested maps and lists included, with the same token numbering as the text parts and the counts on the same `decision.model` audit event. Function-call arguments are left alone. The Python adapter does the same through `POST /v1/check` (#94).
+
 - Kill-switch scopes are validated client-side before any request is sent: `global` or `app:`/`tenant:`/`agent:` with a non-blank name, with a `ValueError` naming the accepted forms instead of a confusing 404/400 from the server (#187).
 - Model inventory: `AutoxgbInventoryReader` reads an autoxgb inventory record into a `ModelRegistryEntry` (#218).
 - `regulus-server serve --model-inventory <file>` registers models from autoxgb inventory records; the tier still comes from `--model-tier` (#219).

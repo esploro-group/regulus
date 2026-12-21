@@ -54,8 +54,7 @@ built and tested; some is not built yet. Please read this before evaluating it.
 
 - **Gaps in the plugins.** The kill-switch plugin's dual control checks two different operator
   names, not the identity-gated dual control in the kill-switch module ([#87](https://github.com/esploro-group/regulus/issues/87)); models
-  missing from the registry get the least restrictive tier ([#86](https://github.com/esploro-group/regulus/issues/86)); PII in tool results
-  is not redacted before it goes back to the model ([#94](https://github.com/esploro-group/regulus/issues/94)).
+  missing from the registry get the least restrictive tier ([#86](https://github.com/esploro-group/regulus/issues/86)).
 - **ADK Go and TypeScript adapters** ([#92](https://github.com/esploro-group/regulus/issues/92), [#93](https://github.com/esploro-group/regulus/issues/93)).
 - RFC 9421 signing for cross-org A2A calls: `HttpMessageSignatureSigner.sign()` and `verify()`
   throw ([#22](https://github.com/esploro-group/regulus/issues/22)).

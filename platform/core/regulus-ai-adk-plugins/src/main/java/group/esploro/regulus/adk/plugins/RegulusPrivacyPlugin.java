@@ -5,13 +5,16 @@ import com.google.adk.models.LlmRequest;
 import com.google.adk.models.LlmResponse;
 import com.google.adk.plugins.BasePlugin;
 import com.google.genai.types.Content;
+import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.Part;
 import group.esploro.regulus.privacy.Iban;
 import io.reactivex.rxjava3.core.Maybe;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -23,7 +26,11 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>{@code beforeModelCallback}: rewrites the text parts of the request in place, replacing
  *       matches with stable tokens (e.g. {@code <NINO_1>}); returns nothing, so the call goes on
- *       with the redacted request. Token numbering is per request; originals are not kept.</li>
+ *       with the redacted request. Tool results going back to the model ({@code functionResponse}
+ *       parts) are redacted too: every string value in the response, in nested maps and lists
+ *       included. Function-call arguments are left alone, because tools need the real values.
+ *       Token numbering is per request, shared by text and tool results; originals are not
+ *       kept. The tool's own result and the session history are not changed.</li>
  *   <li>{@code afterModelCallback}: redacts the response text and returns the redacted response.
  *       Because ADK stops at the first plugin that returns a value, this plugin goes after the
  *       audit plugin (which only observes); see {@link RegulusPlugins}.</li>
@@ -120,7 +127,10 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
         });
     }
 
-    /** Returns {@code content} itself if nothing matched, else a copy with redacted text parts. */
+    /**
+     * Returns {@code content} itself if nothing matched, else a copy with redacted text parts and
+     * function responses. Function calls (the tool's arguments) are never changed.
+     */
     private static Content redact(Content content, Redactor.Scope scope) {
         List<Part> parts = content.parts().orElse(List.of());
         List<Part> out = new ArrayList<>(parts.size());
@@ -134,9 +144,53 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
                     continue;
                 }
             }
+            Optional<FunctionResponse> fr = part.functionResponse();
+            if (fr.isPresent() && fr.get().response().isPresent()) {
+                Map<String, Object> response = fr.get().response().get();
+                Object redacted = redactValue(response, scope);
+                if (redacted != response) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> map = (Map<String, Object>) redacted;
+                    out.add(part.toBuilder().functionResponse(fr.get().toBuilder().response(map).build()).build());
+                    changed = true;
+                    continue;
+                }
+            }
             out.add(part);
         }
         return changed ? content.toBuilder().parts(out).build() : content;
+    }
+
+    /**
+     * Redacts the string leaves of a tool result, walking nested maps and lists. Returns
+     * {@code value} itself if nothing matched, else a copy; the original is never modified.
+     */
+    private static Object redactValue(Object value, Redactor.Scope scope) {
+        if (value instanceof String s) {
+            RedactionResult r = scope.redact(s);
+            return r.changed() ? r.text() : s;
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            boolean changed = false;
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                Object v = redactValue(e.getValue(), scope);
+                changed |= v != e.getValue();
+                out.put(e.getKey(), v);
+            }
+            return changed ? out : map;
+        }
+        if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            boolean changed = false;
+            for (Object item : list) {
+                Object v = redactValue(item, scope);
+                changed |= v != item;
+                out.add(v);
+            }
+            return changed ? out : list;
+        }
+        return value;
     }
 
     /**

@@ -5,6 +5,7 @@ import com.google.adk.models.BaseLlmConnection;
 import com.google.adk.models.LlmRequest;
 import com.google.adk.models.LlmResponse;
 import com.google.genai.types.Content;
+import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.Part;
 import io.reactivex.rxjava3.core.Flowable;
 
@@ -58,12 +59,13 @@ final class ScriptedLlm extends BaseLlm {
         return List.copyOf(requests);
     }
 
-    /** All text the model was sent, across every request. */
+    /** All text and tool results the model was sent, across every request. */
     String everythingSent() {
         return requests.stream()
                 .flatMap(r -> r.contents().stream())
                 .flatMap(c -> c.parts().orElse(List.of()).stream())
-                .map(p -> p.text().orElse(""))
+                .map(p -> p.text().orElse("")
+                        + p.functionResponse().flatMap(FunctionResponse::response).map(Object::toString).orElse(""))
                 .collect(Collectors.joining("\n"));
     }
 }

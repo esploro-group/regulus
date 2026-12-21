@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Iterator
 
 from google.adk.agents.base_agent import BaseAgent
 from google.adk.agents.callback_context import CallbackContext
@@ -33,7 +33,8 @@ class RegulusPlugin(BasePlugin):
     * ``before_run_callback``: kill switch. A refusal ends the run.
     * ``before_agent_callback``: records ``agent.start``, then kill switch and data residency.
     * ``before_model_callback``: kill switch, identity expiry, policy, model risk, then PII
-      redaction of every text part of the request, in place.
+      redaction of every text part of the request and of every string in the tool results
+      (``function_response``) going back to the model. Function-call arguments are left alone.
     * ``after_model_callback``: records ``model.call`` and redacts PII in the reply.
     * ``before_tool_callback``: kill switch, identity expiry and policy. A required
       confirmation goes through ADK's tool confirmation; the tool runs once a human confirms.
@@ -114,15 +115,30 @@ class RegulusPlugin(BasePlugin):
         self, *, callback_context: CallbackContext, llm_request: LlmRequest
     ) -> LlmResponse | None:
         parts = _text_parts(llm_request.contents)
-        texts = [p.text for p in parts]
+        tool_parts = _function_response_parts(llm_request.contents)
+        leaves = [_string_leaves(p.function_response.response) for p in tool_parts]
+        # Tool results go to the control plane as extra ``texts`` entries after the text parts,
+        # so they are redacted in the same scope (``<NINO_1>`` means one value per request).
+        texts = [p.text for p in parts] + [s for strings in leaves for s in strings]
         d = await self.client.check("model", _from_callback(callback_context),
                                     target=_model_id(callback_context, llm_request), texts=texts)
+        if d.allowed and len(d.texts) != len(texts):
+            d = Decision.unreachable(
+                f"/v1/check returned {len(d.texts)} texts for {len(texts)} sent", texts)
         if not d.allowed:
             if d.halts:
                 _end_invocation(callback_context)
             return _refusal_response(d)
         for part, text in zip(parts, d.texts):
             part.text = text
+        redacted = iter(d.texts[len(parts):])
+        for part, strings in zip(tool_parts, leaves):
+            new = [next(redacted) for _ in strings]
+            if new != strings:
+                # Replace, never mutate: the tool's own result stays as it was in the session.
+                fr = part.function_response
+                part.function_response = fr.model_copy(
+                    update={"response": _replace_leaves(fr.response, iter(new))})
         return None
 
     async def after_model_callback(
@@ -280,6 +296,37 @@ def _text_parts(contents: list[types.Content] | None) -> list[types.Part]:
             if part.text is not None and not part.thought:
                 parts.append(part)
     return parts
+
+
+def _function_response_parts(contents: list[types.Content] | None) -> list[types.Part]:
+    parts: list[types.Part] = []
+    for content in contents or []:
+        for part in content.parts or []:
+            if part.function_response is not None and part.function_response.response:
+                parts.append(part)
+    return parts
+
+
+def _string_leaves(value: Any) -> list[str]:
+    """The strings in a tool result, depth first, in nested dicts and lists too."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _string_leaves(v)]
+    if isinstance(value, (list, tuple)):
+        return [s for v in value for s in _string_leaves(v)]
+    return []
+
+
+def _replace_leaves(value: Any, strings: Iterator[str]) -> Any:
+    """A copy of ``value`` with its strings taken, in ``_string_leaves`` order, from ``strings``."""
+    if isinstance(value, str):
+        return next(strings)
+    if isinstance(value, dict):
+        return {k: _replace_leaves(v, strings) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_replace_leaves(v, strings) for v in value]
+    return value
 
 
 def _refusal_content(d: Decision) -> types.Content:

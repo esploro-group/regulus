@@ -17,7 +17,7 @@ decisions, the same kill switch and the same hash-chained audit trail as Java ag
 |---|---|
 | `before_run_callback` | kill switch. A refusal ends the run. |
 | `before_agent_callback` | records `agent.start`, then kill switch and data residency |
-| `before_model_callback` | kill switch, identity expiry, policy, model risk, then PII redaction of every text part of the request, in place |
+| `before_model_callback` | kill switch, identity expiry, policy, model risk, then PII redaction of every text part of the request and of every string in the tool results going back to the model (function-call arguments are left alone) |
 | `after_model_callback` | records `model.call`, then redacts PII in the reply |
 | `before_tool_callback` | kill switch, identity expiry and policy. A required confirmation uses ADK tool confirmation; the tool runs once a human confirms. |
 | `after_tool_callback` | records `tool.call` with argument names only |

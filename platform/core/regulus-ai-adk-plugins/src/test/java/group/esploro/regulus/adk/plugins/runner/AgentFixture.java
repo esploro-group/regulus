@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** One agent with two tools, a scripted model and the Regulus plugins, run through a real ADK Runner. */
+/** One agent with three tools, a scripted model and the Regulus plugins, run through a real ADK Runner. */
 final class AgentFixture {
 
     static final String APP = "regulus-test";
@@ -31,6 +31,7 @@ final class AgentFixture {
     public static final class Tools {
         final AtomicInteger transfers = new AtomicInteger();
         final AtomicInteger balances = new AtomicInteger();
+        final List<String> lookups = Collections.synchronizedList(new ArrayList<>());
         volatile Runnable onBalance = () -> {};
 
         public Map<String, Object> transferFunds(Integer amount) {
@@ -42,6 +43,12 @@ final class AgentFixture {
             balances.incrementAndGet();
             onBalance.run();
             return Map.of("account", account, "balance", 1200);
+        }
+
+        /** A customer record with PII in a nested value, as a CRM lookup might return it. */
+        public Map<String, Object> lookupCustomer(String customerId) {
+            lookups.add(customerId);
+            return Map.of("nino", "AB123456C", "notes", List.of("mail jo@example.com"));
         }
     }
 
@@ -71,7 +78,8 @@ final class AgentFixture {
                 .name("assistant")
                 .instruction("You help bank customers.")
                 .model(model)
-                .tools(FunctionTool.create(tools, "transferFunds"), FunctionTool.create(tools, "getBalance"))
+                .tools(FunctionTool.create(tools, "transferFunds"), FunctionTool.create(tools, "getBalance"),
+                        FunctionTool.create(tools, "lookupCustomer"))
                 .build();
         this.runner = new InMemoryRunner(agent, APP, regulus.asList());
     }

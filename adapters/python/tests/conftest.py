@@ -51,15 +51,23 @@ class ScriptedLlm(BaseLlm):
         yield self.script.pop(0) if self.script else text("done")
 
     def everything_sent(self) -> str:
-        return "\n".join(
-            p.text for r in self.requests for c in r.contents for p in (c.parts or []) if p.text
-        )
+        """All text and tool results the model was sent, across every request."""
+        sent = []
+        for r in self.requests:
+            for c in r.contents:
+                for p in c.parts or []:
+                    if p.text:
+                        sent.append(p.text)
+                    if p.function_response is not None and p.function_response.response:
+                        sent.append(json.dumps(p.function_response.response))
+        return "\n".join(sent)
 
 
 @dataclass
 class Tools:
     balances: int = 0
     transfers: int = 0
+    lookups: list[str] = field(default_factory=list)
 
     def get_balance(self) -> dict:
         """Returns the account balance."""
@@ -70,6 +78,11 @@ class Tools:
         """Transfers money."""
         self.transfers += 1
         return {"status": "sent", "amount": amount}
+
+    def lookup_customer(self, customer_id: str) -> dict:
+        """Returns a customer record."""
+        self.lookups.append(customer_id)
+        return {"nino": "AB123456C", "notes": ["mail jo@example.com"], "balance": 1200}
 
 
 @dataclass
@@ -85,8 +98,10 @@ class FakeControlPlane:
         body = json.loads(request.content or b"{}")
         if request.url.path == "/v1/check":
             self.checks.append(body)
-            texts = [t.replace("AB123456C", "<NINO_1>") for t in body.get("texts", [])]
-            redactions = {"NINO": 1} if texts != body.get("texts", []) else {}
+            sent = body.get("texts", [])
+            texts = [t.replace("AB123456C", "<NINO_1>").replace("jo@example.com", "<EMAIL_1>") for t in sent]
+            redactions = {name: n for name, raw in (("NINO", "AB123456C"), ("EMAIL", "jo@example.com"))
+                          if (n := sum(t.count(raw) for t in sent))}
             answer = self.decide(body) or {"decision": "allow"}
             answer.setdefault("texts", texts if answer["decision"] == "allow" else body.get("texts", []))
             answer.setdefault("redactions", redactions)
@@ -144,7 +159,7 @@ def make_harness(script: list[LlmResponse], plane: FakeControlPlane | None = Non
     llm = ScriptedLlm(model="gemini-2.5-flash", script=list(script), requests=[])
     tools = Tools()
     agent = LlmAgent(name="assistant", model=llm, instruction="You are a bank assistant.",
-                     tools=[tools.get_balance, tools.transfer_funds])
+                     tools=[tools.get_balance, tools.transfer_funds, tools.lookup_customer])
     client = client or RegulusClient("http://regulus.test",
                                      transport=transport or httpx.MockTransport(plane.handler))
     app = App(name=APP, root_agent=agent, plugins=[RegulusPlugin(client)])

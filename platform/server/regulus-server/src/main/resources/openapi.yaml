@@ -63,7 +63,11 @@ paths:
         | `model_output` | PII redaction of `texts` |
 
         For `model` and `model_output`, send every text part in `texts`; when the decision is
-        `allow`, replace the parts with the returned `texts` (same order and length).
+        `allow`, replace the parts with the returned `texts` (same order and length). For `model`,
+        also send every string value of the tool results going back to the model (function
+        responses, nested maps and lists included) as further `texts` entries after the text
+        parts, and write the returned values back in the same order. Do not send function-call
+        arguments: tools need the real values.
       requestBody:
         required: true
         content:

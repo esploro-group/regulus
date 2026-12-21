@@ -1,17 +1,16 @@
 # RegulusPrivacyPlugin
 
 !!! note "Status: runs inside ADK"
-    The plugin runs in `beforeModelCallback`, where it rewrites every text part of the request in
-    place, and in `afterModelCallback`, where it redacts the reply. Tokens such as `<NINO_1>`
-    are numbered consistently within a request, and only counts per pattern reach the audit
-    trail. Not yet: PII in tool results that go back to the model
-    ([#94](https://github.com/esploro-group/regulus/issues/94)), and one pattern catalogue shared with the privacy filter
-    ([#47](https://github.com/esploro-group/regulus/issues/47)). See [Project status](../status.md).
+    The plugin runs in `beforeModelCallback`, where it rewrites every text part and every tool
+    result (`functionResponse`) of the request, and in `afterModelCallback`, where it redacts the
+    reply. Tokens such as `<NINO_1>` are numbered consistently within a request, and only counts
+    per pattern reach the audit trail. Not yet: one pattern catalogue shared with the privacy
+    filter ([#47](https://github.com/esploro-group/regulus/issues/47)). See [Project status](../status.md).
 
 ## In one sentence
 
-Detects PII patterns in prompts and model output, replaces them with stable
-tokens, and never lets the raw values land in the audit trail.
+Detects PII patterns in prompts, tool results and model output, replaces them
+with stable tokens, and never lets the raw values land in the audit trail.
 
 ## Who does it apply to?
 
@@ -28,6 +27,13 @@ The plugin hooks two callbacks:
   token like `<NINO_1>`, and stores the mapping in the per-invocation
   context. The mutated prompt is what reaches the LLM; the raw value never
   leaves the JVM.
+- **Tool results** going back to the model are redacted in the same pass.
+  When a tool returns a customer record, an IBAN or an email address, ADK
+  sends that result to the model in the next request as a `functionResponse`
+  part. The plugin redacts every string value in it, nested maps and lists
+  included, with the same token numbering as the text, so `<NINO_1>` means
+  the same value wherever it appears in the request. The counts are recorded
+  on the same `decision.model` audit event.
 - **`AfterModelCallback`** runs on the response. It applies the same
   pattern set to the model's output before any downstream sink sees it —
   catching the case where the model happens to emit a number that looks
@@ -35,6 +41,30 @@ The plugin hooks two callbacks:
 
 Built-in patterns: NINO, IBAN, BIC, UK sort code, UK bank account number,
 UK postcode, email, NHS Number. Add custom patterns via the builder.
+
+### What is and is not redacted
+
+Redacted, in what is sent to the model and in what it sends back:
+
+- the text parts of the request (the prompt, the conversation so far);
+- tool results (`functionResponse` parts): every string value, in nested maps
+  and lists too ([#94](https://github.com/esploro-group/regulus/issues/94));
+- the text parts of the model's reply.
+
+Not redacted:
+
+- function-call arguments. The tool needs the real values, so the arguments
+  the model sends to a tool are left as they are.
+- the tool's own result as stored in the session, and the user's message as
+  stored in the session. Only the copy sent to the model is changed.
+- values in a tool result that are not strings (numbers, booleans). A number
+  such as an account number returned as an integer is not matched; return it
+  as a string if it should be redacted.
+- images, audio and other non-text parts.
+
+The Python adapter (`regulus-adk`) sends the string values of tool results to
+the control plane with the text parts and writes the redacted values back, so
+Python agents get the same behaviour.
 
 ### What each built-in pattern matches
 
@@ -129,6 +159,10 @@ patterns via a `@Bean` that produces a `RegulusPrivacyPlugin` and rely on
   `redactions: [NINO_1]`; the LLM gets the redacted form.
 - Add a synthetic NINO in the *response* (mock the model) → audit shows
   the response redaction also fired.
+- Have a tool return `{"nino": "AB123456C"}` → the model's next request
+  contains `<NINO_1>`, not the raw value, and the `decision.model` audit
+  event lists `NINO: 1`
+  (`RegulusControlsInRunnerTest.Privacy.piiInAToolResultIsRedactedBeforeItGoesBackToTheModel`).
 
 ## What an auditor will ask
 

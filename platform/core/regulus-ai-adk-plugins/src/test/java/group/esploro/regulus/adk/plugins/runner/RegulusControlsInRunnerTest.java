@@ -151,6 +151,37 @@ class RegulusControlsInRunnerTest {
             assertThat(f.auditMaps.toString()).as("audit records counts, never the PII")
                     .doesNotContain("AB123456C").doesNotContain("jane.doe@example.com");
         }
+
+        @Test
+        void piiInAToolResultIsRedactedBeforeItGoesBackToTheModel() {
+            AgentFixture f = new AgentFixture(
+                    new ScriptedLlm("gemini-2.5-flash",
+                            callTool("lookupCustomer", Map.of("customerId", "cust-9")),
+                            text("I found the customer.")),
+                    RegulusPlugins.builder(UK_GDPR));
+
+            List<Event> events = f.run("Look up customer cust-9", okState());
+
+            assertThat(f.model.requests()).hasSize(2);
+            String sent = f.model.everythingSent();
+            assertThat(sent).contains("<NINO_1>").contains("<EMAIL_1>")
+                    .doesNotContain("AB123456C").doesNotContain("jo@example.com");
+            assertThat(sent).as("non-PII in the tool result is untouched").contains("mail <EMAIL_1>");
+
+            // The tool got its real argument, and its own result (kept in the session) is unchanged.
+            assertThat(f.tools.lookups).containsExactly("cust-9");
+            Map<String, Object> response = toolResponse(events, "lookupCustomer").orElseThrow();
+            assertThat(response).containsEntry("nino", "AB123456C");
+            assertThat(response.get("notes").toString()).contains("jo@example.com");
+
+            assertThat(f.auditWhere("code", "pii_redacted")).singleElement().satisfies(e -> {
+                assertThat(e.get("operation")).isEqualTo("decision.model");
+                Map<?, ?> d = (Map<?, ?>) e.get("details");
+                assertThat((Map<?, ?>) d.get("redactions")).containsEntry("NINO", 1).containsEntry("EMAIL", 1);
+            });
+            assertThat(f.auditMaps.toString()).as("audit records counts, never the PII")
+                    .doesNotContain("AB123456C").doesNotContain("jo@example.com");
+        }
     }
 
     @Nested
