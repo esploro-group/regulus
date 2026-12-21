@@ -96,6 +96,59 @@ class PolicySetsTest {
     }
 
     @Test
+    void rejectsUnquotedYaml11BooleansAndNumbersInIdentifierFields() {
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("jurisdiction: NO")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("rules[0] ('r').when.jurisdiction")
+                .hasMessageContaining("NO was read as a boolean; quote it (\"NO\")");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("tenant: yes")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("yes was read as a boolean");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("jurisdiction: [SE, NO]")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("NO was read as a boolean; quote it (\"NO\")");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("attributes:\n  tier: 010")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("leading zero");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("claims:\n  count: 1e6")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("was read as a number");
+    }
+
+    @Test
+    void aQuotedNorwayJurisdictionMatches() {
+        PolicySet set = PolicySets.parse(ruleWithWhen("jurisdiction: \"NO\""));
+        assertThat(set.rules().get(0).when().jurisdiction().anyOf()).containsExactly("NO");
+    }
+
+    @Test
+    void attributesKeepTrueFalseAndRejectOtherYamlBooleans() {
+        PolicySet set = PolicySets.parse(ruleWithWhen("attributes:\n  active: true\n  archived: FALSE"));
+        assertThat(set.rules().get(0).when().attributes().get("active").anyOf()).containsExactly("true");
+        assertThat(set.rules().get(0).when().attributes().get("archived").anyOf()).containsExactly("false");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("attributes:\n  active: yes")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("is a YAML boolean; use true or false");
+    }
+
+    @Test
+    void attributeNumbersAreCanonicalisedToMatchAdapterSpellings() {
+        PolicySet set = PolicySets.parse(ruleWithWhen(
+                "attributes:\n  ratio: 1.50\n  exposure: 1e3\n  offset: +5\n  total: 1_000"));
+        var attrs = set.rules().get(0).when().attributes();
+        // The policy spells these 1.50/1e3/+5/1_000; the adapters send the canonical forms.
+        assertThat(attrs.get("ratio").anyOf()).containsExactly("1.5");
+        assertThat(attrs.get("exposure").anyOf()).containsExactly("1000.0");
+        assertThat(attrs.get("offset").anyOf()).containsExactly("5");
+        assertThat(attrs.get("total").anyOf()).containsExactly("1000");
+    }
+
+    @Test
     void acceptsScalarNumbersAndBooleansAsConditionValues() {
         PolicySet set = PolicySets.parse("""
                 apiVersion: regulus.esploro.io/v1
