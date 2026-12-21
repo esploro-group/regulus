@@ -226,4 +226,29 @@ class SealedAuditLoggerTest {
 
         assertThat(rejected).isEmpty();
     }
+
+    @Test
+    void failingRejectionHandlerDoesNotStopLaterHandlers() {
+        AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+        logger.addRejectionHandler((event, reason) -> {
+            throw new RuntimeException("db down");
+        });
+        List<AuditEvent> received = new ArrayList<>();
+        logger.addRejectionHandler((event, reason) -> received.add(event));
+        AuditEvent invalid = AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId("corr-invalid")
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message("invalid")
+                .details(Map.of("userAgent", "x".repeat(AuditLimits.USER_AGENT + 1)))
+                .build();
+
+        logger.log(invalid);
+
+        assertThat(received).containsExactly(invalid);
+    }
 }
