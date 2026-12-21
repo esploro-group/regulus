@@ -110,6 +110,42 @@ The file may contain several chains (one per writer on the topic); the verifier 
 by `chainId` and checks each chain independently. Order within each chain is the order the
 partition delivered it — do not sort or shuffle a JSONL file before verifying it.
 
+## Rejected events
+
+An event is rejected before sealing when `eventId`, `correlationId`, `type` or `timestamp`
+is missing, or when a string field is longer than its column allows (the limits live in
+`AuditLimits`, covering the event fields and `details` values such as `userAgent`). Values
+are never truncated during validation. In the dead-letter row, however, `event_id` and
+`correlation_id` are truncated to 256 characters and `error_message` to 500 so the insert
+can succeed; `event_hash` is computed over the full canonical event, so it still identifies
+the original event.
+
+A rejected event does not enter the chain, so it leaves no gap in `chainIndex`.
+`AuditLogger` logs an `ERROR` naming the field and the limit (for example
+`userAgent has 201 characters, limit is 200`) and notifies every registered
+`AuditLogger.RejectionHandler`.
+
+To keep rejected events, declare a handler bean; the auto-configuration registers every
+`RejectionHandler` bean on the `AuditLogger`:
+
+```java
+@Bean
+AuditLogger.RejectionHandler rejectionHandler(DataSource dataSource) {
+    return new DatabaseRejectionHandler(dataSource, "default");
+}
+```
+
+Migration `V004__create_audit_dead_letters.sql` creates the `audit_dead_letters` table,
+which `DatabaseRejectionHandler` writes to. The table stores identifiers (`event_id`,
+`event_type`, `correlation_id`, `tenant_id`, `occurred_at`, `rejected_at`), the failed
+check (`error_class`, `error_message`) and `event_hash`, the SHA-256 of the canonical
+event JSON. It never stores the event contents: the hash identifies the event without
+retaining its payload.
+
+If the database is unavailable when an event is rejected, the `INSERT` fails (the logger
+records the handler failure) and only the `ERROR` rejection line remains in the application
+log.
+
 ## How an auditor verifies
 
 ### From a JSONL file
@@ -200,6 +236,16 @@ The period must be at least the longest retention rule that applies to the recor
 
 Erasure requests (#17) take the same route: a single event inside a chain cannot be removed
 in place, so the affected period is archived and the whole period retired.
+
+`audit_dead_letters` is not append-only, so its rows can be deleted individually; the
+`rejected_at` index exists for that. Regulus ships no retention job or setting for this
+table — configure it per deployment, with a window shorter than the `audit_events`
+retention but at least as long as your incident investigation window. For example, with a
+window chosen for illustration only:
+
+```sql
+DELETE FROM audit_dead_letters WHERE rejected_at < now() - INTERVAL '30 days'; -- example window
+```
 
 ## Limits
 
