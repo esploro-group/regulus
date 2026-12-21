@@ -29,6 +29,7 @@ public class AuditLogger {
 
     private final ObjectMapper objectMapper;
     private final List<AuditSink> sinks;
+    private final List<RejectionHandler> rejectionHandlers;
     private final Optional<AuditChain> chain;
 
     public AuditLogger() {
@@ -41,6 +42,7 @@ public class AuditLogger {
             .registerModule(new Jdk8Module())
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         this.sinks = new CopyOnWriteArrayList<>();
+        this.rejectionHandlers = new CopyOnWriteArrayList<>();
         this.chain = Optional.ofNullable(chain);
 
         // Always log to structured logger
@@ -50,6 +52,11 @@ public class AuditLogger {
     public void addSink(AuditSink sink) {
         sinks.add(sink);
         log.info("Added audit sink: {}", sink.getClass().getSimpleName());
+    }
+
+    public void addRejectionHandler(RejectionHandler handler) {
+        rejectionHandlers.add(handler);
+        log.info("Added rejection handler: {}", handler.getClass().getSimpleName());
     }
 
     public Optional<AuditChain> chain() {
@@ -64,8 +71,19 @@ public class AuditLogger {
     public void log(AuditEvent event) {
         Optional<String> rejection = rejectionReason(event);
         if (rejection.isPresent()) {
+            String reason = rejection.get();
             log.error("Rejecting invalid audit event: eventId={}, reason={}",
-                event == null ? null : event.eventId(), rejection.get());
+                event == null ? null : event.eventId(), reason);
+            if (event != null) {
+                for (RejectionHandler handler : rejectionHandlers) {
+                    try {
+                        handler.onRejected(event, reason);
+                    } catch (Exception e) {
+                        log.error("Failed to deliver rejected audit event to handler {}: {}",
+                            handler.getClass().getSimpleName(), e.getMessage());
+                    }
+                }
+            }
             return;
         }
         SealedAuditEvent sealed = chain.map(c -> c.append(event)).orElse(null);
@@ -202,6 +220,17 @@ public class AuditLogger {
         default void writeSealed(SealedAuditEvent sealed) {
             write(sealed.event());
         }
+    }
+
+    /**
+     * Handler for audit events rejected before reaching any sink. The reason
+     * names the failed check, so a handler can persist or alert on the
+     * rejected event without the logger knowing where it is stored. Handlers
+     * are not called for a null event, since there is nothing to persist.
+     */
+    @FunctionalInterface
+    public interface RejectionHandler {
+        void onRejected(AuditEvent event, String reason);
     }
 
     /**
