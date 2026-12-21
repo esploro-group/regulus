@@ -1,3 +1,4 @@
+
 package group.esploro.regulus.cli.cmd.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,9 +10,12 @@ import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.audit.integrity.JdbcAuditChainReader;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.Spec;
 
+import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -53,6 +57,9 @@ public final class AuditVerifyCommand implements Callable<Integer> {
 
     private final Function<String, String> env;
 
+    @Spec
+    CommandSpec spec;
+
     public AuditVerifyCommand() {
         this(System::getenv);
     }
@@ -85,24 +92,27 @@ public final class AuditVerifyCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
+        PrintWriter out = spec.commandLine().getOut();
+        PrintWriter err = spec.commandLine().getErr();
+
         if (chainFile != null && jdbcUrl != null) {
-            return usage("pass either a JSONL chain file or --jdbc-url, not both");
+            return usage(err, "pass either a JSONL chain file or --jdbc-url, not both");
         }
         if (chainFile == null && jdbcUrl == null) {
-            return usage("pass a JSONL chain file or --jdbc-url");
+            return usage(err, "pass a JSONL chain file or --jdbc-url");
         }
         if (chainFile != null) {
             if (chainId != null) {
-                return usage("--chain-id applies only to --jdbc-url");
+                return usage(err, "--chain-id applies only to --jdbc-url");
             }
-            return verifyFile(chainFile);
+            return verifyFile(chainFile, out, err);
         }
-        return verifyDatabase();
+        return verifyDatabase(out, err);
     }
 
-    private Integer verifyFile(Path file) {
+    private Integer verifyFile(Path file, PrintWriter out, PrintWriter err) {
         if (!Files.exists(file)) {
-            System.err.println("regulus audit verify: file not found: " + file);
+            err.println("regulus audit verify: file not found: " + file);
             return 2;
         }
         ObjectMapper mapper = mapper();
@@ -117,47 +127,47 @@ public final class AuditVerifyCommand implements Callable<Integer> {
                 try {
                     sealed = mapper.readValue(trimmed, SealedAuditEvent.class);
                 } catch (Exception e) {
-                    System.err.println("regulus audit verify: failed to parse line "
+                    err.println("regulus audit verify: failed to parse line "
                             + lineNumber + ": " + e.getMessage());
                     return 2;
                 }
                 chains.computeIfAbsent(sealed.chainId(), id -> new ArrayList<>()).add(sealed);
             }
         } catch (Exception e) {
-            System.err.println("regulus audit verify: I/O error: " + e.getMessage());
+            err.println("regulus audit verify: I/O error: " + e.getMessage());
             return 2;
         }
-        return report(chains);
+        return report(chains, out, err);
     }
 
-    private Integer verifyDatabase() {
+    private Integer verifyDatabase(PrintWriter out, PrintWriter err) {
         try (Connection connection = openConnection()) {
             List<String> available = JdbcAuditChainReader.listChains(connection);
             String selected = (chainId == null || chainId.isBlank()) ? null : chainId.trim();
             if (selected != null && !available.contains(selected)) {
-                System.err.println("regulus audit verify: chain not found: " + selected
+                err.println("regulus audit verify: chain not found: " + selected
                         + " (available: " + String.join(", ", available) + ")");
                 return 2;
             }
             if (selected == null) {
                 if (available.size() > 1) {
-                    return usage("audit_events holds several chains; pass --chain-id (one of: "
+                    return usage(err, "audit_events holds several chains; pass --chain-id (one of: "
                             + String.join(", ", available) + ")");
                 }
                 if (available.isEmpty()) {
-                    System.out.println("regulus audit verify: no events found");
+                    err.println("regulus audit verify: no events found");
                     return 2;
                 }
                 selected = available.get(0);
             }
             Map<String, List<SealedAuditEvent>> chains = new LinkedHashMap<>();
             chains.put(selected, JdbcAuditChainReader.readChain(connection, selected));
-            return report(chains);
+            return report(chains, out, err);
         } catch (SQLException e) {
-            System.err.println("regulus audit verify: database error: " + e.getMessage());
+            err.println("regulus audit verify: database error: " + e.getMessage());
             return 2;
         } catch (RuntimeException e) {
-            System.err.println("regulus audit verify: failed to read audit events: " + e.getMessage());
+            err.println("regulus audit verify: failed to read audit events: " + e.getMessage());
             return 2;
         }
     }
@@ -178,28 +188,32 @@ public final class AuditVerifyCommand implements Callable<Integer> {
         return props;
     }
 
-    private Integer report(Map<String, List<SealedAuditEvent>> chains) {
+    private Integer report(
+            Map<String, List<SealedAuditEvent>> chains,
+            PrintWriter out,
+            PrintWriter err) {
+
         HashChainAuditChain verifier = new HashChainAuditChain();
         int total = 0;
         for (Map.Entry<String, List<SealedAuditEvent>> chain : chains.entrySet()) {
             total += chain.getValue().size();
             Optional<HashChainAuditChain.ChainFailure> failure = verifier.firstFailure(chain.getValue());
             if (failure.isPresent()) {
-                System.out.println("regulus audit verify: FAILED — chain integrity broken");
+                out.println("regulus audit verify: FAILED — chain integrity broken");
                 if (chains.size() > 1) {
-                    System.out.println("  chain: " + chain.getKey());
+                    out.println("  chain: " + chain.getKey());
                 }
-                System.out.println("  first broken event: chainIndex=" + failure.get().chainIndex()
+                out.println("  first broken event: chainIndex=" + failure.get().chainIndex()
                         + " reason=" + failure.get().reason().label());
                 return 1;
             }
         }
         if (total == 0) {
             // A truncated or empty export must never be reported as a pass.
-            System.out.println("regulus audit verify: no events found");
+            err.println("regulus audit verify: no events found");
             return 2;
         }
-        System.out.println("regulus audit verify: OK (" + total + " events)");
+        out.println("regulus audit verify: OK (" + total + " events)");
         return 0;
     }
 
@@ -212,8 +226,8 @@ public final class AuditVerifyCommand implements Callable<Integer> {
                 .build();
     }
 
-    private static Integer usage(String message) {
-        System.err.println("regulus audit verify: " + message);
+    private static Integer usage(PrintWriter err, String message) {
+        err.println("regulus audit verify: " + message);
         return 2;
     }
 }

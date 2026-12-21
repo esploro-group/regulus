@@ -150,6 +150,7 @@ API may change between minor versions.
 - check_relative_links.py skips links inside ~~~ fenced code blocks, not only backtick fences (#213).
 - check_relative_links.py resolves links that start with / against the repository root, not the filesystem root (#212).
 - `regulus init` rejects invalid `--package` values with exit code 2 before creating project files (#190).
+- `regulus audit verify` now uses picocli's `out` and `err` writers for all command output. The "no events found" message is written to stderr instead of stdout, allowing output to be captured correctly in tests and keeping error messages separate from normal output (#209).
 - **Audit events are validated before sealing.** An event the database would reject (such as one missing a required field or with a value longer than its column) was previously sealed into the hash chain before validation, leaving a gap in the chain when the write failed. `AuditLogger` now rejects invalid events before sealing, checking the required fields and the field lengths defined in `AuditLimits` without truncating values. The rejected event is logged with its event id for now (#46).
 - The Python adapter's `RegulusClient` rejects a base URL that is not `http://` or `https://` when it is created, instead of blocking every call as "control plane unreachable" (#208).
 - The Python adapter's `RegulusClient.record()` and kill-switch methods raise `RegulusUnavailableError` when the server answers 200 with JSON that is not an object, as `health()` already does (#205).
@@ -595,3 +596,8 @@ demoted `regulus-ai-llm` module): see
 [0.2.1]: https://github.com/esploro-group/regulus/releases/tag/v0.2.1
 [0.2.0]: https://github.com/esploro-group/regulus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/esploro-group/regulus/releases/tag/v0.1.0
+Context window full
+Start a new chat with an automatic summary of this conversation, or upgrade to continue here with more context available in every chat.
+
+
+

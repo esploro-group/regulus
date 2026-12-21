@@ -1,3 +1,4 @@
+
 package group.esploro.regulus.cli.cmd.audit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -95,18 +96,19 @@ class AuditVerifyCommandTest {
                 "0".repeat(64), Optional.empty(), ev2.keyId());
         Path file = writeChain(tmp, List.of(ev1, forged));
 
-        PrintStream originalOut = System.out;
-        ByteArrayOutputStream captured = new ByteArrayOutputStream();
-        try {
-            System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
-            int code = new CommandLine(new AuditVerifyCommand()).execute(file.toString());
-            assertThat(code).isEqualTo(1);
-            String output = captured.toString(StandardCharsets.UTF_8);
-            assertThat(output).contains("chainIndex=1");
-            assertThat(output).contains("event-hash mismatch");
-        } finally {
-            System.setOut(originalOut);
-        }
+        StringWriter capturedOut = new StringWriter();
+        StringWriter capturedErr = new StringWriter();
+
+        CommandLine commandLine = new CommandLine(new AuditVerifyCommand())
+                .setOut(new PrintWriter(capturedOut, true))
+                .setErr(new PrintWriter(capturedErr, true));
+
+        int code = commandLine.execute(file.toString());
+
+        assertThat(code).isEqualTo(1);
+        assertThat(capturedOut.toString()).contains("chainIndex=1");
+        assertThat(capturedOut.toString()).contains("event-hash mismatch");
+        assertThat(capturedErr.toString()).isEmpty();
     }
 
     @Test
@@ -116,16 +118,18 @@ class AuditVerifyCommandTest {
         Path blanks = tmp.resolve("blanks.jsonl");
         Files.writeString(blanks, "  \n\t\n\n");
 
-        PrintStream originalOut = System.out;
-        ByteArrayOutputStream captured = new ByteArrayOutputStream();
-        try {
-            System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
-            assertThat(new CommandLine(new AuditVerifyCommand()).execute(empty.toString())).isEqualTo(2);
-            assertThat(new CommandLine(new AuditVerifyCommand()).execute(blanks.toString())).isEqualTo(2);
-            assertThat(captured.toString(StandardCharsets.UTF_8)).contains("no events found");
-        } finally {
-            System.setOut(originalOut);
-        }
+        StringWriter capturedOut = new StringWriter();
+        StringWriter capturedErr = new StringWriter();
+
+        CommandLine commandLine = new CommandLine(new AuditVerifyCommand())
+                .setOut(new PrintWriter(capturedOut, true))
+                .setErr(new PrintWriter(capturedErr, true));
+
+        assertThat(commandLine.execute(empty.toString())).isEqualTo(2);
+        assertThat(commandLine.execute(blanks.toString())).isEqualTo(2);
+
+        assertThat(capturedErr.toString()).contains("regulus audit verify: no events found");
+        assertThat(capturedOut.toString()).isEmpty();
     }
 
     @Test
