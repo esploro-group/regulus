@@ -81,8 +81,13 @@ rule's `id` and `then`. Rule ids must be unique inside a set. `title` and `descr
 documentation only.
 
 Quote anything that YAML could read as a date, version number or boolean in a metadata
-field or identifier: `version: "2026.12.1"`, `purpose: "2024"`. Numbers and booleans are
-accepted as condition values and compared as text.
+field or identifier: `version: "2026.12.1"`, `purpose: "2024"`. Identifier fields
+(`tenant`, `jurisdiction`, `purpose`, `target.kind`, `target.id` and claim values) must be
+strings — an unquoted boolean (`jurisdiction: NO`) or number is rejected with a quoting
+hint, because YAML 1.1 reads `NO` as `false` and `010` as octal `8`. Quote such values:
+`jurisdiction: "NO"`. In `attributes`, `true` and `false` are accepted (other YAML 1.1
+boolean spellings such as `yes`/`no` and numbers with a leading zero are rejected);
+numbers and booleans are compared as text.
 
 ## Matching
 
