@@ -2,8 +2,8 @@
 """Fail if a relative Markdown link outside documentation/docs points to a missing path.
 
 External URLs, mailto: links and pure #anchors are skipped. Links inside
-fenced code blocks are ignored, so template examples (e.g. `related.md`
-in docs/project-conventions.md) never fail the check.
+backtick or tilde fenced code blocks are ignored, so template examples
+(e.g. `related.md` in docs/project-conventions.md) never fail the check.
 """
 import re
 import sys
@@ -20,12 +20,17 @@ def check(root: Path) -> list[str]:
         # documentation/docs is excluded: mkdocs build --strict already validates it.
         if rel.parts[0] == ".git" or rel.parts[:2] == ("documentation", "docs"):
             continue
-        in_fence = False
+        fence_marker = None
         for lineno, line in enumerate(md.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            if line.lstrip().startswith("```"):
-                in_fence = not in_fence
+            stripped = line.lstrip()
+            if stripped.startswith(("```", "~~~")):
+                marker = stripped[0]
+                if fence_marker is None:
+                    fence_marker = marker
+                elif marker == fence_marker:
+                    fence_marker = None
                 continue
-            if in_fence:
+            if fence_marker is not None:
                 continue
             for target in LINK.findall(line):
                 if target.startswith(SKIP_PREFIXES):

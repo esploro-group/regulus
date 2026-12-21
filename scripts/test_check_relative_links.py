@@ -23,3 +23,30 @@ def test_link_resolution(tmp_path, target, should_resolve):
 
     expected = [] if should_resolve else [f"{document}:1: broken relative link -> {target}"]
     assert check(tmp_path) == expected
+
+
+def test_tilde_fence_ignores_links(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "~~~markdown\n[example](related.md)\n~~~\n", encoding="utf-8"
+    )
+
+    assert check(tmp_path) == []
+
+
+def test_link_after_tilde_fence_is_checked(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "~~~markdown\n[example](related.md)\n~~~\n[actual](missing.md)\n",
+        encoding="utf-8",
+    )
+
+    assert check(tmp_path) == ["guide.md:4: broken relative link -> missing.md"]
+
+
+@pytest.mark.parametrize(("outer", "inner"), [("```", "~~~"), ("~~~", "```")])
+def test_different_fence_marker_does_not_close_block(tmp_path, outer, inner):
+    (tmp_path / "guide.md").write_text(
+        f"{outer}markdown\n{inner}\n[example](related.md)\n{outer}\n[actual](missing.md)\n",
+        encoding="utf-8",
+    )
+
+    assert check(tmp_path) == ["guide.md:5: broken relative link -> missing.md"]

@@ -141,6 +141,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- check_relative_links.py skips links inside ~~~ fenced code blocks, not only backtick fences (#213).
 - check_relative_links.py resolves links that start with / against the repository root, not the filesystem root (#212).
 - `regulus init` rejects invalid `--package` values with exit code 2 before creating project files (#190).
 - **Audit events are validated before sealing.** An event the database would reject (such as one missing a required field or with a value longer than its column) was previously sealed into the hash chain before validation, leaving a gap in the chain when the write failed. `AuditLogger` now rejects invalid events before sealing, checking the required fields and the field lengths defined in `AuditLimits` without truncating values. The rejected event is logged with its event id for now (#46).
