@@ -9,11 +9,16 @@ import group.esploro.regulus.adk.plugins.RegulusPlugins;
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
 import group.esploro.regulus.compliance.ResidencyPolicy;
+import group.esploro.regulus.registry.AutoxgbInventoryReader;
+import group.esploro.regulus.registry.ModelRegistryEntry;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
+import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +60,9 @@ public final class RegulusServer {
             description = "Serve the Regulus controls over HTTP (see /v1/openapi.yaml).")
     static final class Serve implements Callable<Integer> {
 
+        @Spec
+        CommandLine.Model.CommandSpec spec;
+
         @Option(names = "--host", defaultValue = "127.0.0.1",
                 description = "Address to bind (default: ${DEFAULT-VALUE}; loopback only).")
         String host;
@@ -94,11 +102,26 @@ public final class RegulusServer {
                 description = "Extra model registry entries, e.g. my-model=REGULATED. Added to the default registry.")
         Map<String, Tier> modelTiers = new LinkedHashMap<>();
 
+        @Option(names = "--model-inventory", paramLabel = "<file>",
+                description = "AutoXGBoost inventory JSON record to register (repeatable). "
+                        + "Tier comes from --model-tier, defaulting to EXPERIMENTAL.")
+        List<Path> modelInventories = new ArrayList<>();
+
         @Option(names = "--no-kill-switch", description = "Run without the kill switch.")
         boolean noKillSwitch;
 
         @Override
         public Integer call() throws Exception {
+            List<LoadedModel> inventory;
+            try {
+                inventory = loadInventories(modelInventories, modelTiers);
+            } catch (IllegalArgumentException e) {
+                PrintWriter err = spec != null ? spec.commandLine().getErr() : new PrintWriter(System.err, true);
+                err.println("regulus-server: " + e.getMessage());
+                err.flush();
+                return 2;
+            }
+
             ComplianceProfile profile = ComplianceProfiles.compose(profiles);
             ResidencyPolicy residency = allowedRegions == null || allowedRegions.isEmpty()
                     ? profile.residency()
@@ -110,13 +133,16 @@ public final class RegulusServer {
             RegulusPlugins.Builder b = RegulusPlugins.builder(profile)
                     .auditSink(auditStdout ? AuditSink.stdout() : AuditSink.jsonl(auditFile))
                     .residency(residencyPlugin)
-                    .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers)));
+                    .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers, inventory)));
             if (noKillSwitch) b.killSwitch(null);
             RegulusPlugins plugins = b.build();
 
             ControlPlaneHttpServer server = new ControlPlaneHttpServer(
                     plugins.controlPlane(), host, port, token, version());
             server.start();
+            for (LoadedModel model : inventory) {
+                System.err.println(formatInventoryLine(model));
+            }
             System.err.printf("regulus-server %s listening on http://%s:%d (profile %s; audit %s; token %s)%n",
                     version(), host, server.port(), profile.id(),
                     auditStdout ? "stdout" : auditFile.toAbsolutePath(), token == null || token.isBlank() ? "off" : "on");
@@ -129,11 +155,63 @@ public final class RegulusServer {
             return 0;
         }
 
+        record LoadedModel(String modelId, Tier tier, List<String> missingFields) {}
+
+        static List<LoadedModel> loadInventories(List<Path> files, Map<String, Tier> modelTiers) {
+            if (files == null || files.isEmpty()) return List.of();
+            AutoxgbInventoryReader reader = new AutoxgbInventoryReader();
+            List<LoadedModel> loaded = new ArrayList<>(files.size());
+            for (Path file : files) {
+                ModelRegistryEntry entry;
+                try {
+                    entry = reader.read(file);
+                } catch (Exception e) {
+                    throw new IllegalArgumentException(
+                            "Failed to read model inventory " + file + ": " + e.getMessage(), e);
+                }
+                if (entry.modelId() == null || entry.modelId().isBlank()) {
+                    throw new IllegalArgumentException(
+                            "Failed to read model inventory " + file + ": model_id is missing or blank");
+                }
+                Tier tier = modelTiers != null ? modelTiers.getOrDefault(entry.modelId(), Tier.EXPERIMENTAL)
+                        : Tier.EXPERIMENTAL;
+                loaded.add(new LoadedModel(entry.modelId(), tier, missingFields(entry)));
+            }
+            return List.copyOf(loaded);
+        }
+
+        static String formatInventoryLine(LoadedModel model) {
+            return String.format("model-inventory: %s tier=%s requires_institution_input=%s",
+                    model.modelId(), model.tier(), model.missingFields());
+        }
+
+        private static List<String> missingFields(ModelRegistryEntry entry) {
+            Object raw = entry.metadata().get("requires_institution_input");
+            if (raw instanceof List<?> list) {
+                return list.stream().map(String::valueOf).toList();
+            }
+            return List.of();
+        }
+
         /** The default registry with {@code extra} layered on top. */
         static ModelRegistry registry(Map<String, Tier> extra) {
+            return registry(extra, List.of());
+        }
+
+        /** The default registry with inventory models and {@code extra} layered on top. */
+        static ModelRegistry registry(Map<String, Tier> extra, List<LoadedModel> inventory) {
+            Map<String, Tier> merged = new LinkedHashMap<>();
+            if (inventory != null) {
+                for (LoadedModel model : inventory) {
+                    merged.put(model.modelId(), model.tier());
+                }
+            }
+            if (extra != null) {
+                merged.putAll(extra);
+            }
             ModelRegistry defaults = ModelRegistry.defaultRegistry();
-            if (extra == null || extra.isEmpty()) return defaults;
-            ModelRegistry overrides = ModelRegistry.of(extra);
+            if (merged.isEmpty()) return defaults;
+            ModelRegistry overrides = ModelRegistry.of(merged);
             return new ModelRegistry() {
                 @Override
                 public Tier tierOf(String modelId) {

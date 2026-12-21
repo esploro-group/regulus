@@ -10,6 +10,7 @@ API may change between minor versions.
 
 - Kill-switch scopes are validated client-side before any request is sent: `global` or `app:`/`tenant:`/`agent:` with a non-blank name, with a `ValueError` naming the accepted forms instead of a confusing 404/400 from the server (#187).
 - Model inventory: `AutoxgbInventoryReader` reads an autoxgb inventory record into a `ModelRegistryEntry` (#218).
+- `regulus-server serve --model-inventory <file>` registers models from autoxgb inventory records; the tier still comes from `--model-tier` (#219).
 - **Durable audit hash chain in Postgres.** Audit integrity is now persisted and verifiable
   from storage. `SealedAuditEvent` carries `chainId` and each writer (process or replica)
   appends its own chain; `HashChainAuditChain` resumes from the last committed `ChainHead`

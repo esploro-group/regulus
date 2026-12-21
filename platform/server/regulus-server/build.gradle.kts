@@ -16,6 +16,7 @@ dependencies {
     // The controls themselves: the same plugin instances the Java ADK Runner uses.
     implementation(project(":platform:core:regulus-ai-adk-plugins"))
     implementation(project(":platform:core:regulus-ai-compliance"))
+    implementation(project(":platform:core:regulus-ai-model-registry"))
     implementation(project(":platform:core:regulus-ai-observability"))
 
     implementation("info.picocli:picocli:4.7.6")
