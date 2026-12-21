@@ -2,6 +2,7 @@ package group.esploro.regulus.privacy;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.StringJoiner;
 import java.util.regex.Pattern;
 
 import static java.util.Map.entry;
@@ -42,7 +43,21 @@ public final class Iban {
             entry("YE", 30)
     );
 
+    /** Compact and paper-format candidates. Check each match with {@link #isValid(String)}. */
+    public static final Pattern CANDIDATE = candidatePattern();
+
     private Iban() {
+    }
+
+    private static Pattern candidatePattern() {
+        // Stop at the national length so a following word cannot become another group.
+        StringJoiner alternatives = new StringJoiner("|");
+        LENGTHS.forEach((country, length) -> {
+            String groups = " ?[A-Z0-9]{4}".repeat(length / 4 - 1);
+            String tail = length % 4 == 0 ? "" : " ?[A-Z0-9]{" + length % 4 + "}";
+            alternatives.add(country + "\\d{2}" + groups + tail);
+        });
+        return Pattern.compile("\\b(?=[A-Z]{2}\\d{2})(?:" + alternatives + ")\\b", Pattern.CASE_INSENSITIVE);
     }
 
     public static boolean isValid(String input) {
