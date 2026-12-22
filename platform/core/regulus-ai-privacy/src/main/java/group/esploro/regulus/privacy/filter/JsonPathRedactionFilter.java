@@ -3,12 +3,9 @@ package group.esploro.regulus.privacy.filter;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
-import com.jayway.jsonpath.Configuration;
-import com.jayway.jsonpath.JsonPath;
-import com.jayway.jsonpath.Option;
-import com.jayway.jsonpath.PathNotFoundException;
 import group.esploro.regulus.privacy.model.RedactionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,20 +19,44 @@ import java.util.UUID;
 /**
  * Privacy filter that redacts sensitive fields using JSONPath expressions.
  * Supports configurable paths and replacement strategies.
+ *
+ * <p>Rule paths use this subset of JSONPath:
+ * <pre>
+ *   path    := "$" segment+ | name segment*
+ *   segment := "." name | "[" index "]" | "[*]"
+ *   index   := one or more digits (zero-based)
+ * </pre>
+ * where {@code name} is a field name that does not contain {@code . [ ] * ' "}.
+ * {@code [n]} selects one array element and {@code [*]} selects every element of an
+ * array (or every member value of an object); segments can be combined freely, for
+ * example {@code $.users[*].ssn}, {@code $.users[0].ssn} or
+ * {@code $.accounts[*].holders[*].iban}. A path that matches nothing in a document
+ * redacts nothing.
+ *
+ * <p>Anything outside this subset (recursive descent {@code ..}, filters, slices,
+ * unions, negative indices, quoted bracket names, {@code .*}) is rejected with an
+ * {@link IllegalArgumentException} when the filter is constructed, so a rule can never
+ * be configured that silently matches nothing.
  */
 public class JsonPathRedactionFilter implements PrivacyFilter {
 
     private static final Logger log = LoggerFactory.getLogger(JsonPathRedactionFilter.class);
 
     private final List<RedactionRule> rules;
+    private final List<List<Segment>> compiledPaths;
     private final ObjectMapper objectMapper;
-    private final Configuration jsonPathConfig;
 
+    /**
+     * @throws IllegalArgumentException if any rule path is outside the supported
+     *         JSONPath subset described on this class
+     */
     public JsonPathRedactionFilter(List<RedactionRule> rules) {
         this.rules = new ArrayList<>(rules);
+        this.compiledPaths = new ArrayList<>(this.rules.size());
+        for (RedactionRule rule : this.rules) {
+            compiledPaths.add(parseJsonPath(rule.jsonPath()));
+        }
         this.objectMapper = new ObjectMapper();
-        this.jsonPathConfig = Configuration.defaultConfiguration()
-            .addOptions(Option.SUPPRESS_EXCEPTIONS);
     }
 
     @Override
@@ -54,19 +75,8 @@ public class JsonPathRedactionFilter implements PrivacyFilter {
             List<RedactionResult.RedactedField> redactedFields = new ArrayList<>();
             Map<String, Object> metadata = new HashMap<>();
 
-            for (RedactionRule rule : rules) {
-                try {
-                    Object result = JsonPath.using(jsonPathConfig)
-                        .parse(content)
-                        .read(rule.jsonPath());
-
-                    if (result != null) {
-                        rootNode = applyRedaction(rootNode, rule, redactedFields);
-                    }
-                } catch (PathNotFoundException e) {
-                    // Path not found, nothing to redact
-                    log.trace("Path '{}' not found in content", rule.jsonPath());
-                }
+            for (int i = 0; i < rules.size(); i++) {
+                redactPath(rootNode, compiledPaths.get(i), 0, rules.get(i), redactedFields);
             }
 
             String redactedContent = objectMapper.writeValueAsString(rootNode);
@@ -98,52 +108,142 @@ public class JsonPathRedactionFilter implements PrivacyFilter {
         return 100;
     }
 
-    private JsonNode applyRedaction(JsonNode rootNode, RedactionRule rule,
-                                    List<RedactionResult.RedactedField> redactedFields) {
-        String[] pathParts = parseJsonPath(rule.jsonPath());
-        return redactPath(rootNode, pathParts, 0, rule, redactedFields);
+    /** One parsed step of a rule path. */
+    private sealed interface Segment permits Field, Index, Wildcard {}
+
+    private record Field(String name) implements Segment {}
+
+    private record Index(int index) implements Segment {}
+
+    private record Wildcard() implements Segment {}
+
+    private void redactPath(JsonNode node, List<Segment> path, int depth,
+                            RedactionRule rule, List<RedactionResult.RedactedField> redactedFields) {
+        if (node == null) {
+            return;
+        }
+        boolean last = depth == path.size() - 1;
+        Segment segment = path.get(depth);
+
+        if (segment instanceof Field field) {
+            if (node instanceof ObjectNode objectNode && objectNode.has(field.name())) {
+                if (last) {
+                    objectNode.set(field.name(), replacementNode(rule, redactedFields));
+                } else {
+                    redactPath(objectNode.get(field.name()), path, depth + 1, rule, redactedFields);
+                }
+            }
+        } else if (segment instanceof Index idx) {
+            if (node instanceof ArrayNode arrayNode && idx.index() < arrayNode.size()) {
+                if (last) {
+                    arrayNode.set(idx.index(), replacementNode(rule, redactedFields));
+                } else {
+                    redactPath(arrayNode.get(idx.index()), path, depth + 1, rule, redactedFields);
+                }
+            }
+        } else if (node instanceof ArrayNode arrayNode) {
+            for (int i = 0; i < arrayNode.size(); i++) {
+                if (last) {
+                    arrayNode.set(i, replacementNode(rule, redactedFields));
+                } else {
+                    redactPath(arrayNode.get(i), path, depth + 1, rule, redactedFields);
+                }
+            }
+        } else if (node instanceof ObjectNode objectNode) {
+            List<String> names = new ArrayList<>();
+            objectNode.fieldNames().forEachRemaining(names::add);
+            for (String name : names) {
+                if (last) {
+                    objectNode.set(name, replacementNode(rule, redactedFields));
+                } else {
+                    redactPath(objectNode.get(name), path, depth + 1, rule, redactedFields);
+                }
+            }
+        }
     }
 
-    private JsonNode redactPath(JsonNode node, String[] pathParts, int index,
-                                RedactionRule rule, List<RedactionResult.RedactedField> redactedFields) {
-        if (index >= pathParts.length || node == null) {
-            return node;
+    private TextNode replacementNode(RedactionRule rule,
+                                     List<RedactionResult.RedactedField> redactedFields) {
+        String replacement = generateReplacement(rule);
+        redactedFields.add(new RedactionResult.RedactedField(
+            rule.jsonPath(),
+            rule.fieldType(),
+            replacement
+        ));
+        log.debug("Redacted field at path '{}' with type '{}'", rule.jsonPath(), rule.fieldType());
+        return new TextNode(replacement);
+    }
+
+    /**
+     * Parses a rule path into segments, rejecting anything outside the supported subset.
+     */
+    private static List<Segment> parseJsonPath(String jsonPath) {
+        if (jsonPath == null || jsonPath.isEmpty()) {
+            throw unsupported(jsonPath, "path is empty");
+        }
+        List<Segment> segments = new ArrayList<>();
+        int pos = 0;
+        int length = jsonPath.length();
+
+        if (jsonPath.charAt(0) == '$') {
+            pos = 1;
+        } else {
+            // Bare dot path such as "customer.email": starts with a field name.
+            pos = readName(jsonPath, pos, segments);
         }
 
-        String part = pathParts[index];
-
-        if (node.isObject()) {
-            ObjectNode objectNode = (ObjectNode) node;
-
-            if (index == pathParts.length - 1) {
-                // Final path part - apply redaction
-                if (objectNode.has(part)) {
-                    String replacement = generateReplacement(rule);
-                    objectNode.set(part, new TextNode(replacement));
-
-                    redactedFields.add(new RedactionResult.RedactedField(
-                        rule.jsonPath(),
-                        rule.fieldType(),
-                        replacement
-                    ));
-
-                    log.debug("Redacted field at path '{}' with type '{}'",
-                        rule.jsonPath(), rule.fieldType());
+        while (pos < length) {
+            char c = jsonPath.charAt(pos);
+            if (c == '.') {
+                pos = readName(jsonPath, pos + 1, segments);
+            } else if (c == '[') {
+                int close = jsonPath.indexOf(']', pos + 1);
+                if (close < 0) {
+                    throw unsupported(jsonPath, "unclosed '[' at position " + pos);
                 }
-            } else if (objectNode.has(part)) {
-                // Recurse into nested object
-                JsonNode child = redactPath(objectNode.get(part), pathParts, index + 1, rule, redactedFields);
-                objectNode.set(part, child);
+                String inner = jsonPath.substring(pos + 1, close);
+                if (inner.equals("*")) {
+                    segments.add(new Wildcard());
+                } else if (!inner.isEmpty() && inner.chars().allMatch(ch -> ch >= '0' && ch <= '9')) {
+                    try {
+                        segments.add(new Index(Integer.parseInt(inner)));
+                    } catch (NumberFormatException e) {
+                        throw unsupported(jsonPath, "array index '" + inner + "' is too large");
+                    }
+                } else {
+                    throw unsupported(jsonPath, "'[" + inner + "]' is not an array index or [*]");
+                }
+                pos = close + 1;
+            } else {
+                throw unsupported(jsonPath, "unexpected '" + c + "' at position " + pos);
             }
         }
 
-        return node;
+        if (segments.isEmpty()) {
+            throw unsupported(jsonPath, "path selects the whole document");
+        }
+        return List.copyOf(segments);
     }
 
-    private String[] parseJsonPath(String jsonPath) {
-        // Simple parsing: remove $ prefix and split by .
-        String path = jsonPath.startsWith("$.") ? jsonPath.substring(2) : jsonPath;
-        return path.split("\\.");
+    private static int readName(String jsonPath, int start, List<Segment> segments) {
+        int pos = start;
+        while (pos < jsonPath.length() && jsonPath.charAt(pos) != '.' && jsonPath.charAt(pos) != '[') {
+            char c = jsonPath.charAt(pos);
+            if (c == ']' || c == '*' || c == '\'' || c == '"') {
+                throw unsupported(jsonPath, "unexpected '" + c + "' at position " + pos);
+            }
+            pos++;
+        }
+        if (pos == start) {
+            throw unsupported(jsonPath, "empty field name at position " + start);
+        }
+        segments.add(new Field(jsonPath.substring(start, pos)));
+        return pos;
+    }
+
+    private static IllegalArgumentException unsupported(String jsonPath, String reason) {
+        return new IllegalArgumentException("Unsupported JSONPath '" + jsonPath + "' in redaction rule: "
+            + reason + ". Supported: $.field, [n] and [*] segments.");
     }
 
     private String generateReplacement(RedactionRule rule) {

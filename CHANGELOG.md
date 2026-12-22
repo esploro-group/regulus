@@ -164,6 +164,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `JsonPathRedactionFilter` applies rules whose paths contain array index (`[0]`) or `[*]` segments, including nested combinations such as `$.accounts[*].holders[*].iban`, and rejects paths it cannot parse when it is constructed instead of matching nothing.
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
 - `RiskScoringTool` upper-cases sender and receiver country codes with `Locale.ROOT`, so lower-case codes such as `ir` (high-risk) and `im` (medium-risk) are still scored under a Turkish default locale (#287).
 - The ADK privacy plugin redacts an NHS Number whose digit groups are separated by a tab or
