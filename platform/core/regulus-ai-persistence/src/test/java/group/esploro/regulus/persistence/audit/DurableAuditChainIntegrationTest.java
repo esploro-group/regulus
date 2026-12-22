@@ -1,5 +1,9 @@
 package group.esploro.regulus.persistence.audit;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.AuditLimits;
 import group.esploro.regulus.observability.audit.AuditLogger;
@@ -14,6 +18,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -284,6 +289,41 @@ class DurableAuditChainIntegrationTest {
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(registry.counter("regulus.audit.dead_lettered").count()).isEqualTo(0.0);
+    }
+
+    @Test
+    void deadLetteredEventIsLoggedAsWarn() {
+        String longCorrelationId = "c".repeat(300);
+        AuditEvent invalid = AuditEvent.builder()
+                .type(AuditEvent.EventType.LLM_CALL)
+                .timestamp(Instant.parse("2026-05-22T10:00:00Z"))
+                .correlationId(longCorrelationId)
+                .userId("u-1")
+                .operation("llm.call")
+                .resource("gemini-1.5")
+                .outcome(AuditEvent.Outcome.SUCCESS)
+                .message("overlong correlation id")
+                .build();
+
+        Logger rejectionLoggerLog = (Logger) LoggerFactory.getLogger(DatabaseRejectionHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        rejectionLoggerLog.addAppender(appender);
+        try {
+            AuditLogger logger = new AuditLogger(new HashChainAuditChain("writer-a", null));
+            logger.addRejectionHandler(new DatabaseRejectionHandler(dataSource, "default"));
+            logger.log(invalid);
+
+            assertThat(appender.list).hasSize(1);
+            ILoggingEvent logged = appender.list.get(0);
+            assertThat(logged.getLevel()).isEqualTo(Level.WARN);
+            assertThat(logged.getFormattedMessage())
+                    .contains(invalid.eventId())
+                    .contains("correlationId")
+                    .doesNotContain(longCorrelationId);
+        } finally {
+            rejectionLoggerLog.detachAppender(appender);
+        }
     }
 
     private static void writeThroughSink(String chainId, String... messages) {

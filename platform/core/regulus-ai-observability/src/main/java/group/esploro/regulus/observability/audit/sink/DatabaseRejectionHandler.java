@@ -5,6 +5,8 @@ import group.esploro.regulus.observability.audit.AuditLogger.RejectionHandler;
 import group.esploro.regulus.observability.audit.integrity.CanonicalAuditJson;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +26,8 @@ import java.util.Objects;
  * event JSON; the event contents themselves are never written.
  */
 public class DatabaseRejectionHandler implements RejectionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(DatabaseRejectionHandler.class);
 
     public static final String DEFAULT_TENANT_ID = "default";
     public static final String ERROR_CLASS = "validation";
@@ -76,6 +80,7 @@ public class DatabaseRejectionHandler implements RejectionHandler {
             stmt.setString(i++, truncate(reason, MAX_MESSAGE_LENGTH));
             stmt.setString(i++, sha256Hex(event));
             stmt.executeUpdate();
+            log.warn("Dead-lettered audit event {}: {}", eventId, reason);
             if (deadLettered != null) {
                 deadLettered.increment();
             }
