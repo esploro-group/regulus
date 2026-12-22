@@ -49,7 +49,7 @@ public class TokenCounter {
         }
 
         Encoding encoding = getEncoding(model);
-        return encoding.countTokens(text);
+        return encoding.countTokensOrdinary(text);
     }
 
     /**
@@ -66,7 +66,7 @@ public class TokenCounter {
 
         for (String message : messages) {
             // Each message has ~4 tokens of overhead for role, formatting
-            total += encoding.countTokens(message) + 4;
+            total += encoding.countTokensOrdinary(message) + 4;
         }
 
         // Additional overhead for chat format
