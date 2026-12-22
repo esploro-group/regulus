@@ -27,7 +27,6 @@ public record AuditEvent(
         AGENT_INVOCATION,
         TOOL_EXECUTION,
         POLICY_EVALUATION,
-        ALLOWED,
         POLICY_VIOLATION,
         PRIVACY_REDACTION,
         KILL_SWITCH_ACTIVATED,
@@ -36,7 +35,8 @@ public record AuditEvent(
         A2A_CALL,
         DATA_ACCESS,
         CONSENT_CHECK,
-        ERROR
+        ERROR,
+        ALLOWED
     }
 
     public enum Outcome {

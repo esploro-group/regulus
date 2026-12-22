@@ -166,6 +166,7 @@ public final class RegulusPlugins {
             this.auditAllows = enabled;
             return this;
         }
+
         /** Appends a plugin after the Regulus controls. */
         public Builder add(Plugin plugin) { extra.add(Objects.requireNonNull(plugin, "plugin")); return this; }
 

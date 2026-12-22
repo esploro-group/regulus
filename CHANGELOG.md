@@ -112,6 +112,7 @@ API may change between minor versions.
 - Successful control checks can optionally be recorded as hash-chained `ALLOWED` audit events.
   Disabled by default; enable with `--audit-allows` on `serve` or
   `RegulusPlugins.Builder.auditAllows(true)` (#263).
+
 ### Changed
 
 - `regulus-ai-observability` no longer puts Spring on the runtime classpath of non-Spring consumers (#236).
