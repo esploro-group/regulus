@@ -161,6 +161,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- scripts/check_relative_links.py tracks the opening fence character and length, so a four-backtick fence containing a three-backtick line no longer flips the checker into skipping real links that follow it (#270).
 - iso20022_validate checks BICs in <BICFI> elements, so current pacs.008 and pain.001 messages no longer skip BIC validation (#249).
 - scripts/check_relative_links.py checks links with single-quoted or parenthesised titles and reference-style link definitions (#233).
 - risk_score rejects a negative amount instead of scoring it as low risk (#250).
