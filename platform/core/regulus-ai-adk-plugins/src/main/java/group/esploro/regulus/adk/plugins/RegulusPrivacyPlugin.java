@@ -7,7 +7,9 @@ import com.google.adk.plugins.BasePlugin;
 import com.google.genai.types.Content;
 import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.Part;
+import group.esploro.regulus.privacy.Bic;
 import group.esploro.regulus.privacy.Iban;
+import group.esploro.regulus.privacy.UkAccountNumber;
 import io.reactivex.rxjava3.core.Maybe;
 
 import java.util.ArrayList;
