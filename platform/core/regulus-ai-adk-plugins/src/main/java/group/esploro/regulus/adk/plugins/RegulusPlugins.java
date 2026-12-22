@@ -64,6 +64,7 @@ public final class RegulusPlugins {
     private final RegulusPolicyPlugin policy;
     private final RegulusModelRiskPlugin modelRisk;
     private final RegulusPrivacyPlugin privacy;
+    private final boolean auditAllows;
     private final List<Plugin> extra;
 
     private RegulusPlugins(Builder b) {
@@ -76,6 +77,7 @@ public final class RegulusPlugins {
         this.policy = b.policy;
         this.modelRisk = b.modelRisk;
         this.privacy = b.privacy;
+        this.auditAllows = b.auditAllows;
         this.extra = List.copyOf(b.extra);
     }
 
@@ -116,6 +118,7 @@ public final class RegulusPlugins {
     public RegulusPolicyPlugin policy() { return policy; }
     public RegulusModelRiskPlugin modelRisk() { return modelRisk; }
     public RegulusPrivacyPlugin privacy() { return privacy; }
+    public boolean auditAllows() { return auditAllows; }
 
     /** The default PII patterns: those the Spring Boot starter has always enabled. */
     public static RegulusPrivacyPlugin defaultPrivacy() {
@@ -140,6 +143,7 @@ public final class RegulusPlugins {
         private RegulusPolicyPlugin policy;
         private RegulusModelRiskPlugin modelRisk = RegulusModelRiskPlugin.tier(RegulusModelRiskPlugin.Tier.STANDARD);
         private RegulusPrivacyPlugin privacy = defaultPrivacy();
+        private boolean auditAllows;
         private final List<Plugin> extra = new ArrayList<>();
 
         private Builder(ComplianceProfile profile) {
@@ -157,7 +161,11 @@ public final class RegulusPlugins {
         public Builder policy(RegulusPolicyPlugin p) { this.policy = p; return this; }
         public Builder modelRisk(RegulusModelRiskPlugin p) { this.modelRisk = p; return this; }
         public Builder privacy(RegulusPrivacyPlugin p) { this.privacy = p; return this; }
-
+        /** Records successful checks as ALLOWED events when enabled. */
+        public Builder auditAllows(boolean enabled) {
+            this.auditAllows = enabled;
+            return this;
+        }
         /** Appends a plugin after the Regulus controls. */
         public Builder add(Plugin plugin) { extra.add(Objects.requireNonNull(plugin, "plugin")); return this; }
 

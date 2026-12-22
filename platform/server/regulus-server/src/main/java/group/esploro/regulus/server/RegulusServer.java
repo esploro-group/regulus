@@ -89,6 +89,9 @@ public final class RegulusServer {
         @Option(names = "--audit-stdout", description = "Print audit events to stdout instead of a file.")
         boolean auditStdout;
 
+        @Option(names = "--audit-allows", description = "Record successful control checks as ALLOWED audit events.")
+        boolean auditAllows;
+
         @Option(names = "--allowed-regions", split = ",",
                 description = "Residency allowlist (default: the profiles' allowlist).")
         List<String> allowedRegions;

@@ -27,6 +27,7 @@ public record AuditEvent(
         AGENT_INVOCATION,
         TOOL_EXECUTION,
         POLICY_EVALUATION,
+        ALLOWED,
         POLICY_VIOLATION,
         PRIVACY_REDACTION,
         KILL_SWITCH_ACTIVATED,

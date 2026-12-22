@@ -109,7 +109,9 @@ API may change between minor versions.
   (mounted files, environment variables, a Spring Cloud secret manager) are listed under
   [Secrets](documentation/docs/reference/configuration.md#secrets) (#66).
 - A runnable `examples/audit-chain/` with a valid hash-chained audit trail and a tampered copy, so `regulus audit verify` can be tried without writing Java; a test checks both files and the example is linked from the CLI reference (#30).
-
+- Successful control checks can optionally be recorded as hash-chained `ALLOWED` audit events.
+  Disabled by default; enable with `--audit-allows` on `serve` or
+  `RegulusPlugins.Builder.auditAllows(true)` (#263).
 ### Changed
 
 - `regulus-ai-observability` no longer puts Spring on the runtime classpath of non-Spring consumers (#236).

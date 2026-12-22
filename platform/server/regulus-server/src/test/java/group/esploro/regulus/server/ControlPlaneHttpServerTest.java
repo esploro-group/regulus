@@ -79,6 +79,41 @@ class ControlPlaneHttpServerTest {
         assertThat(((Map<?, ?>) r.get("audit")).containsKey("event_hash")).isTrue();
         assertThat(audit).anySatisfy(e -> assertThat(e.get("type")).isEqualTo("PRIVACY_REDACTION"));
     }
+    @Test
+    void allowedChecksAreAuditedWhenOptedInOverHttp() throws Exception {
+        RegulusPlugins plugins = RegulusPlugins.builder(
+                        ComplianceProfiles.compose(List.of("uk-gdpr", "fca-sysc")))
+                .auditSink(audit::add)
+                .auditAllows(true)
+                .build();
+
+        try (ControlPlaneHttpServer enabled = ControlPlaneHttpServer.of(plugins, 0, TOKEN)) {
+            enabled.start();
+
+            HttpRequest request = HttpRequest.newBuilder(
+                            URI.create("http://127.0.0.1:" + enabled.port() + "/v1/check"))
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            ControlPlaneHttpServer.JSON.writeValueAsString(
+                                    Map.of("phase", "run", "context", CONTEXT))))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + TOKEN)
+                    .build();
+
+            HttpResponse<String> response = client.send(
+                    request, HttpResponse.BodyHandlers.ofString());
+
+            assertThat(response.statusCode()).isEqualTo(200);
+            Map<String, Object> result = json(response);
+
+            assertThat(result).containsEntry("decision", "allow");
+            Map<?, ?> auditResult = (Map<?, ?>) result.get("audit");
+            assertThat(auditResult.get("event_hash")).isNotNull();
+            assertThat(audit).hasSize(1);
+            assertThat(audit.get(0)).containsEntry("type", "ALLOWED");
+            assertThat(((Map<?, ?>) result.get("audit")).get("event_hash"))
+                    .isEqualTo(audit.get(0).get("event_hash"));
+        }
+    }
 
     @Test
     void theSameDecisionsAsTheJavaPlugins() throws Exception {
