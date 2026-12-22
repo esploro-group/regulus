@@ -130,10 +130,18 @@ To keep rejected events, declare a handler bean; the auto-configuration register
 
 ```java
 @Bean
-AuditLogger.RejectionHandler rejectionHandler(DataSource dataSource) {
-    return new DatabaseRejectionHandler(dataSource, "default");
+AuditLogger.RejectionHandler rejectionHandler(DataSource dataSource, MeterRegistry meterRegistry) {
+    return new DatabaseRejectionHandler(dataSource, "default", meterRegistry);
 }
 ```
+
+Without a `MeterRegistry` (the two-argument constructor), the handler works the same way but does
+not count dead-lettered events.
+
+`DatabaseRejectionHandler` increments the `regulus.audit.dead_lettered` counter for each event
+saved to `audit_dead_letters`, only after the `INSERT` succeeds, and each dead-lettered event also
+logs a `WARN` with its `eventId` and reason. Alert when this counter grows: it means audit events
+are being rejected.
 
 Migration `V004__create_audit_dead_letters.sql` creates the `audit_dead_letters` table,
 which `DatabaseRejectionHandler` writes to. The table stores identifiers (`event_id`,
@@ -144,7 +152,7 @@ retaining its payload.
 
 If the database is unavailable when an event is rejected, the `INSERT` fails (the logger
 records the handler failure) and only the `ERROR` rejection line remains in the application
-log.
+log: the counter does not increment and no `WARN` is logged.
 
 ## How an auditor verifies
 
