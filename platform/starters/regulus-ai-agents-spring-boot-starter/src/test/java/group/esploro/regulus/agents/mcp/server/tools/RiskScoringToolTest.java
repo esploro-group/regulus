@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -208,5 +209,35 @@ class RiskScoringToolTest {
         assertThat(result.isError()).isFalse();
         var assessment = (Map<?, ?>) result.content().getFirst().data();
         assertThat(assessment.get("score")).isEqualTo(0);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "senderCountry, ir, HIGH_RISK_SENDER_COUNTRY",
+            "receiverCountry, ir, HIGH_RISK_RECEIVER_COUNTRY",
+            "senderCountry, im, MEDIUM_RISK_SENDER_COUNTRY",
+            "receiverCountry, im, MEDIUM_RISK_RECEIVER_COUNTRY"
+    })
+    void scoresLowerCaseCountryUnderTurkishDefaultLocale(String name, String country, String code) {
+        Locale original = Locale.getDefault();
+        try {
+            // Under tr-TR, "i".toUpperCase() is the dotted capital I, so "ir" would become "İR" and miss "IR".
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            Map<String, Object> arguments = new HashMap<>(Map.of(
+                    "transactionId", "test-1",
+                    "amount", 100,
+                    "currency", "GBP"
+            ));
+            arguments.put(name, country);
+
+            ToolResult result = tool.handle(arguments);
+
+            assertThat(result.isError()).isFalse();
+            var assessment = (Map<?, ?>) result.content().getFirst().data();
+            var factors = (List<?>) assessment.get("factors");
+            assertThat(factors).anyMatch(factor -> code.equals(((Map<?, ?>) factor).get("code")));
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 }
