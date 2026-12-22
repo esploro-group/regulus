@@ -248,6 +248,63 @@ class PiiPatternFilterTest {
         assertThat(result.redactedContent()).isEqualTo(content);
     }
 
+    @Nested
+    @DisplayName("BIC and UK account number false positives")
+    class BicAndAccountFalsePositives {
+
+        @Test
+        @DisplayName("should not redact ordinary capitalised words as BICs")
+        void shouldNotRedactOrdinaryWordsAsBics() {
+            for (String content : new String[] {
+                    "PLEASE CONFIRM THE TRANSFER",
+                    "Status: APPROVED, see RECEIPT 7"
+            }) {
+                RedactionResult result = filter.redact(content);
+
+                assertThat(result.redactedContent()).isEqualTo(content);
+                assertThat(result.hasRedactions()).isFalse();
+            }
+        }
+
+        @Test
+        @DisplayName("should not redact compact dates as UK account numbers")
+        void shouldNotRedactCompactDates() {
+            String content = "Report date 20261214, settled";
+
+            RedactionResult result = filter.redact(content);
+
+            assertThat(result.redactedContent()).isEqualTo(content);
+            assertThat(result.hasRedactions()).isFalse();
+        }
+
+        @Test
+        @DisplayName("should still redact a real-shaped BIC and account number")
+        void shouldRedactRealBicAndAccountNumber() {
+            String content = "Pay to BARCGB22, account 31926819";
+
+            RedactionResult result = filter.redact(content);
+
+            assertThat(result.redactedContent()).isEqualTo("Pay to [BIC:redacted], account [ACCT:********]");
+            assertThat(result.redactedFields())
+                    .extracting(RedactionResult.RedactedField::path)
+                    .containsExactlyInAnyOrder("bic-swift", "uk-account-number");
+        }
+
+        @Test
+        @DisplayName("BIC country code check keeps a documented false-positive limit")
+        void bicCountryCodeCheckHasKnownLimit() {
+            // A word whose 5th and 6th letters form a country code (e.g. CUSTOMER -> OM,
+            // DOCUMENT -> ME, DEUTSCHLAND -> SC) is still masked; this limitation is
+            // documented on Bic.
+            assertThat(filter.redact("Check CUSTOMER").redactedContent())
+                    .isEqualTo("Check [BIC:redacted]");
+            assertThat(filter.redact("Status: APPROVED, see DOCUMENT 7").redactedContent())
+                    .isEqualTo("Status: APPROVED, see [BIC:redacted] 7");
+            assertThat(filter.redact("Country: DEUTSCHLAND").redactedContent())
+                    .isEqualTo("Country: [BIC:redacted]");
+        }
+    }
+
     @Test
     @DisplayName("should include metadata about patterns checked")
     void shouldIncludeMetadata() {
