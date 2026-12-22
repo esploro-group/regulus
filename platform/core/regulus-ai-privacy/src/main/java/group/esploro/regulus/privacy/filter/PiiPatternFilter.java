@@ -1,6 +1,8 @@
 package group.esploro.regulus.privacy.filter;
 
+import group.esploro.regulus.privacy.Bic;
 import group.esploro.regulus.privacy.Iban;
+import group.esploro.regulus.privacy.UkAccountNumber;
 import group.esploro.regulus.privacy.model.RedactionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -124,7 +126,8 @@ public class PiiPatternFilter implements PrivacyFilter {
                 "uk-account-number",
                 "BANK_ACCOUNT",
                 Pattern.compile("\\b\\d{8}\\b"),
-                "[ACCT:********]"
+                "[ACCT:********]",
+                UkAccountNumber::isValid
             ),
 
             // Payment card numbers (ISO/IEC 7812-1): 4-4-4-4 (16 digits),
@@ -177,7 +180,8 @@ public class PiiPatternFilter implements PrivacyFilter {
                 "bic-swift",
                 "BANK_IDENTIFIER",
                 Pattern.compile("\\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\\b"),
-                "[BIC:redacted]"
+                "[BIC:redacted]",
+                Bic::isValid
             )
         );
     }
