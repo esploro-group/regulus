@@ -122,7 +122,7 @@ public class Iso20022ValidatorTool implements ToolHandler {
         boolean isValid = true;
 
         // Check message type is supported
-        MessageTypeConfig config = MESSAGE_TYPES.get(messageType.toLowerCase());
+        MessageTypeConfig config = MESSAGE_TYPES.get(messageType.toLowerCase(Locale.ROOT));
         if (config == null) {
             return new ValidationResult(false, messageType, List.of(
                 new ValidationIssue("ERROR", "UNSUPPORTED_TYPE",

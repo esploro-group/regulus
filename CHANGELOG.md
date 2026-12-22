@@ -164,6 +164,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `iso20022_validate` lower-cases the message type with `Locale.ROOT`, so `PAIN.001` and `PAIN.002` are recognised under a Turkish default locale.
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
 - `RiskScoringTool` upper-cases sender and receiver country codes with `Locale.ROOT`, so lower-case codes such as `ir` (high-risk) and `im` (medium-risk) are still scored under a Turkish default locale (#287).
 - The ADK privacy plugin redacts an NHS Number whose digit groups are separated by a tab or
