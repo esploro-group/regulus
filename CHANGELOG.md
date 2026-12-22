@@ -164,6 +164,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `McpPromptManager.executePrompt` reports a missing required argument when the arguments are `null` or the value is `null`, instead of failing with a `NullPointerException` (#296).
 - `HttpA2aClient` reports a `rejected` or unrecognised A2A task status as `FAILED` instead of `PENDING`, so callers no longer poll a finished task forever (#295).
 - `JsonPathRedactionFilter` applies rules whose paths contain array index (`[0]`) or `[*]` segments, including nested combinations such as `$.accounts[*].holders[*].iban`, and rejects paths it cannot parse when it is constructed instead of matching nothing.
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
