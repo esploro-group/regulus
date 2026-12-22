@@ -18,6 +18,7 @@ REFERENCE = re.compile(
     r"^ {0,3}\[(?!\^)[^\]]+\]:\s*(?:<(?P<angle>[^<>\n]*)>|(?P<bare>[^\s>]+))"
 )
 CODE_SPAN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
+FENCE = re.compile(r"(`{3,}|~{3,})")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "#", "//")
 SKIP_DIRS = {"node_modules", "build", "site"}
 
@@ -28,17 +29,23 @@ def check(root: Path) -> list[str]:
         # documentation/docs is excluded: mkdocs build --strict already validates it.
         if any(part.startswith(".") or part in SKIP_DIRS for part in rel.parts) or rel.parts[:2] == ("documentation", "docs"):
             continue
-        fence_marker = None
+        fence = None  # (marker, length) of the opening fence
         for lineno, line in enumerate(md.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             stripped = line.lstrip()
-            if stripped.startswith(("```", "~~~")):
-                marker = stripped[0]
-                if fence_marker is None:
-                    fence_marker = marker
-                elif marker == fence_marker:
-                    fence_marker = None
+            match = FENCE.match(stripped)
+            if match:
+                run = match.group(1)
+                marker, length = run[0], len(run)
+                if fence is None:
+                    fence = (marker, length)
+                elif (
+                    marker == fence[0]
+                    and length >= fence[1]
+                    and not stripped[length:].strip()
+                ):
+                    fence = None
                 continue
-            if fence_marker is not None:
+            if fence is not None:
                 continue
             line = CODE_SPAN.sub("", line)
             targets = [
