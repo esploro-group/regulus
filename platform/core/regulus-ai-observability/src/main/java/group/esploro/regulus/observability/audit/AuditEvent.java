@@ -35,7 +35,8 @@ public record AuditEvent(
         A2A_CALL,
         DATA_ACCESS,
         CONSENT_CHECK,
-        ERROR
+        ERROR,
+        ALLOWED
     }
 
     public enum Outcome {

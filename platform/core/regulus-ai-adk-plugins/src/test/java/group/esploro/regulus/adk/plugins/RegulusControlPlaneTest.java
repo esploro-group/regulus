@@ -112,4 +112,51 @@ class RegulusControlPlaneTest {
         assertThat(r.texts()).containsExactly("Your sort code is <SORT_CODE_1>.");
         assertThat(r.audit().event().details()).containsEntry("code", "pii_redacted");
     }
+    @Test
+    void allowedChecksAreNotAuditedByDefault() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR));
+
+        CheckResult result = p.check(Phase.RUN, ok().build(), null, List.of(), Confirmation.NONE);
+
+        assertThat(result.decision().isAllowed()).isTrue();
+        assertThat(result.audit()).isNull();
+        assertThat(chain).isEmpty();
+    }
+
+    @Test
+    void allowedChecksAreAuditedWhenEnabled() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR).auditAllows(true));
+
+        CheckResult result = p.check(Phase.RUN, ok().build(), null, List.of(), Confirmation.NONE);
+
+        assertThat(result.decision().isAllowed()).isTrue();
+        assertThat(result.audit()).isNotNull();
+        assertThat(result.audit().event().type())
+                .isEqualTo(group.esploro.regulus.observability.audit.AuditEvent.EventType.ALLOWED);
+        assertThat(result.audit().event().outcome())
+                .isEqualTo(group.esploro.regulus.observability.audit.AuditEvent.Outcome.SUCCESS);
+        assertThat(result.audit().event().details())
+                .containsEntry("phase", "run")
+                .containsEntry("decision", "allow");
+        assertThat(result.audit().event().correlationId()).isEqualTo("inv-1");
+        assertThat(chain).hasSize(1);
+        assertThat(new HashChainAuditChain().verify(chain)).isTrue();
+    }
+
+    @Test
+    void allowedAuditPreservesEarlierPrivacyRedactionEvent() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR).auditAllows(true));
+
+        CheckResult result = p.check(Phase.MODEL_OUTPUT, ok().build(), "gemini-2.5-flash",
+                List.of("Your sort code is 12-34-56."), Confirmation.NONE);
+
+        assertThat(result.texts()).containsExactly("Your sort code is <SORT_CODE_1>.");
+        assertThat(chain).hasSize(2);
+        assertThat(chain.get(0).event().type())
+                .isEqualTo(group.esploro.regulus.observability.audit.AuditEvent.EventType.PRIVACY_REDACTION);
+        assertThat(chain.get(1).event().type())
+                .isEqualTo(group.esploro.regulus.observability.audit.AuditEvent.EventType.ALLOWED);
+        assertThat(result.audit()).isEqualTo(chain.get(1));
+        assertThat(new HashChainAuditChain().verify(chain)).isTrue();
+    }
 }

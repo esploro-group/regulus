@@ -89,6 +89,9 @@ public final class RegulusServer {
         @Option(names = "--audit-stdout", description = "Print audit events to stdout instead of a file.")
         boolean auditStdout;
 
+        @Option(names = "--audit-allows", description = "Record successful control checks as ALLOWED audit events.")
+        boolean auditAllows;
+
         @Option(names = "--allowed-regions", split = ",",
                 description = "Residency allowlist (default: the profiles' allowlist).")
         List<String> allowedRegions;
@@ -119,6 +122,22 @@ public final class RegulusServer {
                         + "and a restart clears every switch.")
         Path killSwitchStore;
 
+        RegulusPlugins buildPlugins(
+                ComplianceProfile profile,
+                RegulusDataResidencyPlugin residencyPlugin,
+                List<LoadedModel> inventory,
+                RegulusKillSwitchPlugin killSwitch) {
+
+        RegulusPlugins.Builder b = RegulusPlugins.builder(profile)
+                .auditSink(auditStdout ? AuditSink.stdout() : AuditSink.jsonl(auditFile))
+                .residency(residencyPlugin)
+                .auditAllows(auditAllows)
+                .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers, inventory)));
+
+        b.killSwitch(killSwitch);
+        return b.build();
+        }
+
         @Override
         public Integer call() throws Exception {
             List<LoadedModel> inventory;
@@ -141,12 +160,7 @@ public final class RegulusServer {
             RegulusDataResidencyPlugin residencyPlugin = RegulusDataResidencyPlugin.fromPolicy(residency);
             if (deploymentRegion != null) residencyPlugin = residencyPlugin.withDeploymentRegion(deploymentRegion);
 
-            RegulusPlugins.Builder b = RegulusPlugins.builder(profile)
-                    .auditSink(auditStdout ? AuditSink.stdout() : AuditSink.jsonl(auditFile))
-                    .residency(residencyPlugin)
-                    .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers, inventory)));
-            b.killSwitch(killSwitch);
-            RegulusPlugins plugins = b.build();
+            RegulusPlugins plugins = buildPlugins(profile, residencyPlugin, inventory, killSwitch);
 
             ControlPlaneHttpServer server = new ControlPlaneHttpServer(
                     plugins.controlPlane(), host, port, token, version());

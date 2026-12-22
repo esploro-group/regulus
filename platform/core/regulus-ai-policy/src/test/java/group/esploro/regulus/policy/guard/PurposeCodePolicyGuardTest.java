@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("Purpose Code Policy Guard")
@@ -104,6 +106,31 @@ class PurposeCodePolicyGuardTest {
             PolicyResult result = guard.evaluate(context);
 
             assertThat(result.isAllowed()).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "legitimate_interest",
+            "vital_interests",
+            "public_interest",
+            "fraud_prevention"
+        })
+        @DisplayName("should allow lower-case purpose codes containing 'i' under Turkish locale")
+        void shouldAllowLowerCaseUnderTurkishLocale(String purposeCode) {
+            Locale original = Locale.getDefault();
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            try {
+                PolicyContext context = PolicyContext.builder()
+                    .purposeCode(purposeCode)
+                    .correlationId("test-123")
+                    .build();
+
+                PolicyResult result = guard.evaluate(context);
+
+                assertThat(result.isAllowed()).isTrue();
+            } finally {
+                Locale.setDefault(original);
+            }
         }
     }
 

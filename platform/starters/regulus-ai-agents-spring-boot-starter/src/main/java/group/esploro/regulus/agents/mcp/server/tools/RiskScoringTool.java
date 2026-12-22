@@ -175,22 +175,22 @@ public class RiskScoringTool implements ToolHandler {
         }
 
         // Geographic risk - sender
-        if (HIGH_RISK_COUNTRIES.contains(senderCountry.toUpperCase())) {
+        if (HIGH_RISK_COUNTRIES.contains(senderCountry.toUpperCase(Locale.ROOT))) {
             factors.add(new RiskFactor("geography", "HIGH_RISK_SENDER_COUNTRY", 35,
                 "Sender country is high-risk: " + senderCountry));
             totalScore += 35;
-        } else if (MEDIUM_RISK_COUNTRIES.contains(senderCountry.toUpperCase())) {
+        } else if (MEDIUM_RISK_COUNTRIES.contains(senderCountry.toUpperCase(Locale.ROOT))) {
             factors.add(new RiskFactor("geography", "MEDIUM_RISK_SENDER_COUNTRY", 15,
                 "Sender country is medium-risk: " + senderCountry));
             totalScore += 15;
         }
 
         // Geographic risk - receiver
-        if (HIGH_RISK_COUNTRIES.contains(receiverCountry.toUpperCase())) {
+        if (HIGH_RISK_COUNTRIES.contains(receiverCountry.toUpperCase(Locale.ROOT))) {
             factors.add(new RiskFactor("geography", "HIGH_RISK_RECEIVER_COUNTRY", 35,
                 "Receiver country is high-risk: " + receiverCountry));
             totalScore += 35;
-        } else if (MEDIUM_RISK_COUNTRIES.contains(receiverCountry.toUpperCase())) {
+        } else if (MEDIUM_RISK_COUNTRIES.contains(receiverCountry.toUpperCase(Locale.ROOT))) {
             factors.add(new RiskFactor("geography", "MEDIUM_RISK_RECEIVER_COUNTRY", 15,
                 "Receiver country is medium-risk: " + receiverCountry));
             totalScore += 15;

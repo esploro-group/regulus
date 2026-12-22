@@ -7,6 +7,10 @@ import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin.Tier;
 import group.esploro.regulus.server.RegulusServer.Serve;
 import group.esploro.regulus.server.RegulusServer.Serve.LoadedModel;
+import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
+import group.esploro.regulus.adk.plugins.RegulusPlugins;
+import group.esploro.regulus.compliance.ComplianceProfile;
+import group.esploro.regulus.compliance.ComplianceProfiles;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
@@ -66,7 +70,20 @@ class RegulusServerTest {
         assertThat(registry.isRegistered("fraud_score_v2")).isTrue();
         assertThat(registry.tierOf("fraud_score_v2")).isEqualTo(Tier.EXPERIMENTAL);
     }
+    @Test
+    void auditAllowsFlagIsPassedToPlugins() {
+        Serve serve = new Serve();
 
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr", "--audit-allows");
+
+        ComplianceProfile profile = ComplianceProfiles.compose(serve.profiles);
+        RegulusDataResidencyPlugin residency =
+                RegulusDataResidencyPlugin.fromPolicy(profile.residency());
+
+        RegulusPlugins plugins = serve.buildPlugins(profile, residency, List.of(), null);
+
+        assertThat(plugins.auditAllows()).isTrue();
+    }
     @Test
     void brokenInventoryFileStopsStartupWithFileName(@TempDir Path tempDir) throws IOException {
         Path broken = tempDir.resolve("broken-inventory.json");

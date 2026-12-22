@@ -141,7 +141,7 @@ public final class RegulusControlPlane {
         if (!counts.isEmpty()) {
             rec.record(RegulusPrivacyPlugin.redactionDecision(counts), Map.of("redactions", counts));
         }
-        return new CheckResult(ControlDecision.ALLOW, out, counts, rec.last);
+        return rec.allow(out, counts);
     }
 
     /** Records decisions for one check and remembers the last audit event. */
@@ -167,7 +167,26 @@ public final class RegulusControlPlane {
         }
 
         CheckResult allow(List<String> in) {
-            return result(ControlDecision.ALLOW, in);
+            return allow(in, Map.of());
+        }
+
+        CheckResult allow(List<String> in, Map<String, Integer> redactions) {
+            if (plugins.auditAllows()) {
+                Map<String, Object> details = new LinkedHashMap<>();
+                details.put("phase", phase);
+                details.put("decision", "allow");
+
+                last = trail().recordAction(
+                        ctx,
+                        AuditEvent.EventType.ALLOWED,
+                        "decision." + phase,
+                        target,
+                        AuditEvent.Outcome.SUCCESS,
+                        "Control check allowed",
+                        details);
+            }
+
+            return new CheckResult(ControlDecision.ALLOW, List.copyOf(in), redactions, last);
         }
 
         CheckResult result(ControlDecision d, List<String> in) {

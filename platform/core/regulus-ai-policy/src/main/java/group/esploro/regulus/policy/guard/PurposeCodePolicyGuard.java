@@ -6,6 +6,7 @@ import group.esploro.regulus.policy.model.PolicyViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -56,8 +57,8 @@ public class PurposeCodePolicyGuard implements PolicyGuard {
                 .build());
         }
 
-        String code = purposeCode.get().toUpperCase();
-
+        String code = purposeCode.get().toUpperCase(Locale.ROOT);
+        
         if (!VALID_PURPOSE_CODES.contains(code)) {
             log.warn("Purpose code policy violation: Invalid purpose code. code={}, correlationId={}",
                 code, context.getCorrelationId().orElse("unknown"));
