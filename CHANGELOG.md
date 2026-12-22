@@ -161,6 +161,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `LeiPolicyGuard` verifies the ISO 7064 MOD 97-10 check digits of an LEI in addition to its shape, so a mistyped LEI is denied as `INVALID_LEI_FORMAT` (#275).
 - `TokenCounter` uses jtokkit `countTokensOrdinary` in `countTokens` and `countChatTokens`, so prompts mentioning special-token strings such as `<|endoftext|>` are counted as ordinary text instead of throwing (#274).
 - `RetryPolicy` rejects a `NaN` multiplier (which made every retry after the first wait zero time) and null backoff durations at construction with a named parameter (#273).
 - `PiiPatternFilter` applies the BIC country-code check and the compact-date check already used by the ADK privacy plugin, so ordinary capitalised words and `yyyyMMdd` dates are no longer redacted (#110, #111, #269).
