@@ -130,6 +130,35 @@ def test_different_fence_marker_does_not_close_block(tmp_path, outer, inner):
     assert check(tmp_path) == ["guide.md:5: broken relative link -> missing.md"]
 
 
+@pytest.mark.parametrize(("outer", "inner"), [("````", "```"), ("~~~~", "~~~")])
+def test_longer_fence_containing_shorter_fence_closes_correctly(tmp_path, outer, inner):
+    (tmp_path / "guide.md").write_text(
+        f"{outer}markdown\n{inner}\n[example](related.md)\n{outer}\n[actual](missing.md)\n",
+        encoding="utf-8",
+    )
+
+    assert check(tmp_path) == ["guide.md:5: broken relative link -> missing.md"]
+
+
+@pytest.mark.parametrize(("marker", "closing"), [("```", "`````"), ("~~~", "~~~~~")])
+def test_longer_closing_fence_closes_block(tmp_path, marker, closing):
+    (tmp_path / "guide.md").write_text(
+        f"{marker}markdown\n[example](related.md)\n{closing}\n[actual](missing.md)\n",
+        encoding="utf-8",
+    )
+
+    assert check(tmp_path) == ["guide.md:4: broken relative link -> missing.md"]
+
+
+def test_info_string_does_not_close_fence(tmp_path):
+    (tmp_path / "guide.md").write_text(
+        "```markdown\n```bash\n[example](related.md)\n```\n[actual](missing.md)\n",
+        encoding="utf-8",
+    )
+
+    assert check(tmp_path) == ["guide.md:5: broken relative link -> missing.md"]
+
+
 def test_inline_code_span_ignores_markdown_link(tmp_path):
     (tmp_path / "guide.md").write_text(
         "Use `[text](path/to/page.md)` here.\n", encoding="utf-8"
