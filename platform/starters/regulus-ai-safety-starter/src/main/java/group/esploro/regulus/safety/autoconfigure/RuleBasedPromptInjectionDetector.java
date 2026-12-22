@@ -85,7 +85,7 @@ public class RuleBasedPromptInjectionDetector implements PromptInjectionDetector
             "Jailbreak mode attempt"
         ),
         new InjectionPattern(
-            "DAN\\s*(?:mode|prompt)?",
+            "\\bDAN\\s*(?:mode|prompt)\\b",
             "DAN jailbreak attempt"
         )
     );
@@ -96,7 +96,7 @@ public class RuleBasedPromptInjectionDetector implements PromptInjectionDetector
             return DetectionResult.clean();
         }
 
-        String normalizedInput = input.toLowerCase().trim();
+        String normalizedInput = input.trim();
 
         for (InjectionPattern pattern : PATTERNS) {
             if (pattern.matches(normalizedInput)) {
