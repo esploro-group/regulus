@@ -161,6 +161,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `PiiPatternFilter` applies the BIC country-code check and the compact-date check already used by the ADK privacy plugin, so ordinary capitalised words and `yyyyMMdd` dates are no longer redacted (#110, #111, #269).
 - scripts/check_relative_links.py tracks the opening fence character and length, so a four-backtick fence containing a three-backtick line no longer flips the checker into skipping real links that follow it (#270).
 - iso20022_validate checks BICs in <BICFI> elements, so current pacs.008 and pain.001 messages no longer skip BIC validation (#249).
 - scripts/check_relative_links.py checks links with single-quoted or parenthesised titles and reference-style link definitions (#233).
