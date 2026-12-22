@@ -161,6 +161,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `RateLimiter` rejects a zero or negative `requestsPerSecond` or `burstCapacity` at construction with a named parameter, instead of throwing `/ by zero` from `getResetTime` or blocking every client (#282).
 - `RuleBasedPromptInjectionDetector` no longer flags words containing "dan" (such as "guidance") as a DAN jailbreak, and matches case-insensitively without the default locale, so upper-case injections are caught under a Turkish locale (#281).
 - `LeiPolicyGuard` verifies the ISO 7064 MOD 97-10 check digits of an LEI in addition to its shape, so a mistyped LEI is denied as `INVALID_LEI_FORMAT` (#275).
 - `TokenCounter` uses jtokkit `countTokensOrdinary` in `countTokens` and `countChatTokens`, so prompts mentioning special-token strings such as `<|endoftext|>` are counted as ordinary text instead of throwing (#274).
