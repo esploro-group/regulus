@@ -192,7 +192,6 @@ public class DatabaseAuditSink implements AuditSink, ChainHeadStore, AutoCloseab
 
         } catch (SQLException e) {
             log.error("Failed to flush audit batch: {}", e.getMessage());
-            failedCount.addAndGet(batch.size());
 
             // Re-queue failed events (best effort)
             for (QueuedEvent queued : batch) {
