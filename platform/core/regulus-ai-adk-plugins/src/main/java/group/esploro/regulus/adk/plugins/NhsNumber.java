@@ -14,10 +14,11 @@ final class NhsNumber {
 
     /**
      * Returns {@code true} when the given text is a ten-digit NHS Number whose check digit
-     * passes the modulus-11 rule. Single spaces between digit groups are ignored; any other
-     * non-digit character, or a wrong length, fails the check.
+     * passes the modulus-11 rule. Whitespace between digit groups is ignored, matching the
+     * {@code \s} separators the detection pattern accepts; any other non-digit character, or a
+     * wrong length, fails the check.
      *
-     * @param value the candidate NHS Number, optionally grouped with single spaces
+     * @param value the candidate NHS Number, optionally grouped with whitespace
      * @return whether the number passes the modulus-11 check
      */
     static boolean isValid(String value) {
@@ -27,7 +28,7 @@ final class NhsNumber {
         StringBuilder digits = new StringBuilder(10);
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
-            if (c == ' ') {
+            if (Character.isWhitespace(c)) {
                 continue;
             }
             if (c < '0' || c > '9') {
