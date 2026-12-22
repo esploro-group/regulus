@@ -163,6 +163,11 @@ API may change between minor versions.
 
 - The ADK privacy plugin redacts an NHS Number whose digit groups are separated by a tab or
   newline, not only by spaces.
+- `RateLimiter` rejects a zero or negative `requestsPerSecond` or `burstCapacity` at construction with a named parameter, instead of throwing `/ by zero` from `getResetTime` or blocking every client (#282).
+- `RuleBasedPromptInjectionDetector` no longer flags words containing "dan" (such as "guidance") as a DAN jailbreak, and matches case-insensitively without the default locale, so upper-case injections are caught under a Turkish locale (#281).
+- `LeiPolicyGuard` verifies the ISO 7064 MOD 97-10 check digits of an LEI in addition to its shape, so a mistyped LEI is denied as `INVALID_LEI_FORMAT` (#275).
+- `TokenCounter` uses jtokkit `countTokensOrdinary` in `countTokens` and `countChatTokens`, so prompts mentioning special-token strings such as `<|endoftext|>` are counted as ordinary text instead of throwing (#274).
+- `RetryPolicy` rejects a `NaN` multiplier (which made every retry after the first wait zero time) and null backoff durations at construction with a named parameter (#273).
 - `PiiPatternFilter` applies the BIC country-code check and the compact-date check already used by the ADK privacy plugin, so ordinary capitalised words and `yyyyMMdd` dates are no longer redacted (#110, #111, #269).
 - scripts/check_relative_links.py tracks the opening fence character and length, so a four-backtick fence containing a three-backtick line no longer flips the checker into skipping real links that follow it (#270).
 - iso20022_validate checks BICs in <BICFI> elements, so current pacs.008 and pain.001 messages no longer skip BIC validation (#249).

@@ -7,6 +7,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("LEI Policy Guard")
@@ -83,6 +85,21 @@ class LeiPolicyGuardTest {
         }
 
         @Test
+        @DisplayName("should deny LEI with wrong ISO 17442 check digits")
+        void shouldDenyWrongCheckDigits() {
+            // 5493001KJTIIGC8Y1R12 is valid; changing the last check digit to 3 breaks MOD 97-10.
+            PolicyContext context = PolicyContext.builder()
+                .legalEntityIdentifier("5493001KJTIIGC8Y1R13")
+                .correlationId("test-123")
+                .build();
+
+            PolicyResult result = guard.evaluate(context);
+
+            assertThat(result.isDenied()).isTrue();
+            assertThat(result.getViolations().get(0).violationType()).isEqualTo("INVALID_LEI_FORMAT");
+        }
+
+        @Test
         @DisplayName("should deny LEI with wrong length")
         void shouldDenyWrongLength() {
             PolicyContext context = PolicyContext.builder()
@@ -126,6 +143,23 @@ class LeiPolicyGuardTest {
             PolicyResult result = guard.evaluate(context);
 
             assertThat(result.isAllowed()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should allow lowercase LEI under Turkish default locale")
+        void shouldAllowLowercaseLeiUnderTurkishLocale() {
+            Locale original = Locale.getDefault();
+            try {
+                Locale.setDefault(new Locale("tr", "TR"));
+                PolicyContext context = PolicyContext.builder()
+                    .legalEntityIdentifier("5493001kjtiigc8y1r12")
+                    .correlationId("test-123")
+                    .build();
+
+                assertThat(guard.evaluate(context).isAllowed()).isTrue();
+            } finally {
+                Locale.setDefault(original);
+            }
         }
 
         @Test

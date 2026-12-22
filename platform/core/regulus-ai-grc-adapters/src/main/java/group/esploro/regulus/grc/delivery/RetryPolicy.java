@@ -1,6 +1,7 @@
 package group.esploro.regulus.grc.delivery;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Retry schedule for evidence delivery: exponential backoff with a cap.
@@ -16,7 +17,9 @@ public record RetryPolicy(int maxAttempts, Duration initialBackoff, Duration max
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be at least 1");
         }
-        if (initialBackoff.isNegative() || maxBackoff.isNegative() || multiplier < 1.0) {
+        Objects.requireNonNull(initialBackoff, "initialBackoff");
+        Objects.requireNonNull(maxBackoff, "maxBackoff");
+        if (initialBackoff.isNegative() || maxBackoff.isNegative() || !(multiplier >= 1.0)) {
             throw new IllegalArgumentException("backoff must be non-negative and multiplier at least 1.0");
         }
         if (initialBackoff.compareTo(maxBackoff) > 0) {

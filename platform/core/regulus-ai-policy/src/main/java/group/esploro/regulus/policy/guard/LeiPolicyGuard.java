@@ -6,11 +6,13 @@ import group.esploro.regulus.policy.model.PolicyViolation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
  * Policy guard enforcing Legal Entity Identifier (LEI) requirements.
- * Validates presence and format of LEI according to ISO 17442 standard.
+ * Validates presence and format of LEI according to ISO 17442, including its
+ * ISO 7064 MOD 97-10 check digits.
  */
 public class LeiPolicyGuard implements PolicyGuard {
 
@@ -71,7 +73,18 @@ public class LeiPolicyGuard implements PolicyGuard {
         if (lei == null || lei.length() != 20) {
             return false;
         }
-        return LEI_PATTERN.matcher(lei.toUpperCase()).matches();
+        String normalized = lei.toUpperCase(Locale.ROOT);
+        if (!LEI_PATTERN.matcher(normalized).matches()) {
+            return false;
+        }
+        // ISO 7064 MOD 97-10 (same scheme as IBAN): letters A=10 .. Z=35,
+        // and the whole 20-character number must leave a remainder of 1.
+        int remainder = 0;
+        for (int i = 0; i < normalized.length(); i++) {
+            int value = Character.digit(normalized.charAt(i), 36);
+            remainder = (remainder * (value < 10 ? 10 : 100) + value) % 97;
+        }
+        return remainder == 1;
     }
 
     private String maskLei(String lei) {
