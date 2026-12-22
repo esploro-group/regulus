@@ -4,6 +4,7 @@ import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.integrity.AuditChain;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
+import group.esploro.regulus.observability.audit.integrity.ChainHead;
 
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -28,8 +29,12 @@ public final class AuditTrail {
     private final AuditChain chain;
     private final Clock clock;
 
+    /**
+     * Creates a trail that continues the chain {@code sink} already holds (see
+     * {@link AuditSink#lastSealed()}), or starts a new chain at the genesis hash when it holds none.
+     */
     public AuditTrail(AuditSink sink) {
-        this(sink, new HashChainAuditChain(), Clock.systemUTC());
+        this(sink, chainContinuing(sink), Clock.systemUTC());
     }
 
     public AuditTrail(AuditSink sink, AuditChain chain, Clock clock) {
@@ -39,6 +44,14 @@ public final class AuditTrail {
     }
 
     public AuditSink sink() { return sink; }
+
+    private static AuditChain chainContinuing(AuditSink sink) {
+    return sink.lastSealed()
+            .map(last -> (AuditChain) new HashChainAuditChain(last.chainId(),
+                    new ChainHead(last.chainIndex(), last.eventHash()), null))
+            .orElseGet(HashChainAuditChain::new);
+    }
+
 
     /** Seals {@code event} onto the chain and emits it. */
     public synchronized SealedAuditEvent record(AuditEvent event) {

@@ -115,6 +115,11 @@ API may change between minor versions.
 
 ### Changed
 
+- The JSON-lines audit sink (`AuditSink.jsonl`, `regulus-server --audit-file`) continues the existing hash chain
+  after a restart instead of renaming the file and starting a new chain at the genesis hash, so
+  `regulus audit verify` checks the whole history as one chain and a removed segment no longer goes unnoticed.
+  If the file's last line is cut off or is not a sealed event, the sink refuses to open rather than starting
+  a new chain over it (#262).
 - `regulus-ai-observability` no longer puts Spring on the runtime classpath of non-Spring consumers (#236).
 - `regulus-ai-observability` no longer leaks Spring Boot, Actuator and AOP to consumers as `api` dependencies; they are now `implementation` details, so a plain Google ADK app using only the audit and tiering pieces stays framework-free (#88).
 - **`regulus audit verify --db-password` now prompts interactively without echoing.** Passing
