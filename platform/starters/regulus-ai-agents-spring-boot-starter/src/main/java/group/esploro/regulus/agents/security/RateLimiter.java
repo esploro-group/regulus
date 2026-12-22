@@ -25,6 +25,12 @@ public class RateLimiter {
     private volatile Instant lastCleanup = Instant.now();
 
     public RateLimiter(int requestsPerSecond, int burstCapacity) {
+        if (requestsPerSecond <= 0) {
+            throw new IllegalArgumentException("requestsPerSecond must be > 0, got " + requestsPerSecond);
+        }
+        if (burstCapacity <= 0) {
+            throw new IllegalArgumentException("burstCapacity must be > 0, got " + burstCapacity);
+        }
         this.requestsPerSecond = requestsPerSecond;
         this.burstCapacity = burstCapacity;
         log.info("Rate limiter initialized (rate={}/s, burst={})", requestsPerSecond, burstCapacity);
