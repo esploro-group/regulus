@@ -161,6 +161,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `TokenCounter` uses jtokkit `countTokensOrdinary` in `countTokens` and `countChatTokens`, so prompts mentioning special-token strings such as `<|endoftext|>` are counted as ordinary text instead of throwing (#274).
 - `RetryPolicy` rejects a `NaN` multiplier (which made every retry after the first wait zero time) and null backoff durations at construction with a named parameter (#273).
 - `PiiPatternFilter` applies the BIC country-code check and the compact-date check already used by the ADK privacy plugin, so ordinary capitalised words and `yyyyMMdd` dates are no longer redacted (#110, #111, #269).
 - scripts/check_relative_links.py tracks the opening fence character and length, so a four-backtick fence containing a three-backtick line no longer flips the checker into skipping real links that follow it (#270).
