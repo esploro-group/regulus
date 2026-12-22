@@ -79,9 +79,13 @@ public class McpPromptManager {
             return Optional.empty();
         }
 
+        if (arguments == null) {
+            arguments = Map.of();
+        }
+
         // Validate required arguments
         for (McpPrompt.PromptArgument arg : prompt.arguments()) {
-            if (arg.required() && !arguments.containsKey(arg.name())) {
+            if (arg.required() && arguments.get(arg.name()) == null) {
                 log.warn("Missing required argument '{}' for prompt '{}'", arg.name(), name);
                 return Optional.of(PromptResult.error("Missing required argument: " + arg.name()));
             }
