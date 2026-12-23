@@ -2,7 +2,9 @@ package group.esploro.regulus.governance;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -25,6 +27,28 @@ class GovernanceFrameworksTest {
         assertThatThrownBy(() -> GovernanceFrameworks.byId("does-not-exist"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does-not-exist");
+    }
+
+    @Test
+    void nullIdThrowsIllegalArgumentException() {
+        assertThatThrownBy(() -> GovernanceFrameworks.byId(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be null")
+                .hasMessageContaining("Known: " + new TreeSet<>(GovernanceFrameworks.all().keySet()));
+    }
+
+    @Test
+    void composeWithNullEntryThrowsIllegalArgumentException() {
+        assertThatThrownBy(() -> GovernanceFrameworks.compose(Arrays.asList("iso-42001", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be null");
+    }
+
+    @Test
+    void unknownIdListsKnownIdsInSortedOrder() {
+        assertThatThrownBy(() -> GovernanceFrameworks.byId("does-not-exist"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Known: " + new TreeSet<>(GovernanceFrameworks.all().keySet()));
     }
 
     @Test

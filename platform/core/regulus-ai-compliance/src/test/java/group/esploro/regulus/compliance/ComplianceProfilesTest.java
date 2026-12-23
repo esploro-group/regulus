@@ -2,7 +2,9 @@ package group.esploro.regulus.compliance;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.TreeSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +28,28 @@ class ComplianceProfilesTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("does-not-exist")
                 .hasMessageContaining("Known:");
+    }
+
+    @Test
+    void nullIdThrowsIllegalArgumentException() {
+        assertThatThrownBy(() -> ComplianceProfiles.byId(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be null")
+                .hasMessageContaining("Known: " + new TreeSet<>(ComplianceProfiles.all().keySet()));
+    }
+
+    @Test
+    void composeWithNullEntryThrowsIllegalArgumentException() {
+        assertThatThrownBy(() -> ComplianceProfiles.compose(Arrays.asList("gdpr", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be null");
+    }
+
+    @Test
+    void unknownIdListsKnownIdsInSortedOrder() {
+        assertThatThrownBy(() -> ComplianceProfiles.byId("does-not-exist"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Known: " + new TreeSet<>(ComplianceProfiles.all().keySet()));
     }
 
     @Test

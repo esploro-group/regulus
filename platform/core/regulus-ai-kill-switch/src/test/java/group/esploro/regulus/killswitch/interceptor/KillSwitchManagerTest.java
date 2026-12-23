@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
+import java.util.Map;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -222,6 +224,84 @@ class KillSwitchManagerTest {
 
             var states = stateProvider.loadAllStates();
             assertThat(states).doesNotContainKey("global");
+        }
+    }
+
+    @Nested
+    @DisplayName("state refresh")
+    class StateRefresh {
+
+        @Test
+        @DisplayName("should clear global and scoped switches deactivated on another instance")
+        void shouldClearDeactivatedGlobalAndScopedSwitchesOnRefresh() {
+            // Given
+            InMemoryKillSwitchStateProvider sharedProvider = new InMemoryKillSwitchStateProvider();
+            KillSwitchManager instanceA = new KillSwitchManager(eventPublisher, sharedProvider);
+            KillSwitchManager instanceB = new KillSwitchManager(eventPublisher, sharedProvider);
+
+            instanceA.activateGlobal("incident", "ops");
+            instanceA.activateScoped(KillSwitchState.Scope.TOOL, "pay", "incident", "ops");
+            instanceB.refreshState();
+
+            assertThat(instanceB.isBlocked(null, null, null)).isTrue();
+            assertThat(instanceB.getScopedStates()).containsKey("tool:pay");
+
+            // When
+            instanceA.deactivateGlobal("ops");
+            instanceA.deactivateScoped(KillSwitchState.Scope.TOOL, "pay", "ops");
+            instanceB.refreshState();
+
+            // Then
+            assertThat(sharedProvider.loadAllStates()).isEmpty();
+            assertThat(instanceB.getGlobalState().isActive()).isFalse();
+            assertThat(instanceB.getScopedStates()).isEmpty();
+            assertThat(instanceB.isBlocked(null, null, null)).isFalse();
+            assertThat(instanceB.isBlocked(null, null, "pay")).isFalse();
+        }
+
+        @Test
+        @DisplayName("should retain scoped switches that remain active in provider")
+        void shouldRetainActiveScopedSwitchesWhenAnotherIsDeactivated() {
+            // Given
+            InMemoryKillSwitchStateProvider sharedProvider = new InMemoryKillSwitchStateProvider();
+            KillSwitchManager instanceA = new KillSwitchManager(eventPublisher, sharedProvider);
+            KillSwitchManager instanceB = new KillSwitchManager(eventPublisher, sharedProvider);
+
+            instanceA.activateScoped(KillSwitchState.Scope.TOOL, "pay", "tool bug", "ops");
+            instanceA.activateScoped(KillSwitchState.Scope.AGENT, "bot", "agent bug", "ops");
+            instanceB.refreshState();
+
+            // When
+            instanceA.deactivateScoped(KillSwitchState.Scope.TOOL, "pay", "ops");
+            instanceB.refreshState();
+
+            // Then
+            assertThat(instanceB.getScopedStates()).doesNotContainKey("tool:pay");
+            assertThat(instanceB.getScopedStates()).containsKey("agent:bot");
+            assertThat(instanceB.isBlocked(null, null, "pay")).isFalse();
+            assertThat(instanceB.isBlocked("bot", null, null)).isTrue();
+        }
+
+        @Test
+        @DisplayName("should keep active state when provider fails on refresh")
+        void shouldKeepActiveStateWhenProviderThrowsOnRefresh() {
+            // Given
+            KillSwitchStateProvider failingProvider = mock(KillSwitchStateProvider.class);
+            when(failingProvider.loadAllStates()).thenReturn(Map.of());
+            KillSwitchManager localManager = new KillSwitchManager(eventPublisher, failingProvider);
+
+            localManager.activateGlobal("incident", "ops");
+            localManager.activateScoped(KillSwitchState.Scope.TOOL, "pay", "tool bug", "ops");
+            when(failingProvider.loadAllStates()).thenThrow(new RuntimeException("provider unavailable"));
+
+            // When
+            localManager.refreshState();
+
+            // Then
+            assertThat(localManager.getGlobalState().isActive()).isTrue();
+            assertThat(localManager.getScopedStates()).containsKey("tool:pay");
+            assertThat(localManager.getScopedStates().get("tool:pay").isActive()).isTrue();
+            assertThat(localManager.isBlocked(null, null, null)).isTrue();
         }
     }
 }

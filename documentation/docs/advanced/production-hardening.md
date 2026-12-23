@@ -32,6 +32,54 @@ management:
       show-details: when_authorized
 ```
 
+### API keys
+
+For service callers that use API keys instead of OAuth2, configure only the SHA-256
+digest of each key, never the key itself, and give each key an id and the scopes it needs.
+
+1. Mint a long random key and hand it to the caller through your secret channel:
+
+   ```bash
+   KEY=$(openssl rand -base64 32)
+   ```
+
+2. Compute its digest. This is the only value that goes into configuration:
+
+   ```bash
+   printf '%s' "$KEY" | sha256sum | cut -d' ' -f1
+   ```
+
+3. Add an entry:
+
+   ```yaml
+   regulus:
+     ai:
+       security:
+         api-key:
+           enabled: true
+           keys:
+             - id: billing-service          # appears in logs and audit events
+               sha256: <digest from step 2>
+               scopes: [mcp:invoke]         # admin grants every scope
+               expires-at: 2027-06-30T00:00:00Z   # optional
+   ```
+
+The filter hashes the presented key and compares it with every configured digest in
+constant time (`MessageDigest.isEqual`). A single SHA-256 is appropriate because the keys
+are 32 random bytes; do not use this scheme for short, human-chosen secrets. Each request
+must hold the scope its path needs (`/mcp/**` needs `mcp:invoke`, `/a2a/**` and `/tasks`
+need `a2a:invoke`, `/actuator/**` needs `admin`; change these with `scope-rules`); a key
+without it gets 403. On success the key id, never the key, is set in the MDC
+(`authSubject=api-key:<id>`, `apiKeyId=<id>`) and recorded on audit events for the request
+(`userId` when the event names no other user, and `metadata.apiKeyId`).
+
+To rotate, add the new key's entry, move the caller over, then delete the old entry. To
+revoke, delete the entry or set `expires-at` in the past and restart.
+
+The older `valid-keys` list of plaintext keys still works for one minor version, with a
+deprecation warning at start-up. To migrate, compute the digest of each existing key as in
+step 2 and move it to a `keys` entry with an id and its scopes.
+
 ### RBAC Configuration
 
 ```java
@@ -418,6 +466,7 @@ regulus:
 - [ ] RBAC configured for all endpoints
 - [ ] TLS 1.3 only, strong ciphers
 - [ ] Secrets in Vault/KMS, not config
+- [ ] API keys configured as SHA-256 digests with ids and scopes, not `valid-keys`
 - [ ] Input validation on all endpoints
 - [ ] Prompt injection detection enabled
 - [ ] Rate limiting configured

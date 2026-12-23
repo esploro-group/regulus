@@ -11,7 +11,6 @@ API may change between minor versions.
 - Evidence import: `BondfoundryAuditImporter` reads bondfoundry's audit export into `GrcEvidenceEnvelope` records,
   keeping its FINOS AIGF control ids (one envelope per control). It re-checks bondfoundry's per-tenant hash chain first
   and refuses the whole file, naming the line and row, if any row does not verify (#215).
-
 - Model registry: `RegllmEvalReader` reads a `regllm eval --json` report into per-task and `overall` `ValidationCheck`s, with optional decimal thresholds and the raw report kept under `results.get("regllm")`; it never sets the overall validation status (#255).
 - Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
 - Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).
@@ -176,6 +175,25 @@ API may change between minor versions.
 
 ### Fixed
 
+Quickstart now leads with the offline ADK demo plus `audit verify`, and `regulus init` materialises a complete Gradle wrapper (scripts, jar and properties) so the scaffold runs with only JDK 21 — no local Gradle or wrapper copy needed (#339).
+- Quickstart `build` now succeeds on machines without Docker: `AuditVerifyDatabaseTest` is skipped when Docker is unavailable via `@Testcontainers(disabledWithoutDocker = true)`, and still runs in CI where Docker is present (#338).
+- `LlmRouter` with the `ROUND_ROBIN` strategy no longer throws `ArrayIndexOutOfBoundsException` once its call counter wraps past `Integer.MAX_VALUE` (#292).
+- `EventCompactionPolicy` rejects null or negative retention windows and a summary retention shorter than full retention, and its Javadoc now says summary retention is counted from the event (#322).
+- GRC adapters: a custom `fieldMappings` entry for `complianceProfileId` or `regulationClause` now reaches the vendor row instead of being dropped (#321).
+- `ComplianceProfiles.byId` and `GovernanceFrameworks.byId` reject a null id with an `IllegalArgumentException` instead of a `NullPointerException`, and list the known ids in sorted order (#320).
+- `PrivacyFilterChain.filter` no longer throws a `NullPointerException` when the metadata has no collection timestamp (the key is omitted from the result metadata, matching `retentionExpiry`), and rejects null metadata with a clear message before any filter runs (#319).
+- Compliance profiles: `CompositeComplianceProfile` (and `ComplianceProfiles.compose`) now rejects with an `IllegalArgumentException` a composition whose residency-restricted profiles share no allowed region, naming each profile's regions. Previously the empty intersection was returned as an empty allowlist, which means unrestricted. Profiles with an empty allowlist still do not narrow the result, and every composition of the ten shipped profiles is unchanged.
+- Governance starter: `@Governed` attributes now take effect. Each `requireLei` / `requirePurposeCode` / `requireConsent` flag that is on demands the matching attribute (non-blank LEI, non-blank purpose code, consent granted and not withdrawn) and a call without it is a violation; built-in guards whose flag is off are ignored; `policies()` are enforced by name and an unregistered name is a violation. The context comes from a `PolicyContext` argument, else `PolicyContextHolder`, else an empty context, so a call with no context fails the checks it demands instead of running against a placeholder. Violations block in enforce mode and are audited in audit-only mode.
+
+- Kill switch: `KillSwitchManager.refreshState()` now resets the global switch to inactive and removes scoped switches that are no longer present in the state provider, while keeping the current state when loading fails (#312).
+
+- Model performance alerts now show the previous recorded status. Recoveries are audited and repeated readings of the same status no longer create duplicate alerts (#310).
+
+- Model registry: missing deployment or performance details no longer prevent audit entries, and invalid registrations and missing performance statuses are rejected before saving (#311).
+
+- `InMemoryModelRegistry.getAuditHistory` now returns an unmodifiable snapshot copy (`List.copyOf`) so callers cannot mutate the internal audit trail (#309).
+
+- **Build and CI:** `regulus-ai-bom` now constrains every published library (`regulus-ai-llm`, `regulus-ai-model-registry`, `regulus-ai-persistence`), with a comment explaining the Gradle plugin exclusion; CI publishes to `mavenLocal()`, checks for empty container artefacts, and compiles a project scaffolded by the freshly built CLI (#6).
 - `HttpA2aClient` reports a `rejected` or unrecognised A2A task status as `FAILED` instead of `PENDING`, so callers no longer poll a finished task forever (#295).
 - `JsonPathRedactionFilter` applies rules whose paths contain array index (`[0]`) or `[*]` segments, including nested combinations such as `$.accounts[*].holders[*].iban`, and rejects paths it cannot parse when it is constructed instead of matching nothing.
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
@@ -259,6 +277,9 @@ API may change between minor versions.
   epoch-millisecond timestamps and long references are no longer masked as
   cards (#52).
 - `InMemoryModelRegistry.getLatestVersion` and `getVersionsByName` now order versions numerically, so `1.10.0` is newer than `1.9.0` (#293).
+- `GovernanceInterceptor` removes the correlation id it created from the MDC when the governed method returns or throws, so a later request on the same thread no longer reuses it. A correlation id that was already set is left alone (#314).
+- `Claims.hasRole` and `Claims.hasPurpose` return `false` for a null argument instead of throwing, and a null entry in a claims set or map is rejected with a message that names the field (#333).
+- `RedactionResult` treats null redacted fields or metadata as empty and keeps unmodifiable copies, so a custom privacy filter can no longer make `PrivacyFilterChain` throw a `NullPointerException` (#335).
 
 ### Changed
 

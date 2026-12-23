@@ -138,7 +138,10 @@ public interface ModelRegistry {
     ModelRegistryEntry recordDeployment(String modelId, ModelRegistryEntry.Deployment deployment);
 
     /**
-     * Record performance metrics for a model.
+     * Record performance metrics for a model. The previous status comes from the stored
+     * performance record and defaults to {@code UNKNOWN} when absent. A change to a non-nominal
+     * status raises an alert. A return to {@code NOMINAL} from {@code DEGRADED} or {@code CRITICAL}
+     * records a recovery. Repeated statuses update the metrics without another audit entry.
      *
      * @param modelId the model ID
      * @param performance the performance record
@@ -192,7 +195,7 @@ public interface ModelRegistry {
     record ModelAuditEntry(
         String auditId,
         String modelId,
-        String action,          // REGISTER, UPDATE, STATUS_CHANGE, VALIDATION, DEPLOYMENT
+        String action,          // REGISTER, UPDATE, STATUS_CHANGE, VALIDATION, DEPLOYMENT, PERFORMANCE_ALERT, PERFORMANCE_RECOVERED
         String previousState,
         String newState,
         String changedBy,

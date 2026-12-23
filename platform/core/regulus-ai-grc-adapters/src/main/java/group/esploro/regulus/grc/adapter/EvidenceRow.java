@@ -37,6 +37,10 @@ final class EvidenceRow {
         values.put("kind", envelope.kind().name());
         values.put("actor", envelope.actor());
         values.put("result", envelope.result());
+        Optional.ofNullable(envelope.complianceProfileId())
+                .ifPresent(profile -> values.put("complianceProfileId", profile));
+        Optional.ofNullable(envelope.regulationClause())
+                .ifPresent(clause -> values.put("regulationClause", clause));
         Optional.ofNullable(envelope.auditEventLink()).map(URI::toString)
                 .ifPresent(link -> values.put("auditEventLink", link));
         return values;
