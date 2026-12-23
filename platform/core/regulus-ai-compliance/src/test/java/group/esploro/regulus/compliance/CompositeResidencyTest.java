@@ -1,10 +1,10 @@
 package group.esploro.regulus.compliance;
 
-import group.esploro.regulus.identity.Jurisdiction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -144,22 +144,18 @@ class CompositeResidencyTest {
         return ComplianceProfiles.all().keySet().stream().sorted();
     }
 
+    /** A test profile with the given id and residency allowlist; every other method answers like gdpr. */
     private static ComplianceProfile profile(String id, Set<String> regions) {
-        return new ComplianceProfile() {
-            @Override public String id() { return id; }
-            @Override public String displayName() { return id; }
-            @Override public Jurisdiction jurisdiction() { return Jurisdiction.EU; }
-            @Override public String citation() { return id; }
-            @Override public Set<ControlBinding> controls() { return Set.of(); }
-            @Override public EventCompactionPolicy retention() {
-                return ComplianceProfiles.byId("gdpr").retention();
-            }
-            @Override public ResidencyPolicy residency() {
-                return new ResidencyPolicy(regions, false, ResidencyPolicy.CrossBorderTransfer.ALLOWED_WITH_SCC);
-            }
-            @Override public AuditSchema auditSchema() {
-                return ComplianceProfiles.byId("gdpr").auditSchema();
-            }
-        };
+        ComplianceProfile base = ComplianceProfiles.byId("gdpr");
+        ResidencyPolicy residency =
+                new ResidencyPolicy(regions, false, ResidencyPolicy.CrossBorderTransfer.ALLOWED_WITH_SCC);
+        return (ComplianceProfile) Proxy.newProxyInstance(
+                ComplianceProfile.class.getClassLoader(),
+                new Class<?>[] {ComplianceProfile.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "id" -> id;
+                    case "residency" -> residency;
+                    default -> method.invoke(base, args);
+                });
     }
 }
