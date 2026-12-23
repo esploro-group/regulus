@@ -45,6 +45,13 @@ public final class ComplianceProfiles {
         return p;
     }
 
+    /**
+     * Composes the named profiles; see {@link CompositeComplianceProfile} for how
+     * conflicting requirements are resolved.
+     *
+     * @throws IllegalArgumentException if an id is unknown, the list is empty, or the
+     *         profiles that restrict residency have no allowed region in common
+     */
     public static ComplianceProfile compose(List<String> ids) {
         return new CompositeComplianceProfile(ids.stream().map(ComplianceProfiles::byId).toList());
     }

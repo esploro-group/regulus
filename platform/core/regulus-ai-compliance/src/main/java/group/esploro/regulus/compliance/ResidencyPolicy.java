@@ -11,7 +11,11 @@ import java.util.Set;
  * against this allowlist at startup and refuses {@code App} activation if any
  * service is outside it (fail-closed).
  *
- * @param allowedRegions       set of acceptable region identifiers.
+ * <p>An empty {@code allowedRegions} set means residency is unrestricted (any region
+ * is accepted). {@link CompositeComplianceProfile} therefore rejects a composition whose
+ * restricted profiles share no region, instead of producing an empty set.
+ *
+ * @param allowedRegions       set of acceptable region identifiers; empty means unrestricted.
  * @param requireCmek          true if customer-managed encryption keys are mandatory.
  * @param crossBorderTransfer  policy describing whether transfer outside
  *                             {@code allowedRegions} is permissible (e.g. with

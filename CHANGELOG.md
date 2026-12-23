@@ -172,6 +172,8 @@ API may change between minor versions.
 
 ### Fixed
 
+- Compliance profiles: `CompositeComplianceProfile` (and `ComplianceProfiles.compose`) now rejects with an `IllegalArgumentException` a composition whose residency-restricted profiles share no allowed region, naming each profile's regions. Previously the empty intersection was returned as an empty allowlist, which means unrestricted. Profiles with an empty allowlist still do not narrow the result, and every composition of the ten shipped profiles is unchanged.
+
 - Kill switch: `KillSwitchManager.refreshState()` now resets the global switch to inactive and removes scoped switches that are no longer present in the state provider, while keeping the current state when loading fails (#312).
 
 - Model performance alerts now show the previous recorded status. Recoveries are audited and repeated readings of the same status no longer create duplicate alerts (#310).
