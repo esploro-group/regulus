@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- Model registry: `RegllmEvalReader` reads a `regllm eval --json` report into per-task and `overall` `ValidationCheck`s, with optional decimal thresholds and the raw report kept under `results.get("regllm")`; it never sets the overall validation status (#255).
 - Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
 - Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).
 - **Breaking for plugin users:** the Python adapter's `google-adk` dependency is now the optional `adk` extra
