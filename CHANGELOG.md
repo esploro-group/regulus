@@ -8,6 +8,10 @@ API may change between minor versions.
 
 ### Added
 
+- Evidence import: `BondfoundryAuditImporter` reads bondfoundry's audit export into `GrcEvidenceEnvelope` records,
+  keeping its FINOS AIGF control ids (one envelope per control). It re-checks bondfoundry's per-tenant hash chain first
+  and refuses the whole file, naming the line and row, if any row does not verify (#215).
+  
 - Model registry: `RegllmEvalReader` reads a `regllm eval --json` report into per-task and `overall` `ValidationCheck`s, with optional decimal thresholds and the raw report kept under `results.get("regllm")`; it never sets the overall validation status (#255).
 - Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
 - Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).

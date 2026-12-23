@@ -1,0 +1,119 @@
+[
+  {
+    "actor_id": "human:alice",
+    "actor_kind": "human",
+    "approval_id": null,
+    "correlation_id": "corr-1",
+    "event_type": "TOOL_INVOKE",
+    "framework_ref": {
+      "framework": "FINOS-AIGF",
+      "version": "2.0"
+    },
+    "id": 1,
+    "notional_usd": "0",
+    "portfolio_id": "demo:treasury",
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "rationale": null,
+    "request_payload": {
+      "isin": "US10YT3Y2034"
+    },
+    "result": {
+      "clean": "99.5"
+    },
+    "row_hash": "52ba4a92a09ec890433b80b4cc3cd75537674a49f6d4ff497f6618a25c6f26d1",
+    "rule_source": null,
+    "rule_text": null,
+    "tenant_id": "demo",
+    "tier": 2,
+    "tool": "price_bond",
+    "ts": "2026-05-01T00:00:00Z"
+  },
+  {
+    "actor_id": "llm:s1",
+    "actor_kind": "llm",
+    "approval_id": "appr-1",
+    "correlation_id": "corr-2",
+    "event_type": "TOOL_INVOKE",
+    "framework_ref": {
+      "framework": "FINOS-AIGF",
+      "version": "2.0"
+    },
+    "id": 2,
+    "notional_usd": "100000",
+    "portfolio_id": "demo:treasury",
+    "prev_hash": "52ba4a92a09ec890433b80b4cc3cd75537674a49f6d4ff497f6618a25c6f26d1",
+    "rationale": "Quarterly rebalance per IC memo",
+    "request_payload": {
+      "quantity": "1000",
+      "side": "BUY"
+    },
+    "result": {
+      "approval_id": "appr-1"
+    },
+    "row_hash": "60dd9773e267fe0949e1cd9e974e776fcf80c95a927b5ef8f19fc990f4eff95b",
+    "rule_source": null,
+    "rule_text": null,
+    "tenant_id": "demo",
+    "tier": 3,
+    "tool": "create_trade",
+    "ts": "2026-05-01T00:00:05Z"
+  },
+  {
+    "actor_id": "human:bob",
+    "actor_kind": "human",
+    "approval_id": "appr-1",
+    "correlation_id": "corr-2",
+    "event_type": "APPROVAL_GRANTED",
+    "framework_ref": {
+      "framework": "FINOS-AIGF",
+      "version": "2.0"
+    },
+    "id": 3,
+    "notional_usd": "100000",
+    "portfolio_id": "demo:treasury",
+    "prev_hash": "60dd9773e267fe0949e1cd9e974e776fcf80c95a927b5ef8f19fc990f4eff95b",
+    "rationale": "Reviewed and approved",
+    "request_payload": {
+      "approval_id": "appr-1"
+    },
+    "result": {
+      "booked": true
+    },
+    "row_hash": "1e696600e3e57cd77713b5372ab66ad0780d1f3f8ebb7c66f0f6329cd79b33c6",
+    "rule_source": null,
+    "rule_text": null,
+    "tenant_id": "demo",
+    "tier": 3,
+    "tool": "create_trade",
+    "ts": "2026-05-01T00:00:10Z"
+  },
+  {
+    "actor_id": "llm:s9",
+    "actor_kind": "llm",
+    "approval_id": null,
+    "correlation_id": "corr-9",
+    "event_type": "TOOL_INVOKE",
+    "framework_ref": {
+      "framework": "FINOS-AIGF",
+      "version": "2.0"
+    },
+    "id": 4,
+    "notional_usd": "0",
+    "portfolio_id": "holdco:rates",
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "rationale": null,
+    "request_payload": {
+      "limit": 10
+    },
+    "result": {
+      "count": 7
+    },
+    "row_hash": "f633e881bcc91bfe99f6ed444c3edef43e85f949e02e2a061fb6dcb73b2f8ba6",
+    "rule_source": null,
+    "rule_text": null,
+    "tenant_id": "holdco",
+    "tier": 1,
+    "tool": "list_instruments",
+    "ts": "2026-05-01T00:00:01Z"
+  }
+]
