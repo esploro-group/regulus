@@ -24,17 +24,47 @@ public record Claims(
     public Claims {
         Objects.requireNonNull(tenantId, "Claims.tenantId");
         Objects.requireNonNull(jurisdiction, "Claims.jurisdiction");
-        purposeCodes = purposeCodes == null ? Set.of() : Set.copyOf(purposeCodes);
-        roles = roles == null ? Set.of() : Set.copyOf(roles);
-        lawfulBases = lawfulBases == null ? Set.of() : Set.copyOf(lawfulBases);
-        extensions = extensions == null ? Map.of() : Map.copyOf(extensions);
+        purposeCodes = copyOf(purposeCodes, "Claims.purposeCodes");
+        roles = copyOf(roles, "Claims.roles");
+        lawfulBases = copyOf(lawfulBases, "Claims.lawfulBases");
+        extensions = copyOf(extensions);
     }
 
+    /** {@code false} for a null role. */
     public boolean hasRole(String role) {
-        return roles.contains(role);
+        return role != null && roles.contains(role);
     }
 
+    /** {@code false} for a null purpose code. */
     public boolean hasPurpose(String purposeCode) {
-        return purposeCodes.contains(purposeCode);
+        return purposeCode != null && purposeCodes.contains(purposeCode);
+    }
+
+    private static Set<String> copyOf(Set<String> values, String field) {
+        if (values == null) {
+            return Set.of();
+        }
+        for (String value : values) {
+            if (value == null) {
+                throw new NullPointerException(field + " must not contain null");
+            }
+        }
+        return Set.copyOf(values);
+    }
+
+    private static Map<String, String> copyOf(Map<String, String> values) {
+        if (values == null) {
+            return Map.of();
+        }
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            if (entry.getKey() == null) {
+                throw new NullPointerException("Claims.extensions must not contain a null key");
+            }
+            if (entry.getValue() == null) {
+                throw new NullPointerException(
+                        "Claims.extensions must not contain a null value (key " + entry.getKey() + ")");
+            }
+        }
+        return Map.copyOf(values);
     }
 }

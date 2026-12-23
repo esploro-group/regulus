@@ -9,6 +9,7 @@ import group.esploro.regulus.governance.framework.NistAiRmfGenAiProfile;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Static catalogue of shipped governance frameworks.
@@ -28,13 +29,19 @@ public final class GovernanceFrameworks {
             Map.entry("iso-23053", new Iso23053Framework())
     );
 
+    private static final String KNOWN_IDS = new TreeSet<>(CATALOGUE.keySet()).toString();
+
     private GovernanceFrameworks() {}
 
     public static GovernanceFramework byId(String id) {
+        if (id == null) {
+            throw new IllegalArgumentException(
+                    "Governance framework id must not be null. Known: " + KNOWN_IDS);
+        }
         GovernanceFramework f = CATALOGUE.get(id);
         if (f == null) {
             throw new IllegalArgumentException(
-                    "Unknown governance framework: " + id + ". Known: " + CATALOGUE.keySet());
+                    "Unknown governance framework: " + id + ". Known: " + KNOWN_IDS);
         }
         return f;
     }

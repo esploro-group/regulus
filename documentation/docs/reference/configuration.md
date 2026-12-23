@@ -89,6 +89,45 @@ check fails the context.
 | `regulus.grc.outbox-dir` | — | File outbox root; when set, adapters deliver through `ReliableEvidenceDelivery` |
 | `regulus.grc.outbox-drain-interval` | `5s` | How often pending outbox entries are retried |
 
+## `regulus.ai.security.api-key`
+
+Inbound API-key authentication (`ApiKeyFilter`). Only the SHA-256 digest of each key is
+configured, never the key. See
+[Production hardening](../advanced/production-hardening.md#api-keys) for how to mint a key.
+
+| Property | Default | Notes |
+|---|---|---|
+| `enabled` | `false` | Turns the filter on |
+| `header-name` | `X-API-Key` | Request header that carries the key |
+| `keys[].id` | — | Required. Names the caller in logs (MDC `apiKeyId`, `authSubject=api-key:<id>`) and audit events (`userId`, `metadata.apiKeyId`) |
+| `keys[].sha256` | — | Required. 64-character hex SHA-256 of the key (UTF-8) |
+| `keys[].scopes` | `[]` | For example `mcp:invoke`, `a2a:invoke`; `admin` grants every scope |
+| `keys[].expires-at` | — | ISO-8601 instant; the key is rejected from then on |
+| `scope-rules[].path` / `.scope` | see below | Ant-style path and the scope it needs; first match wins. Setting the list replaces the defaults |
+| `valid-keys` | `[]` | **Deprecated.** Plaintext keys; still accepted (ids `legacy-0`, `legacy-1`, ... with the `admin` scope) and logged as deprecated at start-up |
+
+Default scope rules: `/mcp/**` needs `mcp:invoke`, `/a2a/**` and `/tasks` need `a2a:invoke`,
+`/actuator/**` needs `admin`. A path no rule matches needs a valid key but no scope. A missing
+key gets 401; an unknown or expired key, or one without the scope, gets 403. Bad entries
+(missing id, malformed digest, repeated id or key) stop the application from starting.
+
+```yaml
+regulus:
+  ai:
+    security:
+      api-key:
+        enabled: true
+        keys:
+          - id: billing-service
+            sha256: <64-hex SHA-256 of the key>   # printf %s "$KEY" | sha256sum
+            scopes: [mcp:invoke]
+            expires-at: 2027-06-30T00:00:00Z
+```
+
+To check keys against your own store or gateway, declare an `ApiKeyResolver` bean; it
+replaces the default `HashedApiKeyStore`, and the filter still enforces expiry and scopes on
+the principal it returns.
+
 ## Secrets
 
 Credentials are never written to `application.yml`. Supply them from a secret manager
@@ -103,7 +142,7 @@ You can use environment variables (`REGULUS_GRC_WEBHOOK_HMAC_KEY_HEX` is bound t
 | `regulus.grc.onetrust-ai-gov.api-key` | OneTrust AI Governance API key |
 | `regulus.grc.metricstream.auth-token` | MetricStream bearer token |
 | `regulus.grc.webhook.hmac-key-hex` | Hex-encoded HMAC-SHA256 secret for webhook signing |
-| `regulus.ai.security.api-key.valid-keys` | Accepted API keys for the inbound `ApiKeyFilter` |
+| `regulus.ai.security.api-key.valid-keys` | Deprecated plaintext API keys for the inbound `ApiKeyFilter`; use `api-key.keys` with SHA-256 digests instead |
 | `regulus.ai.security.mtls.trust-store-password` | Password of the mTLS trust store |
 | `regulus.ai.security.mtls.key-store-password` | Password of the mTLS key store |
 

@@ -67,6 +67,22 @@ sourceSets.main {
     java.srcDir(generateBuildInfo)
 }
 
+// Bundle the Gradle wrapper (scripts + jar + properties) so `regulus init` can
+// materialise a runnable project on a machine with only JDK 21 installed.
+tasks.processResources {
+    from(rootProject.file("gradle/wrapper")) {
+        into("wrapper")
+        // ShadowJar expands nested .jar files; keep the wrapper jar as an opaque resource.
+        exclude("gradle-wrapper.jar")
+    }
+    from(rootProject.file("gradle/wrapper/gradle-wrapper.jar")) {
+        into("wrapper")
+        rename { "gradle-wrapper.jar.bin" }
+    }
+    from(rootProject.file("gradlew")) { into("wrapper") }
+    from(rootProject.file("gradlew.bat")) { into("wrapper") }
+}
+
 tasks.withType<JavaCompile> {
     options.compilerArgs.add("-Aproject=${project.group}/${project.name}")
 }

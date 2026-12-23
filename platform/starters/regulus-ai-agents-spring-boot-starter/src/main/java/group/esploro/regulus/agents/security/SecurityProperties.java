@@ -1,7 +1,10 @@
 package group.esploro.regulus.agents.security;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.DeprecatedConfigurationProperty;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -359,8 +362,30 @@ public class SecurityProperties {
         private String headerName = "X-API-Key";
 
         /**
-         * Valid API keys (in production, use secret management).
+         * Accepted API keys, each with an id, the SHA-256 digest of the key (never the key
+         * itself), its scopes and an optional expiry.
          */
+        private List<ApiKeyEntry> keys = new ArrayList<>();
+
+        /**
+         * Which scope each path needs, as Ant-style patterns; the first matching rule wins.
+         * Paths no rule matches need a valid key but no particular scope. Setting this list
+         * replaces the defaults.
+         */
+        private List<ScopeRule> scopeRules = new ArrayList<>(List.of(
+                new ScopeRule("/mcp/**", "mcp:invoke"),
+                new ScopeRule("/a2a/**", "a2a:invoke"),
+                new ScopeRule("/tasks", "a2a:invoke"),
+                new ScopeRule("/actuator/**", ApiKeyPrincipal.ADMIN_SCOPE)));
+
+        /**
+         * Accepted API keys in plaintext.
+         *
+         * @deprecated use {@link #keys} with SHA-256 digests. Still accepted for one minor
+         * version: each key is hashed on load and gets the id {@code legacy-<index>} and the
+         * {@code admin} scope, and a warning is logged at start-up.
+         */
+        @Deprecated
         private List<String> validKeys = List.of();
 
         public boolean isEnabled() {
@@ -379,12 +404,135 @@ public class SecurityProperties {
             this.headerName = headerName;
         }
 
+        public List<ApiKeyEntry> getKeys() {
+            return keys;
+        }
+
+        public void setKeys(List<ApiKeyEntry> keys) {
+            this.keys = keys;
+        }
+
+        public List<ScopeRule> getScopeRules() {
+            return scopeRules;
+        }
+
+        public void setScopeRules(List<ScopeRule> scopeRules) {
+            this.scopeRules = scopeRules;
+        }
+
+        /**
+         * @deprecated use {@link #getKeys()}.
+         */
+        @Deprecated
+        @DeprecatedConfigurationProperty(replacement = "regulus.ai.security.api-key.keys",
+                reason = "Plaintext keys in configuration; configure SHA-256 digests instead")
         public List<String> getValidKeys() {
             return validKeys;
         }
 
+        /**
+         * @deprecated use {@link #setKeys(List)}.
+         */
+        @Deprecated
         public void setValidKeys(List<String> validKeys) {
             this.validKeys = validKeys;
+        }
+    }
+
+    /**
+     * One accepted API key.
+     */
+    public static class ApiKeyEntry {
+        /**
+         * Identifier of the key's holder. Appears in logs and audit events in place of the key.
+         */
+        private String id;
+
+        /**
+         * Lowercase or uppercase hex SHA-256 of the key (UTF-8), 64 characters.
+         */
+        private String sha256;
+
+        /**
+         * Scopes granted to the key, for example {@code mcp:invoke}, {@code a2a:invoke} or
+         * {@code admin} (which grants every scope).
+         */
+        private List<String> scopes = new ArrayList<>();
+
+        /**
+         * When the key stops working (ISO-8601 instant). Unset means no expiry.
+         */
+        private Instant expiresAt;
+
+        public String getId() {
+            return id;
+        }
+
+        public void setId(String id) {
+            this.id = id;
+        }
+
+        public String getSha256() {
+            return sha256;
+        }
+
+        public void setSha256(String sha256) {
+            this.sha256 = sha256;
+        }
+
+        public List<String> getScopes() {
+            return scopes;
+        }
+
+        public void setScopes(List<String> scopes) {
+            this.scopes = scopes;
+        }
+
+        public Instant getExpiresAt() {
+            return expiresAt;
+        }
+
+        public void setExpiresAt(Instant expiresAt) {
+            this.expiresAt = expiresAt;
+        }
+    }
+
+    /**
+     * Scope needed for requests whose path matches an Ant-style pattern.
+     */
+    public static class ScopeRule {
+        /**
+         * Ant-style path pattern, for example {@code /mcp/**}.
+         */
+        private String path;
+
+        /**
+         * Scope a key needs for matching paths.
+         */
+        private String scope;
+
+        public ScopeRule() {
+        }
+
+        public ScopeRule(String path, String scope) {
+            this.path = path;
+            this.scope = scope;
+        }
+
+        public String getPath() {
+            return path;
+        }
+
+        public void setPath(String path) {
+            this.path = path;
+        }
+
+        public String getScope() {
+            return scope;
+        }
+
+        public void setScope(String scope) {
+            this.scope = scope;
         }
     }
 
