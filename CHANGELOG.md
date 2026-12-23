@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- **API keys are stored as hashes, scoped and attributable.** `regulus.ai.security.api-key.keys` takes entries with an `id`, the key's `sha256` digest, `scopes` and an optional `expires-at`; the presented key is hashed and compared in constant time, expired keys are rejected, and a key without the scope a path needs (`scope-rules`, defaults `mcp:invoke`, `a2a:invoke`, `admin`) gets 403. The key id, never the key, is set in the MDC (`authSubject`, `apiKeyId`), and `AuditLogger` fills it into audit events that name no user (`userId`, `metadata.apiKeyId`). An `ApiKeyResolver` bean can replace the default store. The rate limiter buckets API-key callers by key id. **Deprecated:** the plaintext `valid-keys` list still works (ids `legacy-<n>`, `admin` scope) and logs a warning at start-up; move each key to a `keys` entry with its SHA-256 digest (#67).
 - Model registry: `RegllmEvalReader` reads a `regllm eval --json` report into per-task and `overall` `ValidationCheck`s, with optional decimal thresholds and the raw report kept under `results.get("regllm")`; it never sets the overall validation status (#255).
 - Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
 - Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).
