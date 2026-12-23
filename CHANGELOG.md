@@ -172,6 +172,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- **Build and CI:** `regulus-ai-bom` now constrains every published library (`regulus-ai-llm`, `regulus-ai-model-registry`, `regulus-ai-persistence`), with a comment explaining the Gradle plugin exclusion; CI publishes to `mavenLocal()`, checks for empty container artefacts, and compiles a project scaffolded by the freshly built CLI (#6).
 - `HttpA2aClient` reports a `rejected` or unrecognised A2A task status as `FAILED` instead of `PENDING`, so callers no longer poll a finished task forever (#295).
 - `JsonPathRedactionFilter` applies rules whose paths contain array index (`[0]`) or `[*]` segments, including nested combinations such as `$.accounts[*].holders[*].iban`, and rejects paths it cannot parse when it is constructed instead of matching nothing.
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
