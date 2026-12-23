@@ -45,19 +45,24 @@ public class PiiPatternFilter implements PrivacyFilter {
         }
 
         String redactedContent = content;
+        StringBuilder buffer = null;
         List<RedactionResult.RedactedField> redactedFields = new ArrayList<>();
         Map<String, Object> metadata = new HashMap<>();
 
         for (PiiPattern piiPattern : patterns) {
             Matcher matcher = piiPattern.pattern().matcher(redactedContent);
-            StringBuffer sb = new StringBuffer();
+            boolean changed = false;
 
             while (matcher.find()) {
                 if (!piiPattern.accepts(matcher.group())) {
                     continue;
                 }
                 String replacement = piiPattern.replacement();
-                matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+                if (buffer == null) {
+                    buffer = new StringBuilder(content.length());
+                }
+                matcher.appendReplacement(buffer, Matcher.quoteReplacement(replacement));
+                changed = true;
 
                 redactedFields.add(new RedactionResult.RedactedField(
                     piiPattern.name(),
@@ -68,8 +73,12 @@ public class PiiPatternFilter implements PrivacyFilter {
                 log.debug("Redacted PII pattern '{}' at position {}-{}",
                     piiPattern.name(), matcher.start(), matcher.end());
             }
-            matcher.appendTail(sb);
-            redactedContent = sb.toString();
+            // Later rules see earlier replacements. Only materialise a pass that changed the text.
+            if (changed) {
+                matcher.appendTail(buffer);
+                redactedContent = buffer.toString();
+                buffer.setLength(0);
+            }
         }
 
         metadata.put("patternsChecked", patterns.size());
