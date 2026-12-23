@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
 - Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).
 - **Breaking for plugin users:** the Python adapter's `google-adk` dependency is now the optional `adk` extra
   (`pip install 'regulus-adk[adk]'`); installing without it gives `RegulusClient` alone
