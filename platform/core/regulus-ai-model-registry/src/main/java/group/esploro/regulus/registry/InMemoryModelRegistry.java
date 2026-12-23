@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.math.BigInteger;
 
 /**
  * In-memory implementation of Model Registry.
@@ -109,7 +110,7 @@ public class InMemoryModelRegistry implements ModelRegistry {
     public List<ModelRegistryEntry> getVersionsByName(String name) {
         return models.values().stream()
             .filter(m -> m.name().equals(name))
-            .sorted(Comparator.comparing(ModelRegistryEntry::version).reversed())
+                .sorted(Comparator.comparing(ModelRegistryEntry::version, InMemoryModelRegistry::compareVersions).reversed())
             .collect(Collectors.toList());
     }
 
@@ -329,6 +330,45 @@ public class InMemoryModelRegistry implements ModelRegistry {
             entry.version().replaceAll("[^a-zA-Z0-9]", "-"),
             UUID.randomUUID().toString().substring(0, 8)
         );
+    }
+    /**
+     * Orders version strings part by part, splitting on '.' and '-'. Parts that are both whole
+     * numbers compare as numbers (so 1.10.0 is newer than 1.9.0). A number ranks above any other
+     * text, which keeps the ordering consistent and puts 1.0.0 above 1.0.0-rc1. A missing part
+     * counts as 0, and equal results fall back to the raw strings so the order is deterministic.
+     */
+    private static int compareVersions(String a, String b) {
+        String[] partsA = a.split("[.-]");
+        String[] partsB = b.split("[.-]");
+        int length = Math.max(partsA.length, partsB.length);
+        for (int i = 0; i < length; i++) {
+            String partA = i < partsA.length ? partsA[i] : "0";
+            String partB = i < partsB.length ? partsB[i] : "0";
+            int result = comparePart(partA, partB);
+            if (result != 0) {
+                return result;
+            }
+        }
+        return a.compareTo(b);
+    }
+
+    private static int comparePart(String a, String b) {
+        boolean aIsNumber = isNumber(a);
+        boolean bIsNumber = isNumber(b);
+        if (aIsNumber && bIsNumber) {
+            return new BigInteger(a).compareTo(new BigInteger(b));
+        }
+        if (aIsNumber) {
+            return 1;
+        }
+        if (bIsNumber) {
+            return -1;
+        }
+        return a.compareTo(b);
+    }
+
+    private static boolean isNumber(String part) {
+        return !part.isEmpty() && part.chars().allMatch(c -> c >= '0' && c <= '9');
     }
 
     private void recordAudit(String modelId, String action, String previousState,

@@ -240,6 +240,7 @@ API may change between minor versions.
 - The `card-number` PII rule only redacts numbers that pass the Luhn check, so
   epoch-millisecond timestamps and long references are no longer masked as
   cards (#52).
+- `InMemoryModelRegistry.getLatestVersion` and `getVersionsByName` now order versions numerically, so `1.10.0` is newer than `1.9.0` (#293).
 
 ### Changed
 
