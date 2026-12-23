@@ -119,6 +119,32 @@ regulus:
 - **EU AI Act conformity assessment for high-risk providers.** That's a
   provider obligation, not a deployer one.
 
+## Recording a regllm score
+
+`RegllmEvalReader` reads the JSON printed by `regllm eval PREDICTIONS --records RECORDS --json`
+into one `ValidationCheck` per task in `by_task` plus one `regllm:overall` check. Pass a threshold
+per task to get `PASSED` (at or above) or `FAILED` (below); tasks without a threshold get
+`WARNING`, and `overall` is always `WARNING` when `missing > 0`. The reader never sets the
+overall `validationStatus` — the institution decides that, and keeps the raw report with the
+audit record:
+
+```java
+Path report = Path.of("regllm-eval.json");
+RegllmEvalReader evalReader = new RegllmEvalReader();
+List<ModelRegistryEntry.ValidationCheck> checks = evalReader.read(
+    report, Map.of("qa", 0.75, "compliance_check", 0.90));
+
+ModelRegistryEntry.Validation validation = new ModelRegistryEntry.Validation(
+    Instant.now(), Instant.now().plus(90, ChronoUnit.DAYS),
+    "PENDING", "regllm-eval", checks,
+    Map.of("regllm", evalReader.readRaw(report)));
+registry.recordValidation("internal-fine-tuned-decisioner-v2", validation);
+```
+
+Every check carries the disclaimer that regllm scores citations, grounding and Yes/No verdicts,
+not legal correctness. For `by_task` entries without a Yes/No answer, `verdict` is `null` in the
+regllm report and is omitted from `check.metrics()`.
+
 ## Citations
 
 See [Concepts → Risk tiers](../concepts/risk-tiers.md),
