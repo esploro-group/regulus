@@ -39,38 +39,45 @@ public class GovernanceInterceptor {
     @Around("@annotation(governed)")
     public Object enforcePolicy(ProceedingJoinPoint joinPoint, Governed governed) throws Throwable {
         String correlationId = MDC.get("correlationId");
-        if (correlationId == null) {
+        boolean createdCorrelationId = correlationId == null;
+        if (createdCorrelationId) {
             correlationId = UUID.randomUUID().toString();
             MDC.put("correlationId", correlationId);
         }
 
-        // Extract policy context from method arguments or annotation
-        PolicyContext context = extractPolicyContext(joinPoint, governed);
+        try {
+            // Extract policy context from method arguments or annotation
+            PolicyContext context = extractPolicyContext(joinPoint, governed);
 
-        if (context != null) {
-            PolicyResult result = policyEnforcer.enforceAll(context);
+            if (context != null) {
+                PolicyResult result = policyEnforcer.enforceAll(context);
 
-            if (!result.isAllowed()) {
-                log.warn("Policy violation detected: {}", result.getViolations());
+                if (!result.isAllowed()) {
+                    log.warn("Policy violation detected: {}", result.getViolations());
 
-                // Log violation
-                for (var violation : result.getViolations()) {
-                    auditLogger.logPolicyViolation(
-                        correlationId,
-                        context.getUserId().orElse("unknown"),
-                        violation.policyName(),
-                        violation.violationType(),
-                        violation.message()
-                    );
-                }
+                    // Log violation
+                    for (var violation : result.getViolations()) {
+                        auditLogger.logPolicyViolation(
+                                correlationId,
+                                context.getUserId().orElse("unknown"),
+                                violation.policyName(),
+                                violation.violationType(),
+                                violation.message()
+                        );
+                    }
 
-                if (enforceMode) {
-                    throw new PolicyViolationException(result.getViolations());
+                    if (enforceMode) {
+                        throw new PolicyViolationException(result.getViolations());
+                    }
                 }
             }
-        }
 
-        return joinPoint.proceed();
+            return joinPoint.proceed();
+        } finally {
+            if (createdCorrelationId) {
+                MDC.remove("correlationId");
+            }
+        }
     }
 
     private PolicyContext extractPolicyContext(ProceedingJoinPoint joinPoint, Governed governed) {
