@@ -2,6 +2,10 @@
 
 Operating the audit pipeline so the trail is intact when an auditor asks.
 
+For per-call timings and instructions for repeating the measurements, see the
+[JMH baseline for audit sealing, redaction and policy evaluation](https://github.com/esploro-group/regulus/blob/main/platform/benchmarks/README.md).
+The append measurement excludes storage and delivery to a sink.
+
 ## Components
 
 - **Audit topic** in Kafka. Append-only, compacted off, retention set per
