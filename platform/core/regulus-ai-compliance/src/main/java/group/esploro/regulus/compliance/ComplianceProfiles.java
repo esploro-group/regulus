@@ -13,6 +13,7 @@ import group.esploro.regulus.compliance.profile.UkGdprProfile;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Static catalogue of the ten shipped profiles. Used by the Spring auto-config
@@ -34,13 +35,19 @@ public final class ComplianceProfiles {
             Map.entry("ehds", new EhdsProfile())
     );
 
+    private static final String KNOWN_IDS = new TreeSet<>(CATALOGUE.keySet()).toString();
+
     private ComplianceProfiles() {}
 
     public static ComplianceProfile byId(String id) {
+        if (id == null) {
+            throw new IllegalArgumentException(
+                    "Compliance profile id must not be null. Known: " + KNOWN_IDS);
+        }
         ComplianceProfile p = CATALOGUE.get(id);
         if (p == null) {
             throw new IllegalArgumentException(
-                    "Unknown compliance profile: " + id + ". Known: " + CATALOGUE.keySet());
+                    "Unknown compliance profile: " + id + ". Known: " + KNOWN_IDS);
         }
         return p;
     }
