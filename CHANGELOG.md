@@ -172,6 +172,8 @@ API may change between minor versions.
 
 ### Fixed
 
+- Governance starter: `@Governed` attributes now take effect. Each `requireLei` / `requirePurposeCode` / `requireConsent` flag that is on demands the matching attribute (non-blank LEI, non-blank purpose code, consent granted and not withdrawn) and a call without it is a violation; built-in guards whose flag is off are ignored; `policies()` are enforced by name and an unregistered name is a violation. The context comes from a `PolicyContext` argument, else `PolicyContextHolder`, else an empty context, so a call with no context fails the checks it demands instead of running against a placeholder. Violations block in enforce mode and are audited in audit-only mode.
+
 - Kill switch: `KillSwitchManager.refreshState()` now resets the global switch to inactive and removes scoped switches that are no longer present in the state provider, while keeping the current state when loading fails (#312).
 
 - Model performance alerts now show the previous recorded status. Recoveries are audited and repeated readings of the same status no longer create duplicate alerts (#310).
