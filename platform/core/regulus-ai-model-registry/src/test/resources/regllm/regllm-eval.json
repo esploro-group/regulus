@@ -1,0 +1,12 @@
+{
+  "overall": {"n": 11, "score": 0.81, "citation": 0.9, "grounding": 0.75, "verdict": 1.0},
+  "by_task": {
+    "qa": {"n": 6, "score": 0.78, "citation": 0.83, "grounding": 0.7, "verdict": null},
+    "compliance_check": {"n": 2, "score": 0.95, "citation": 1.0, "grounding": 0.9, "verdict": 1.0},
+    "scenario": {"n": 1, "score": 0.6, "citation": 0.5, "grounding": 0.6, "verdict": null},
+    "definition": {"n": 1, "score": 0.85, "citation": 0.9, "grounding": 0.8, "verdict": null},
+    "comparison": {"n": 1, "score": 0.8, "citation": 0.8, "grounding": 0.8, "verdict": null}
+  },
+  "scored": 11,
+  "missing": 0
+}
