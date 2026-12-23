@@ -298,6 +298,23 @@ class VendorAdapterContractTest {
     }
 
     @Test
+    void aCustomFieldMappingCanIncludeComplianceProfileIdAndRegulationClause() {
+        server.stubFor(post(urlEqualTo("/api/now/table/sn_grc_control_evidence"))
+                .willReturn(aResponse().withStatus(201)));
+        GrcEvidenceAdapter adapter = new ServiceNowIrmAdapter(
+                URI.create(server.baseUrl()), "tok",
+                Map.of("eventId", "u_external_id", "complianceProfileId", "u_profile",
+                        "regulationClause", "u_regulation"));
+
+        adapter.emit(envelope());
+
+        server.verify(postRequestedFor(urlEqualTo("/api/now/table/sn_grc_control_evidence"))
+                .withRequestBody(equalToJson(
+                        "{\"u_external_id\":\"01J6X4ABCDEFG\",\"u_profile\":\"uk-gdpr\","
+                        + "\"u_regulation\":\"Art. 25\"}", true, true)));
+    }
+
+    @Test
     void anEnvelopeWithoutAuditEventLinkLeavesTheSourceColumnOut() {
         server.stubFor(post(urlEqualTo("/api/now/table/sn_grc_control_evidence"))
                 .willReturn(aResponse().withStatus(201)));
