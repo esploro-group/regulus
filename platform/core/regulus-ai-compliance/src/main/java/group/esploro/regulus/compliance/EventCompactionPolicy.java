@@ -1,6 +1,7 @@
 package group.esploro.regulus.compliance;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * Retention window applied to events by {@code RegulusRetentionEventCompactor}.
@@ -13,7 +14,8 @@ import java.time.Duration;
  * profiles.
  *
  * @param fullEventRetention how long to keep raw events before any summarisation.
- * @param summaryRetention   how long to keep summaries after raw events expire.
+ * @param summaryRetention   the total age, counted from the event, after which events are
+ *                           dropped (must not be shorter than {@code fullEventRetention}).
  * @param erasureSupported   whether per-subject erasure (GDPR Art. 17) is honoured
  *                           during the retention window.
  */
@@ -21,6 +23,24 @@ public record EventCompactionPolicy(
         Duration fullEventRetention,
         Duration summaryRetention,
         boolean erasureSupported) {
+
+    public EventCompactionPolicy {
+        Objects.requireNonNull(fullEventRetention, "fullEventRetention");
+        Objects.requireNonNull(summaryRetention, "summaryRetention");
+        if (fullEventRetention.isNegative()) {
+            throw new IllegalArgumentException(
+                    "fullEventRetention must not be negative: " + fullEventRetention);
+        }
+        if (summaryRetention.isNegative()) {
+            throw new IllegalArgumentException(
+                    "summaryRetention must not be negative: " + summaryRetention);
+        }
+        if (summaryRetention.compareTo(fullEventRetention) < 0) {
+            throw new IllegalArgumentException(
+                    "summaryRetention must not be shorter than fullEventRetention: "
+                            + summaryRetention + " < " + fullEventRetention);
+        }
+    }
 
     /** Sensible default when no regulation has spoken yet. */
     public static EventCompactionPolicy unconstrained() {
