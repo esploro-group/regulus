@@ -1,0 +1,15 @@
+{
+  "proof_id": "REGULOG-20261220-100000-released01",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-20T10:00:00Z",
+  "inputs": {"kind": "regulog.carveout/v1", "actor": "human:alice", "product": "capital-growth-bond"},
+  "verdict": {
+    "schema": "regulog.verdict/v1",
+    "compliant": true,
+    "verdict": "released",
+    "violations": [],
+    "regulations_cited": [],
+    "decision_id": "decision-released-001"
+  },
+  "rule_pack_digests": {"carveout:uk_fca": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+}
