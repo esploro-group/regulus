@@ -1,0 +1,4 @@
+<configuration>
+    <!-- Keep per-match debug logging out of calls to PiiPatternFilter. -->
+    <root level="OFF"/>
+</configuration>

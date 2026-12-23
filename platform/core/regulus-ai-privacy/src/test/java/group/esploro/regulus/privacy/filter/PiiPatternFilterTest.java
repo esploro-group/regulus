@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
+import java.util.regex.Pattern;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DisplayName("PII Pattern Filter")
@@ -315,5 +318,29 @@ class PiiPatternFilterTest {
         assertThat(result.metadata()).containsKey("patternsChecked");
         assertThat(result.metadata()).containsKey("originalLength");
         assertThat(result.metadata()).containsKey("redactedLength");
+    }
+
+    @Test
+    void laterRulesSeeEarlierReplacementsEvenAcrossRejectedMatches() {
+        var custom = new PiiPatternFilter(List.of(
+                new PiiPatternFilter.PiiPattern("first", "test", Pattern.compile("one"), "$1\\two"),
+                new PiiPatternFilter.PiiPattern("reject", "test", Pattern.compile("two"), "unused", value -> false),
+                new PiiPatternFilter.PiiPattern("last", "test", Pattern.compile("two"), "three")));
+
+        var result = custom.redact("one one");
+
+        assertThat(result.redactedContent()).isEqualTo("$1\\three $1\\three");
+        assertThat(result.redactedFields()).extracting(RedactionResult.RedactedField::path)
+                .containsExactly("first", "first", "last", "last");
+        assertThat(result.metadata()).containsEntry("patternsChecked", 3)
+                .containsEntry("originalLength", 7).containsEntry("redactedLength", 17);
+    }
+
+    @Test
+    void emptyReplacementStillRemovesTheEntireInput() {
+        var custom = new PiiPatternFilter(List.of(
+                new PiiPatternFilter.PiiPattern("remove", "test", Pattern.compile("abc"), "")));
+
+        assertThat(custom.redact("abc").redactedContent()).isEmpty();
     }
 }

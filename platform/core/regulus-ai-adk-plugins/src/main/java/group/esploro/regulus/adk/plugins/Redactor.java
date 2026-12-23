@@ -49,7 +49,9 @@ public final class Redactor {
             for (int i = 0; i < patterns.size(); i++) {
                 RegulusPrivacyPlugin.NamedPattern named = patterns.get(i);
                 Matcher m = named.pattern().matcher(text);
-                while (m.find()) {
+                int from = 0;
+                while (findNext(m, text, from)) {
+                    from = m.end();
                     if (!named.accepts(m.group())) {
                         continue;
                     }
@@ -91,6 +93,22 @@ public final class Redactor {
         public Map<String, Integer> counts() {
             return Map.copyOf(counts);
         }
+    }
+
+    private static boolean findNext(Matcher matcher, String text, int from) {
+        if (matcher.pattern() != BuiltInPatterns.EMAIL) {
+            return matcher.find();
+        }
+        // An address needs an @ and cannot cross whitespace or the previous match.
+        // Leave the actual match (including malformed and adjacent addresses) to the regex.
+        int start = text.indexOf('@', from);
+        if (start < 0) {
+            return false;
+        }
+        while (start > from && !Character.isWhitespace(text.charAt(start - 1))) {
+            start--;
+        }
+        return matcher.find(start);
     }
 
     private record Match(int start, int end, int pattern) {

@@ -11,6 +11,8 @@ API may change between minor versions.
 - Evidence import: `BondfoundryAuditImporter` reads bondfoundry's audit export into `GrcEvidenceEnvelope` records,
   keeping its FINOS AIGF control ids (one envelope per control). It re-checks bondfoundry's per-tenant hash chain first
   and refuses the whole file, naming the line and row, if any row does not verify (#215).
+- Add [opt-in JMH benchmarks](platform/benchmarks/README.md) for audit chain append, redaction and policy evaluation (#36).
+- **API keys are stored as hashes, scoped and attributable.** `regulus.ai.security.api-key.keys` takes entries with an `id`, the key's `sha256` digest, `scopes` and an optional `expires-at`; the presented key is hashed and compared in constant time, expired keys are rejected, and a key without the scope a path needs (`scope-rules`, defaults `mcp:invoke`, `a2a:invoke`, `admin`) gets 403. The key id, never the key, is set in the MDC (`authSubject`, `apiKeyId`), and `AuditLogger` fills it into audit events that name no user (`userId`, `metadata.apiKeyId`). An `ApiKeyResolver` bean can replace the default store. The rate limiter buckets API-key callers by key id. **Deprecated:** the plaintext `valid-keys` list still works (ids `legacy-<n>`, `admin` scope) and logs a warning at start-up; move each key to a `keys` entry with its SHA-256 digest (#67).
 - Model registry: `RegllmEvalReader` reads a `regllm eval --json` report into per-task and `overall` `ValidationCheck`s, with optional decimal thresholds and the raw report kept under `results.get("regllm")`; it never sets the overall validation status (#255).
 - Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
 - Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).
@@ -121,6 +123,7 @@ API may change between minor versions.
 
 ### Changed
 
+- Reduce redaction latency and allocation by reusing the PII filter buffer, skipping unnecessary email searches in ADK and precompiling the account number date check (#350).
 - The JSON-lines audit sink (`AuditSink.jsonl`, `regulus-server --audit-file`) continues the existing hash chain
   after a restart instead of renaming the file and starting a new chain at the genesis hash, so
   `regulus audit verify` checks the whole history as one chain and a removed segment no longer goes unnoticed.
@@ -176,6 +179,7 @@ API may change between minor versions.
 ### Fixed
 
 Quickstart now leads with the offline ADK demo plus `audit verify`, and `regulus init` materialises a complete Gradle wrapper (scripts, jar and properties) so the scaffold runs with only JDK 21 — no local Gradle or wrapper copy needed (#339).
+- The A2A server and streaming controllers report task status with `Locale.ROOT`, so a server on a Turkish-locale JVM sends `running`, `pending` and `failed` instead of `runnıng`, `pendıng` and `faıled` (#344).
 - Quickstart `build` now succeeds on machines without Docker: `AuditVerifyDatabaseTest` is skipped when Docker is unavailable via `@Testcontainers(disabledWithoutDocker = true)`, and still runs in CI where Docker is present (#338).
 - `LlmRouter` with the `ROUND_ROBIN` strategy no longer throws `ArrayIndexOutOfBoundsException` once its call counter wraps past `Integer.MAX_VALUE` (#292).
 - `EventCompactionPolicy` rejects null or negative retention windows and a summary retention shorter than full retention, and its Javadoc now says summary retention is counted from the event (#322).
