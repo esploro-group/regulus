@@ -142,6 +142,24 @@ class BuiltInPatternsTest {
     }
 
     @Test
+    void findsAdjacentEmailsAfterMalformedCandidatesAndWhitespace() {
+        var redactor = RegulusPrivacyPlugin.withPatterns(RegulusPrivacyPlugin.BuiltInPattern.EMAIL)
+                .build().redactor();
+
+        var result = redactor.redact("no address\tbad@ here\né%a@b.co+z@d.co and %a@b.co");
+
+        assertThat(result.text()).isEqualTo("no address\tbad@ here\né<EMAIL_1><EMAIL_2> and <EMAIL_1>");
+        assertThat(result.counts()).containsEntry("EMAIL", 3);
+    }
+
+    @Test
+    void customEmailRuleDoesNotRequireAnAtSign() {
+        var redactor = RegulusPrivacyPlugin.withPatterns().pattern("EMAIL", Pattern.compile("alias")).build().redactor();
+
+        assertThat(redactor.redact("alias").text()).isEqualTo("<EMAIL_1>");
+    }
+
+    @Test
     void emailMatches() {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.EMAIL, "test@example.com")).isTrue();
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.EMAIL, "notanemail")).isFalse();
