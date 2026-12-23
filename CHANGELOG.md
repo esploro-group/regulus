@@ -173,7 +173,7 @@ API may change between minor versions.
 
 ### Fixed
 
-Quickstart `build` now succeeds on machines without Docker: `AuditVerifyDatabaseTest` is skipped when Docker is unavailable via `@Testcontainers(disabledWithoutDocker = true)`, and still runs in CI where Docker is present (#338).
+- Quickstart `build` now succeeds on machines without Docker: `AuditVerifyDatabaseTest` is skipped when Docker is unavailable via `@Testcontainers(disabledWithoutDocker = true)`, and still runs in CI where Docker is present (#338).
 - `LlmRouter` with the `ROUND_ROBIN` strategy no longer throws `ArrayIndexOutOfBoundsException` once its call counter wraps past `Integer.MAX_VALUE` (#292).
 - `EventCompactionPolicy` rejects null or negative retention windows and a summary retention shorter than full retention, and its Javadoc now says summary retention is counted from the event (#322).
 - GRC adapters: a custom `fieldMappings` entry for `complianceProfileId` or `regulationClause` now reaches the vendor row instead of being dropped (#321).
