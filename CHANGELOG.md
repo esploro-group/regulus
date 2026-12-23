@@ -120,6 +120,7 @@ API may change between minor versions.
 
 ### Changed
 
+- Reduce redaction latency and allocation by reusing the PII filter buffer, skipping unnecessary email searches in ADK and precompiling the account number date check (#350).
 - The JSON-lines audit sink (`AuditSink.jsonl`, `regulus-server --audit-file`) continues the existing hash chain
   after a restart instead of renaming the file and starting a new chain at the genesis hash, so
   `regulus audit verify` checks the whole history as one chain and a removed segment no longer goes unnoticed.

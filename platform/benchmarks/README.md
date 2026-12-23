@@ -85,6 +85,55 @@ samples at that size, leaving roughly 14 and 13 observations in the top 1%.
 All other cases had at least 2,320 samples. Treat the long-input p99 estimates
 as sensitive to occasional pauses. The measurements do not identify their cause.
 
+## Redaction comparison (#350)
+
+On 23 December 2026 we repeated the six redaction cases on the machine described
+above (Core i7-11800H, 16 GiB, Windows 11, Corretto 21.0.4). The before column
+uses production code from `56095df51c9483023456506402ee4817d4ae3d1d`. All runs
+used the same inputs, one thread, two forks, three 1 s warm-ups and five measured
+iterations per fork (8 s for 512 KiB, 1 s otherwise). JMH 1.37's GC profiler
+reports allocated bytes per call (`gc.alloc.rate.norm`).
+
+| Redactor | Input | Before p50 µs | After p50 µs | Before p99 µs | After p99 µs | Before B/call | After B/call |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ADK | 1 KiB | 117.888 | 75.264 | 230.400 | 149.248 | 14,215 | 11,081 |
+| ADK | 32 KiB | 3739.648 | 2338.816 | 4726.784 | 3156.132 | 309,234 | 209,750 |
+| ADK | 512 KiB | 56557.568 | 34209.792 | 62360.781 | 38449.971 | 4,953,220 | 3,456,131 |
+| PiiPatternFilter | 1 KiB | 133.376 | 125.184 | 256.256 | 236.288 | 33,507 | 18,745 |
+| PiiPatternFilter | 32 KiB | 4521.984 | 3889.152 | 5536.973 | 5259.264 | 1,237,932 | 506,411 |
+| PiiPatternFilter | 512 KiB | 65667.072 | 58654.720 | 71212.728 | 65794.867 | 19,851,588 | 8,055,601 |
+
+### Buffer reuse alone
+
+We first measured the filter with a single input-sized `StringBuilder` and
+unchanged matching. A rule only copies the text if it replaces a match. Later
+rules still see earlier replacements. This step did not change ADK.
+
+| Input | p50 µs | p99 µs | B/call | Allocation reduction from baseline |
+|---|---:|---:|---:|---:|
+| 1 KiB | 130.304 | 253.952 | 21,849 | 34.8% |
+| 32 KiB | 4317.184 | 5300.224 | 605,762 | 51.1% |
+| 512 KiB | 60948.480 | 67617.423 | 9,644,950 | 51.4% |
+
+The final version also skips text that cannot contain an ADK email address and
+uses a precompiled date check in the shared account number validator. At 512 KiB the
+filter allocated 18.93 MiB per call before the changes, 9.20 MiB with buffer
+reuse and 7.68 MiB after both steps. ADK's median fell from 56.56 to 34.21 ms.
+The 512 KiB comparisons have 1,222–2,329 samples per case. Treat small p99
+differences with caution. For example, the two final 32 KiB filter forks
+recorded p99 values of 4.81 and 6.23 ms.
+
+To repeat the comparison, run the following at each revision from the repository
+root and keep each report separately. For the buffer-only run, select
+`'RedactionBenchmark.*\.pii$'` in place of `RedactionBenchmark`.
+
+```sh
+./gradlew :platform:benchmarks:jmhJar
+java -jar platform/benchmarks/build/libs/benchmarks-*-jmh.jar RedactionBenchmark \
+  -f 2 -wi 3 -w 1s -i 5 -t 1 -bm sample -tu us -jvmArgs "-Xms512m -Xmx512m" \
+  -foe true -prof gc -rf json -rff platform/benchmarks/build/redaction.json
+```
+
 ## What one call covers
 
 ### Audit append
