@@ -109,21 +109,31 @@ cd regulus
 ./gradlew --no-daemon build -x :platform:core:regulus-ai-persistence:test
 ./gradlew publishToMavenLocal
 
-# 2. Run the CLI you just built
-java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar --help
+# 2. See all the controls work end to end (offline, no API key needed)
+./gradlew :examples:adk-quickstart:bootRun
+java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar \
+    audit verify examples/adk-quickstart/build/regulus-audit.jsonl
+```
 
-# 3. Scaffold a project. --regulus-version is needed until the CLI defaults to the build version (#6, #7)
+Step 2 runs an ADK agent with the Regulus plugins in its `Runner` on a stub model. It shows PII
+redacted before the model sees it, a call without a purpose code blocked under UK GDPR, a call
+outside the residency allowlist refused, the kill switch stopping the agent and two operators
+lifting it, and the 13-event hash chain verifying. For Python, see
+[`adapters/python`](adapters/python/README.md).
+
+To scaffold your own project (the CLI bundles a working Gradle wrapper, so no local Gradle is
+needed):
+
+```bash
+# 3. Run the CLI you just built and scaffold a project
+java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar --help
 java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar init my-agent \
     --dir .. \
     --profiles=eu-ai-act,uk-gdpr,fca-sysc \
     --frameworks=nist-ai-rmf,iso-42001 \
-    --grc-adapter=stdout \
-    --regulus-version=0.2.0-SNAPSHOT
+    --grc-adapter=stdout
 
-# 4. Give the scaffold a Gradle wrapper and run it.
-#    With Gradle 8.5+ installed: (cd ../my-agent && gradle wrapper)
-#    Without it, copy the wrapper from this repository:
-cp gradlew ../my-agent/ && cp -r gradle ../my-agent/
+# 4. Run the scaffold
 cd ../my-agent && ./gradlew bootRun
 ```
 
@@ -133,20 +143,6 @@ What you will see today: the app starts on port 8080, and the logs show the earl
 components (policy guards, privacy filter chain, kill-switch interceptor, audit logger) being
 created. `POST /chat` is a stub that echoes the request; it does not call a model, and the
 scaffold does not define an ADK agent yet. It is a starting point, not a working compliant agent.
-
-**To see the controls work end to end**, run the ADK quickstart. It is an agent with the Regulus
-plugins in its `Runner`, on a stub model, so it needs no API key:
-
-```bash
-./gradlew :examples:adk-quickstart:bootRun
-java -jar platform/cli/regulus-cli/build/libs/regulus-cli-0.2.0-SNAPSHOT.jar \
-    audit verify examples/adk-quickstart/build/regulus-audit.jsonl
-```
-
-It shows PII redacted before the model sees it, a call without a purpose code blocked under UK
-GDPR, a call outside the residency allowlist refused, the kill switch stopping the agent and two
-operators lifting it, and the audit chain verifying. For Python, see
-[`adapters/python`](adapters/python/README.md).
 
 The released CLI (`install.sh`, v0.2.1) predates the move to `group.esploro`: it scaffolds
 `com.neullabs` coordinates that were never published, so a project it creates will not build.
