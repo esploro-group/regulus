@@ -213,6 +213,57 @@ class AuditLoggerTest {
         }
     }
 
+    @Nested
+    class AuthenticatedCaller {
+
+        @org.junit.jupiter.api.AfterEach
+        void clearMdc() {
+            org.slf4j.MDC.clear();
+        }
+
+        @Test
+        void fillsUserIdAndApiKeyId() {
+            org.slf4j.MDC.put(AuditLogger.MDC_AUTH_SUBJECT, "api-key:billing");
+            org.slf4j.MDC.put(AuditLogger.MDC_API_KEY_ID, "billing");
+
+            auditLogger.log(AuditEvent.builder()
+                .type(AuditEvent.EventType.MCP_CALL)
+                .correlationId("corr-mdc")
+                .metadata(java.util.Map.of("tenant", "t1"))
+                .build());
+
+            AuditEvent event = testSink.events.get(0);
+            assertThat(event.userId()).isEqualTo("api-key:billing");
+            assertThat(event.metadata()).containsEntry("apiKeyId", "billing").containsEntry("tenant", "t1");
+        }
+
+        @Test
+        void keepsExplicitUserId() {
+            org.slf4j.MDC.put(AuditLogger.MDC_AUTH_SUBJECT, "api-key:billing");
+
+            auditLogger.log(AuditEvent.builder()
+                .type(AuditEvent.EventType.MCP_CALL)
+                .correlationId("corr-mdc")
+                .userId("alice")
+                .build());
+
+            assertThat(testSink.events.get(0).userId()).isEqualTo("alice");
+            assertThat(testSink.events.get(0).metadata()).doesNotContainKey("apiKeyId");
+        }
+
+        @Test
+        void unchangedWithoutMdc() {
+            AuditEvent event = AuditEvent.builder()
+                .type(AuditEvent.EventType.MCP_CALL)
+                .correlationId("corr-mdc")
+                .build();
+
+            auditLogger.log(event);
+
+            assertThat(testSink.events.get(0)).isSameAs(event);
+        }
+    }
+
     // Test helpers
     private static class TestAuditSink implements AuditLogger.AuditSink {
         final List<AuditEvent> events = new ArrayList<>();

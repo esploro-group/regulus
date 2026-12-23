@@ -15,7 +15,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.time.Clock;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -66,17 +68,44 @@ public class SecurityAutoConfiguration {
         return registration;
     }
 
+    /**
+     * Default key store: the SHA-256 digests in {@code regulus.ai.security.api-key.keys}, plus the
+     * deprecated plaintext {@code valid-keys}, which are hashed on load. Declare your own
+     * {@link ApiKeyResolver} bean to check keys against another store.
+     */
+    @Bean
+    @ConditionalOnMissingBean(ApiKeyResolver.class)
+    @ConditionalOnProperty(name = "regulus.ai.security.api-key.enabled", havingValue = "true")
+    @SuppressWarnings("deprecation")
+    public HashedApiKeyStore hashedApiKeyStore(SecurityProperties properties) {
+        SecurityProperties.ApiKeyConfig config = properties.getApiKey();
+        List<String> legacy = config.getValidKeys();
+        if (legacy != null && !legacy.isEmpty()) {
+            log.warn("regulus.ai.security.api-key.valid-keys is deprecated and will be removed in a future "
+                + "minor version: it puts plaintext keys in configuration. Configure "
+                + "regulus.ai.security.api-key.keys with an id, the key's SHA-256 digest and its scopes "
+                + "instead. The {} legacy key(s) are accepted with ids legacy-0.. and the admin scope.",
+                legacy.size());
+        }
+        HashedApiKeyStore store = HashedApiKeyStore.from(config.getKeys(), legacy);
+        if (store.size() == 0) {
+            log.warn("API key authentication is enabled but no keys are configured; every request will be rejected");
+        }
+        return store;
+    }
+
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(name = "regulus.ai.security.api-key.enabled", havingValue = "true")
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    public FilterRegistrationBean<ApiKeyFilter> apiKeyFilterRegistration(SecurityProperties properties) {
+    public FilterRegistrationBean<ApiKeyFilter> apiKeyFilterRegistration(SecurityProperties properties,
+                                                                         ApiKeyResolver apiKeyResolver) {
         SecurityProperties.ApiKeyConfig config = properties.getApiKey();
 
-        Set<String> validKeys = new HashSet<>(config.getValidKeys());
         Set<String> excludedPaths = new HashSet<>(DEFAULT_EXCLUDED_PATHS);
 
-        ApiKeyFilter filter = new ApiKeyFilter(config.getHeaderName(), validKeys, excludedPaths);
+        ApiKeyFilter filter = new ApiKeyFilter(config.getHeaderName(), apiKeyResolver,
+            config.getScopeRules(), excludedPaths, Clock.systemUTC());
 
         FilterRegistrationBean<ApiKeyFilter> registration = new FilterRegistrationBean<>();
         registration.setFilter(filter);
