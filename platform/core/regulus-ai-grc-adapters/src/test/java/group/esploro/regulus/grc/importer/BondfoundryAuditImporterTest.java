@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,7 +31,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *   <li>{@code bondfoundry-two-controls.json}: three synthetic rows hashed with bondfoundry's
  *       {@code canonical_row_json} / {@code compute_row_hash} rules, because none of the exported rows has
  *       AIGF controls. They cover two controls on one row, non-ASCII text, floats in every
- *       {@code repr} form and {@code policy_sha256}.</li>
+ *       {@code repr} form and {@code policy_sha256}. The {@code policy_sha256} hashing rule comes
+ *       from bondfoundry after commit {@code d98fb88}.</li>
+ *   <li>{@code bondfoundry-edge-cases.json}: two synthetic rows hashed the same way: payload keys
+ *       ({@code "a"}, {@code "\uFF01"}, {@code "\uD83D\uDE00"}) whose code-point order differs from
+ *       their UTF-16 order, and a {@code controls} list with a duplicate and a {@code null}.</li>
  * </ul>
  */
 class BondfoundryAuditImporterTest {
@@ -145,6 +150,98 @@ class BondfoundryAuditImporterTest {
         assertThatThrownBy(() -> importer.read(notAnObject))
                 .isInstanceOf(IOException.class)
                 .hasMessage("line 3: expected a JSON object");
+    }
+
+    @Test
+    void contentAfterTheClosingBracketIsRefused() throws Exception {
+        String export = Files.readString(fixture("bondfoundry-audit-chain.json"));
+        Path concatenated = Files.writeString(dir.resolve("concatenated.json"), export + "\n" + export);
+
+        assertThatThrownBy(() -> importer.read(concatenated))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("unexpected content after the array");
+    }
+
+    @Test
+    void keysAreSortedByCodePointLikePython() throws Exception {
+        // In UTF-16 order the emoji's surrogate pair sorts before U+FF01; Python sorts by code point.
+        List<GrcEvidenceEnvelope> envelopes = importer.read(fixture("bondfoundry-edge-cases.json"));
+
+        assertThat(envelope(envelopes, "bondfoundry-desk-b-21").controlId()).isEqualTo("AIR-PREV-18");
+        assertThat(BondfoundryAuditImporter.CODE_POINT_ORDER.compare("\uFF01", "\uD83D\uDE00")).isNegative();
+    }
+
+    @Test
+    void duplicateAndNullControlsAreSkipped() throws Exception {
+        List<GrcEvidenceEnvelope> envelopes = importer.read(fixture("bondfoundry-edge-cases.json"));
+
+        assertThat(envelopes).extracting(GrcEvidenceEnvelope::eventId)
+                .filteredOn(id -> id.startsWith("bondfoundry-desk-b-22"))
+                .containsExactly("bondfoundry-desk-b-22-AIR-OP-4", "bondfoundry-desk-b-22-AIR-PREV-9");
+    }
+
+    @Test
+    void rowsOutOfIdOrderStillVerifyAndKeepFileOrder() throws Exception {
+        ArrayNode rows = (ArrayNode) MAPPER.readTree(fixture("bondfoundry-audit-chain.json").toFile());
+        ArrayNode reversed = MAPPER.createArrayNode();
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            reversed.add(rows.get(i));
+        }
+        Path file = dir.resolve("reversed.json");
+        MAPPER.writeValue(file.toFile(), reversed);
+
+        assertThat(importer.read(file)).extracting(GrcEvidenceEnvelope::eventId).containsExactly(
+                "bondfoundry-holdco-4", "bondfoundry-demo-3", "bondfoundry-demo-2", "bondfoundry-demo-1");
+    }
+
+    @Test
+    void legacyRowsWithoutHashesAreRefused() throws Exception {
+        ArrayNode rows = (ArrayNode) MAPPER.readTree(fixture("bondfoundry-audit-chain.json").toFile());
+        ((ObjectNode) rows.get(0)).putNull("prev_hash");
+        Path file = dir.resolve("legacy.json");
+        MAPPER.writeValue(file.toFile(), rows);
+
+        assertThatThrownBy(() -> importer.read(file))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("rows written before hash chaining are not supported");
+    }
+
+    @Test
+    void duplicateIdsAreRefused() throws Exception {
+        ArrayNode rows = (ArrayNode) MAPPER.readTree(fixture("bondfoundry-audit-chain.json").toFile());
+        rows.add(rows.get(1).deepCopy());
+        Path file = dir.resolve("duplicate.json");
+        MAPPER.writeValue(file.toFile(), rows);
+
+        assertThatThrownBy(() -> importer.read(file))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("duplicate id");
+    }
+
+    @Test
+    void verifyChainReturnsEachTenantsRowCountAndFinalHash() throws Exception {
+        ArrayNode rows = (ArrayNode) MAPPER.readTree(fixture("bondfoundry-audit-chain.json").toFile());
+
+        List<BondfoundryAuditImporter.TenantChainHead> heads =
+                importer.verifyChain(fixture("bondfoundry-audit-chain.json"));
+
+        assertThat(heads).containsExactly(
+                new BondfoundryAuditImporter.TenantChainHead("demo", 3, rows.get(2).get("row_hash").asText()),
+                new BondfoundryAuditImporter.TenantChainHead("holdco", 1, rows.get(3).get("row_hash").asText()));
+    }
+
+    @Test
+    void hashingDoesNotDependOnTheDefaultLocale() throws Exception {
+        Locale original = Locale.getDefault();
+        try {
+            // Thai digits: String.format("%02d", 16) without Locale.ROOT would not be ASCII.
+            Locale.setDefault(Locale.forLanguageTag("th-TH-u-nu-thai"));
+
+            assertThat(BondfoundryAuditImporter.pythonFloat(1e16)).isEqualTo("1e+16");
+            assertThat(importer.read(fixture("bondfoundry-two-controls.json"))).hasSize(4);
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     @ParameterizedTest
