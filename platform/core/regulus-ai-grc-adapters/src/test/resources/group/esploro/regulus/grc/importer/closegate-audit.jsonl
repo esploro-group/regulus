@@ -1,0 +1,4 @@
+{"@timestamp":"2026-12-20T10:00:00Z","event":{"id":"closegate-audit-101","sequence":1,"action":"POLICY_VIOLATION","type":["denied"],"outcome":"failure"},"user":{"id":"human:alice"},"rule":{"name":"SOD_SAME_ACTOR","description":"Same actor cannot submit and approve","reference":"policy.yaml:rules.sod"}}
+{"@timestamp":"2026-12-20T10:01:00Z","event":{"id":"closegate-audit-102","sequence":2,"action":"APPROVAL_REQUIRED","type":["denied"],"outcome":"unknown"},"user":{"id":"human:bob"},"rule":{"name":"FOUR_EYES","description":"Second approver required"}}
+{"@timestamp":"2026-12-20T10:02:00Z","event":{"id":"closegate-audit-103","sequence":3,"action":"MATCH_CONFIRMED","type":["allowed"],"outcome":"success"},"user":{"id":"engine:blotter"}}
+{"@timestamp":"2026-12-20T10:03:00Z","event":{"id":"closegate-audit-104","sequence":4,"action":"OUTBOX_DEAD_LETTER","type":["error"],"outcome":"failure"},"user":{"id":"engine:outbox"}}
