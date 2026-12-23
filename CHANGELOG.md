@@ -173,6 +173,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `EventCompactionPolicy` rejects null or negative retention windows and a summary retention shorter than full retention, and its Javadoc now says summary retention is counted from the event (#322).
 - GRC adapters: a custom `fieldMappings` entry for `complianceProfileId` or `regulationClause` now reaches the vendor row instead of being dropped (#321).
 - `ComplianceProfiles.byId` and `GovernanceFrameworks.byId` reject a null id with an `IllegalArgumentException` instead of a `NullPointerException`, and list the known ids in sorted order (#320).
 - `PrivacyFilterChain.filter` no longer throws a `NullPointerException` when the metadata has no collection timestamp (the key is omitted from the result metadata, matching `retentionExpiry`), and rejects null metadata with a clear message before any filter runs (#319).
