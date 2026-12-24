@@ -50,6 +50,25 @@ jobs:
           test -n "$JAR" || { echo "No fat jar found"; exit 1; }
           java -jar "$JAR" --version
 
+      - name: Scaffold compiles against mavenLocal()
+        run: |
+          ./gradlew --no-daemon publishToMavenLocal
+          for container in platform core starters dsl cli; do
+            test ! -d "$HOME/.m2/repository/group/esploro/$container" || {
+              echo "Unexpected empty container published: $container"; exit 1; }
+          done
+          JAR=$(ls platform/cli/regulus-cli/build/libs/regulus-cli-*.jar \
+                  | grep -v sources \
+                  | grep -v javadoc \
+                  | head -1)
+          EXPECTED=$(grep '^regulusVersion=' gradle.properties | cut -d= -f2)
+          java -jar "$JAR" init demo-agent \
+            --profiles=uk-gdpr --frameworks=iso-42001
+          grep -q "group.esploro:regulus-ai-bom:$EXPECTED" demo-agent/build.gradle.kts
+          # Reuse the checked-in wrapper so this step does not depend on a system Gradle.
+          cp -r gradle gradlew demo-agent/
+          (cd demo-agent && ./gradlew --no-daemon compileJava)
+
   python-adapter:
     # The Python ADK adapter against a real regulus-server: unit tests, the
     # server-backed tests, the offline example agent, and the audit chain check.

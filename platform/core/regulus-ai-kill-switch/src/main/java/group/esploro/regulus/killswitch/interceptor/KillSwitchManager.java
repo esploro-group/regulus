@@ -187,10 +187,9 @@ public class KillSwitchManager {
         try {
             Map<String, KillSwitchState> externalStates = stateProvider.loadAllStates();
 
-            if (externalStates.containsKey("global")) {
-                globalState.set(externalStates.get("global"));
-            }
+            globalState.set(externalStates.getOrDefault("global", KillSwitchState.inactive()));
 
+            scopedStates.keySet().retainAll(externalStates.keySet());
             for (Map.Entry<String, KillSwitchState> entry : externalStates.entrySet()) {
                 if (!entry.getKey().equals("global")) {
                     scopedStates.put(entry.getKey(), entry.getValue());

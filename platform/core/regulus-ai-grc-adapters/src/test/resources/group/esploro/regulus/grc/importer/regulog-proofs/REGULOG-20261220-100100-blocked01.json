@@ -1,0 +1,19 @@
+{
+  "proof_id": "REGULOG-20261220-100100-blocked01",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-20T10:01:00Z",
+  "inputs": {"kind": "regulog.carveout/v1", "product": "high-risk-crypto"},
+  "verdict": {
+    "schema": "regulog.verdict/v1",
+    "compliant": false,
+    "verdict": "blocked",
+    "violations": [{"rule": "R1", "regulation_ids": ["FCA-COP-12.2"]}],
+    "regulations_cited": ["FCA-COP-12.2", "FCA-COP-12.3"],
+    "decision_id": "decision-blocked-001",
+    "future_field": "kept in verdict_raw"
+  },
+  "rule_pack_digests": {
+    "carveout:uk_fca": "b111111111111111111111111111111111111111111111111111111111111111",
+    "eu_ai_act": "c222222222222222222222222222222222222222222222222222222222222222"
+  }
+}

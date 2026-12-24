@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Auto-configuration for privacy filtering components.
@@ -66,9 +67,12 @@ public class PrivacyAutoConfiguration {
         return new PrivacyFilterChain(filters);
     }
 
-    private JsonPathRedactionFilter.ReplacementStrategy parseStrategy(String strategy) {
+    static JsonPathRedactionFilter.ReplacementStrategy parseStrategy(String strategy) {
+        if (strategy == null) {
+            return JsonPathRedactionFilter.ReplacementStrategy.MASK;
+        }
         try {
-            return JsonPathRedactionFilter.ReplacementStrategy.valueOf(strategy.toUpperCase());
+            return JsonPathRedactionFilter.ReplacementStrategy.valueOf(strategy.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return JsonPathRedactionFilter.ReplacementStrategy.MASK;
         }

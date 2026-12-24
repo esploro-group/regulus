@@ -35,6 +35,9 @@ include(
     "platform:starters:regulus-ai-adk-spring-boot-starter",
     "platform:starters:regulus-ai-identity-oidc-spring-boot-starter",
 
+    // Opt-in microbenchmarks
+    "platform:benchmarks",
+
     // Gradle Plugin
     "platform:gradle-plugin:regulus-compliance-gradle-plugin",
 

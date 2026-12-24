@@ -2,6 +2,7 @@ package group.esploro.regulus.policy.guard;
 
 import group.esploro.regulus.policy.model.PolicyContext;
 import group.esploro.regulus.policy.model.PolicyResult;
+import group.esploro.regulus.policy.model.PolicyViolation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 @DisplayName("Policy Enforcer")
 class PolicyEnforcerTest {
@@ -149,6 +151,60 @@ class PolicyEnforcerTest {
 
             assertThat(result.isDenied()).isTrue();
             assertThat(result.getViolations()).hasSizeGreaterThanOrEqualTo(2);
+        }
+
+        @Test
+        @DisplayName("should report every unknown policy when all names are unknown")
+        void shouldReportAllUnknownPolicies() {
+            PolicyContext context = PolicyContext.builder().correlationId("test-123").build();
+
+            PolicyResult result = enforcer.enforceAny(context, "require.Lei", "require.Nothing");
+
+            assertThat(result.isDenied()).isTrue();
+            assertThat(result.getViolations())
+                .extracting(PolicyViolation::policyName, PolicyViolation::violationType)
+                .containsExactly(
+                    tuple("require.Lei", "UNKNOWN_POLICY"),
+                    tuple("require.Nothing", "UNKNOWN_POLICY"));
+        }
+
+        @Test
+        @DisplayName("should pass if a known policy passes next to an unknown one")
+        void shouldPassNextToUnknownPolicy() {
+            PolicyContext context = PolicyContext.builder()
+                .legalEntityIdentifier("MLU0ZO3ML4LN2LL2TL39")
+                .correlationId("test-123")
+                .build();
+
+            PolicyResult result = enforcer.enforceAny(context, "require.Nothing", "require.LEI");
+
+            assertThat(result.isAllowed()).isTrue();
+        }
+
+        @Test
+        @DisplayName("should report the unknown policy next to the guard's own violation")
+        void shouldReportUnknownNextToDenied() {
+            PolicyContext context = PolicyContext.builder().correlationId("test-123").build();
+
+            PolicyResult result = enforcer.enforceAny(context, "require.Nothing", "require.LEI");
+
+            assertThat(result.isDenied()).isTrue();
+            assertThat(result.getViolations())
+                .extracting(PolicyViolation::policyName)
+                .contains("require.Nothing", "require.LEI");
+        }
+
+        @Test
+        @DisplayName("should give a reason when no policy names are given")
+        void shouldGiveReasonWithoutPolicyNames() {
+            PolicyContext context = PolicyContext.builder().correlationId("test-123").build();
+
+            PolicyResult result = enforcer.enforceAny(context);
+
+            assertThat(result.isDenied()).isTrue();
+            assertThat(result.getViolations())
+                .extracting(PolicyViolation::violationType)
+                .containsExactly("NO_POLICIES");
         }
     }
 }

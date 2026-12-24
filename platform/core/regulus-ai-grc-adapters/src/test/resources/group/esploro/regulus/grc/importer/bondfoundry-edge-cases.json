@@ -1,0 +1,77 @@
+[
+  {
+    "actor_kind": "agent",
+    "portfolio_id": "HY-CREDIT",
+    "tier": "T1",
+    "notional_usd": "0",
+    "result": "ok",
+    "rule_text": null,
+    "rule_source": null,
+    "rationale": null,
+    "approval_id": null,
+    "id": 21,
+    "ts": "2026-12-21T08:00:00Z",
+    "tenant_id": "desk-b",
+    "actor_id": "agent:screener",
+    "tool": "screen_issuer",
+    "event_type": "TOOL_INVOKE",
+    "correlation_id": "corr-21",
+    "request_payload": {
+      "a": 1,
+      "！": "fullwidth exclamation",
+      "😀": "emoji"
+    },
+    "framework_ref": {
+      "framework": "FINOS-AIGF",
+      "version": "2.0",
+      "controls": [
+        "AIR-PREV-18"
+      ],
+      "risks_addressed": [],
+      "tier": "T1",
+      "evidence_class": "tool",
+      "cross_refs": {}
+    },
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "row_hash": "3c3fc0d4c57b514de471ac4a0d2d526bd61bb52b7b5516a2aba11240f1e5fdb5"
+  },
+  {
+    "actor_kind": "agent",
+    "portfolio_id": "HY-CREDIT",
+    "tier": "T1",
+    "notional_usd": "0",
+    "result": "blocked",
+    "rule_text": "Restricted issuer",
+    "rule_source": "policy.yaml:restricted",
+    "rationale": null,
+    "approval_id": null,
+    "id": 22,
+    "ts": "2026-12-21T08:05:00Z",
+    "tenant_id": "desk-b",
+    "actor_id": "agent:screener",
+    "tool": "submit_order",
+    "event_type": "POLICY_VIOLATION",
+    "correlation_id": "corr-22",
+    "request_payload": {
+      "isin": "US0000000001"
+    },
+    "framework_ref": {
+      "framework": "FINOS-AIGF",
+      "version": "2.0",
+      "controls": [
+        "AIR-OP-4",
+        null,
+        "AIR-OP-4",
+        "AIR-PREV-9"
+      ],
+      "risks_addressed": [
+        "AIR-OP-4"
+      ],
+      "tier": "T1",
+      "evidence_class": "policy",
+      "cross_refs": {}
+    },
+    "prev_hash": "3c3fc0d4c57b514de471ac4a0d2d526bd61bb52b7b5516a2aba11240f1e5fdb5",
+    "row_hash": "6c7abf57b99d53e4bda386b9931d9ba3312a03f16039511d212436ec0479a08e"
+  }
+]

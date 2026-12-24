@@ -2,19 +2,25 @@ package group.esploro.regulus.adk.plugins;
 
 import group.esploro.regulus.adk.plugins.RegulusControlPlane.CheckResult;
 import group.esploro.regulus.adk.plugins.RegulusControlPlane.Confirmation;
+import group.esploro.regulus.adk.plugins.RegulusControlPlane.KillSwitchChange;
+import group.esploro.regulus.adk.plugins.RegulusControlPlane.KillSwitchConfirmRejected;
 import group.esploro.regulus.adk.plugins.RegulusControlPlane.Phase;
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
+import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** The ADK-free control plane gives the same decisions as the plugins, in the same order. */
 class RegulusControlPlaneTest {
@@ -158,5 +164,77 @@ class RegulusControlPlaneTest {
                 .isEqualTo(group.esploro.regulus.observability.audit.AuditEvent.EventType.ALLOWED);
         assertThat(result.audit()).isEqualTo(chain.get(1));
         assertThat(new HashChainAuditChain().verify(chain)).isTrue();
+    }
+    @Test
+    void killSwitchChangesInProcessAreSealedOnTheChain() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR));
+
+        KillSwitchChange activated = p.activateKillSwitch("app:py-app", "alice", "incident", null);
+        assertThat(activated.active()).isTrue();
+        assertThat(p.check(Phase.RUN, ok().build(), null, List.of(), Confirmation.NONE).decision().code())
+                .isEqualTo("kill_switch_active");
+
+        KillSwitchChange requested = p.requestKillSwitchDeactivation("app:py-app", "alice", "fixed", null);
+        assertThat(requested.active()).isTrue();
+        assertThat(requested.pendingConfirmation()).isTrue();
+
+        assertThatThrownBy(() -> p.confirmKillSwitchDeactivation("app:py-app", "alice", null))
+                .isInstanceOf(KillSwitchConfirmRejected.class)
+                .satisfies(e -> assertThat(((KillSwitchConfirmRejected) e).audit().event().type())
+                        .isEqualTo(AuditEvent.EventType.KILL_SWITCH_CONFIRM_REJECTED));
+
+        KillSwitchChange confirmed = p.confirmKillSwitchDeactivation("app:py-app", "bob", null);
+        assertThat(confirmed.active()).isFalse();
+
+        List<SealedAuditEvent> switches = chain.stream()
+                .filter(e -> e.event().type().name().startsWith("KILL_SWITCH_")).toList();
+        assertThat(switches).extracting(e -> e.event().type()).containsExactly(
+                AuditEvent.EventType.KILL_SWITCH_ACTIVATED, AuditEvent.EventType.KILL_SWITCH_DEACTIVATE_REQUESTED,
+                AuditEvent.EventType.KILL_SWITCH_CONFIRM_REJECTED, AuditEvent.EventType.KILL_SWITCH_DEACTIVATED);
+        assertThat(switches).extracting(e -> e.event().outcome()).containsExactly(
+                AuditEvent.Outcome.SUCCESS, AuditEvent.Outcome.PARTIAL,
+                AuditEvent.Outcome.BLOCKED, AuditEvent.Outcome.SUCCESS);
+        assertThat(switches.get(0).event().details())
+                .containsEntry("scope", "app:py-app").containsEntry("operator", "alice")
+                .containsEntry("reason", "incident").doesNotContainKey("caller");
+        assertThat(List.of(activated.audit(), requested.audit(), confirmed.audit()))
+                .containsExactly(switches.get(0), switches.get(1), switches.get(3));
+        assertThat(new HashChainAuditChain().verify(chain)).isTrue();
+    }
+
+    @Test
+    void aStoreThatLiftsAtOnceRecordsTheDeactivationItself() {
+        Set<String> active = new HashSet<>();
+        KillSwitchStore singleControl = new KillSwitchStore() {
+            @Override public boolean isActive(String scope) { return active.contains(scope); }
+            @Override public void activate(String scope, String operator, String reason) { active.add(scope); }
+            @Override public boolean requestDeactivate(String scope, String operator, String reason) {
+                active.remove(scope);
+                return true;
+            }
+            @Override public void confirmDeactivate(String scope, String confirmingOperator) {
+                throw new IllegalStateException("nothing pending");
+            }
+        };
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR)
+                .killSwitch(RegulusKillSwitchPlugin.withStore(singleControl)));
+
+        p.activateKillSwitch("global", "alice", "incident", "shared_bearer_token");
+        KillSwitchChange lifted = p.requestKillSwitchDeactivation("global", "alice", "fixed", "shared_bearer_token");
+
+        assertThat(lifted.active()).isFalse();
+        assertThat(lifted.pendingConfirmation()).isFalse();
+        assertThat(lifted.audit().event().type()).isEqualTo(AuditEvent.EventType.KILL_SWITCH_DEACTIVATED);
+        assertThat(lifted.audit().event().details()).containsEntry("caller", "shared_bearer_token");
+    }
+
+    @Test
+    void changingAnUnconfiguredKillSwitchFails() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR).killSwitch(null));
+
+        assertThatThrownBy(() -> p.activateKillSwitch("global", "alice", "incident", null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not configured");
+        assertThat(chain).isEmpty();
     }
 }

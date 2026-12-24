@@ -1,5 +1,6 @@
 package group.esploro.regulus.registry;
 
+import group.esploro.regulus.registry.ModelRegistryEntry.Performance.PerformanceStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -9,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.math.BigInteger;
 
 /**
  * In-memory implementation of Model Registry.
@@ -27,6 +29,11 @@ public class InMemoryModelRegistry implements ModelRegistry {
 
     @Override
     public ModelRegistryEntry register(ModelRegistryEntry entry) {
+        requireField(entry.name(), "name");
+        requireField(entry.version(), "version");
+        requireField(entry.riskTier(), "riskTier");
+        requireField(entry.status(), "status");
+
         String modelId = entry.modelId() != null ? entry.modelId() : generateModelId(entry);
 
         ModelRegistryEntry registered = ModelRegistryEntry.builder()
@@ -48,12 +55,13 @@ public class InMemoryModelRegistry implements ModelRegistry {
             .updatedBy(entry.updatedBy())
             .build();
 
-        models.put(modelId, registered);
-        recordAudit(modelId, "REGISTER", null, registered.status().name(), entry.updatedBy(), Map.of(
+        Map<String, Object> details = Map.of(
             "name", entry.name(),
             "version", entry.version(),
             "riskTier", entry.riskTier().name()
-        ));
+        );
+        models.put(modelId, registered);
+        recordAudit(modelId, "REGISTER", null, registered.status().name(), entry.updatedBy(), details);
 
         log.info("Registered model: {} v{} ({})", entry.name(), entry.version(), modelId);
         return registered;
@@ -109,7 +117,7 @@ public class InMemoryModelRegistry implements ModelRegistry {
     public List<ModelRegistryEntry> getVersionsByName(String name) {
         return models.values().stream()
             .filter(m -> m.name().equals(name))
-            .sorted(Comparator.comparing(ModelRegistryEntry::version).reversed())
+                .sorted(Comparator.comparing(ModelRegistryEntry::version, InMemoryModelRegistry::compareVersions).reversed())
             .collect(Collectors.toList());
     }
 
@@ -225,6 +233,10 @@ public class InMemoryModelRegistry implements ModelRegistry {
             throw new ModelNotFoundException(modelId);
         }
 
+        requireField(deployment, "deployment");
+        Map<String, Object> details = deploymentDetails(deployment);
+        String previousState = existing.status().name();
+
         ModelRegistryEntry updated = ModelRegistryEntry.builder()
             .modelId(existing.modelId())
             .name(existing.name())
@@ -245,11 +257,7 @@ public class InMemoryModelRegistry implements ModelRegistry {
             .build();
 
         models.put(modelId, updated);
-        recordAudit(modelId, "DEPLOYMENT", existing.status().name(), "DEPLOYED",
-            deployment.deployedBy(), Map.of(
-                "environment", deployment.environment(),
-                "region", deployment.region()
-            ));
+        recordAudit(modelId, "DEPLOYMENT", previousState, "DEPLOYED", deployment.deployedBy(), details);
 
         log.info("Recorded deployment for model: {} to {}", modelId, deployment.environment());
         return updated;
@@ -261,6 +269,13 @@ public class InMemoryModelRegistry implements ModelRegistry {
         if (existing == null) {
             throw new ModelNotFoundException(modelId);
         }
+
+        PerformanceStatus current = performance.status();
+        requireField(current, "performance status");
+        PerformanceStatus previous = Optional.ofNullable(existing.performance())
+            .map(ModelRegistryEntry.Performance::status)
+            .orElse(PerformanceStatus.UNKNOWN);
+        Map<String, Object> details = performance.metrics() == null ? Map.of() : Map.of("metrics", performance.metrics());
 
         ModelRegistryEntry updated = ModelRegistryEntry.builder()
             .modelId(existing.modelId())
@@ -283,9 +298,12 @@ public class InMemoryModelRegistry implements ModelRegistry {
 
         models.put(modelId, updated);
 
-        if (performance.status() != ModelRegistryEntry.Performance.PerformanceStatus.NOMINAL) {
-            recordAudit(modelId, "PERFORMANCE_ALERT", "NOMINAL", performance.status().name(),
-                "system", Map.of("metrics", performance.metrics()));
+        if (current != previous) {
+            if (current != PerformanceStatus.NOMINAL) {
+                recordAudit(modelId, "PERFORMANCE_ALERT", previous.name(), current.name(), "system", details);
+            } else if (previous != PerformanceStatus.UNKNOWN) {
+                recordAudit(modelId, "PERFORMANCE_RECOVERED", previous.name(), current.name(), "system", details);
+            }
         }
 
         log.debug("Recorded performance for model: {} - {}", modelId, performance.status());
@@ -320,7 +338,7 @@ public class InMemoryModelRegistry implements ModelRegistry {
 
     @Override
     public List<ModelAuditEntry> getAuditHistory(String modelId) {
-        return auditLog.getOrDefault(modelId, List.of());
+        return List.copyOf(auditLog.getOrDefault(modelId, List.of()));
     }
 
     private String generateModelId(ModelRegistryEntry entry) {
@@ -329,6 +347,62 @@ public class InMemoryModelRegistry implements ModelRegistry {
             entry.version().replaceAll("[^a-zA-Z0-9]", "-"),
             UUID.randomUUID().toString().substring(0, 8)
         );
+    }
+    /**
+     * Orders version strings part by part, splitting on '.' and '-'. Parts that are both whole
+     * numbers compare as numbers (so 1.10.0 is newer than 1.9.0). A number ranks above any other
+     * text, which keeps the ordering consistent and puts 1.0.0 above 1.0.0-rc1. A missing part
+     * counts as 0, and equal results fall back to the raw strings so the order is deterministic.
+     */
+    private static int compareVersions(String a, String b) {
+        String[] partsA = a.split("[.-]");
+        String[] partsB = b.split("[.-]");
+        int length = Math.max(partsA.length, partsB.length);
+        for (int i = 0; i < length; i++) {
+            String partA = i < partsA.length ? partsA[i] : "0";
+            String partB = i < partsB.length ? partsB[i] : "0";
+            int result = comparePart(partA, partB);
+            if (result != 0) {
+                return result;
+            }
+        }
+        return a.compareTo(b);
+    }
+
+    private static int comparePart(String a, String b) {
+        boolean aIsNumber = isNumber(a);
+        boolean bIsNumber = isNumber(b);
+        if (aIsNumber && bIsNumber) {
+            return new BigInteger(a).compareTo(new BigInteger(b));
+        }
+        if (aIsNumber) {
+            return 1;
+        }
+        if (bIsNumber) {
+            return -1;
+        }
+        return a.compareTo(b);
+    }
+
+    private static boolean isNumber(String part) {
+        return !part.isEmpty() && part.chars().allMatch(c -> c >= '0' && c <= '9');
+    }
+
+    private static Map<String, Object> deploymentDetails(ModelRegistryEntry.Deployment deployment) {
+        Map<String, Object> details = new HashMap<>();
+        if (deployment.environment() != null) {
+            details.put("environment", deployment.environment());
+        }
+        if (deployment.region() != null) {
+            details.put("region", deployment.region());
+        }
+        return Map.copyOf(details);
+    }
+
+    private static void requireField(Object value, String field) {
+        if (value == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
     }
 
     private void recordAudit(String modelId, String action, String previousState,

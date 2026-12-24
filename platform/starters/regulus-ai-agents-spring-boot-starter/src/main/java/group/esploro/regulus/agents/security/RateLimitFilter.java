@@ -66,9 +66,15 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private String determineClientId(HttpServletRequest request) {
         // Priority: API key > OAuth client > IP address
         if (byClient) {
+            // Prefer the key id set by ApiKeyFilter; otherwise bucket by a digest so the raw key
+            // never appears in logs.
+            Object keyId = request.getAttribute(ApiKeyFilter.ATTR_API_KEY_ID);
+            if (keyId != null) {
+                return "key:" + keyId;
+            }
             String apiKey = request.getHeader(apiKeyHeader);
             if (apiKey != null && !apiKey.isBlank()) {
-                return "key:" + apiKey;
+                return "key-sha256:" + HashedApiKeyStore.sha256Hex(apiKey).substring(0, 16);
             }
 
             // Check for OAuth client ID from principal

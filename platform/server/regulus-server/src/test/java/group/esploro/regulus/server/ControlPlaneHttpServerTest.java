@@ -1,10 +1,21 @@
 package group.esploro.regulus.server;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import group.esploro.regulus.adk.plugins.AuditSink;
 import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
 import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
+import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
+import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
+import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
+import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
+import picocli.CommandLine;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -158,6 +170,86 @@ class ControlPlaneHttpServerTest {
     }
 
     @Test
+    void everyKillSwitchChangeIsSealedOnTheAuditChain() throws Exception {
+        audit.clear();
+        Map<String, Object> activated = json(send("POST", "/v1/kill-switch/tenant:acme/activate",
+                Map.of("operator", "alice", "reason", "incident 42"), TOKEN));
+        Map<String, Object> requested = json(send("POST", "/v1/kill-switch/tenant:acme/deactivate",
+                Map.of("operator", "alice", "reason", "fixed"), TOKEN));
+        HttpResponse<String> rejectedResponse = send("POST", "/v1/kill-switch/tenant:acme/confirm",
+                Map.of("operator", "alice"), TOKEN);
+        Map<String, Object> rejected = json(rejectedResponse);
+        Map<String, Object> confirmed = json(send("POST", "/v1/kill-switch/tenant:acme/confirm",
+                Map.of("operator", "bob"), TOKEN));
+
+        assertThat(audit).extracting(e -> e.get("type")).containsExactly(
+                "KILL_SWITCH_ACTIVATED", "KILL_SWITCH_DEACTIVATE_REQUESTED",
+                "KILL_SWITCH_CONFIRM_REJECTED", "KILL_SWITCH_DEACTIVATED");
+        assertThat(audit).extracting(e -> e.get("outcome"))
+                .containsExactly("SUCCESS", "PARTIAL", "BLOCKED", "SUCCESS");
+        assertThat(audit).extracting(e -> e.get("operation")).containsExactly(
+                "kill_switch.activate", "kill_switch.deactivate", "kill_switch.confirm", "kill_switch.confirm");
+        assertThat(audit).extracting(e -> e.get("resource")).containsOnly("tenant:acme");
+
+        assertThat(details(0)).containsEntry("scope", "tenant:acme").containsEntry("operator", "alice")
+                .containsEntry("reason", "incident 42").containsEntry("caller", "shared_bearer_token");
+        assertThat(details(1)).containsEntry("operator", "alice").containsEntry("reason", "fixed");
+        assertThat(details(2)).containsEntry("operator", "alice").doesNotContainKey("reason");
+        assertThat(audit.get(2).get("message")).asString().isNotBlank();
+        assertThat(details(3)).containsEntry("operator", "bob").containsEntry("caller", "shared_bearer_token");
+        assertThat(audit).allSatisfy(e -> assertThat(String.valueOf(e)).doesNotContain(TOKEN));
+
+        assertThat(rejectedResponse.statusCode()).isEqualTo(409);
+        assertThat(rejected).containsEntry("error", "conflict").containsKey("message");
+        assertThat(requested).containsEntry("active", true).containsEntry("pending_confirmation", true);
+        assertThat(confirmed).containsEntry("active", false).doesNotContainKey("pending_confirmation");
+        List<Map<String, Object>> responses = List.of(activated, requested, rejected, confirmed);
+        for (int i = 0; i < responses.size(); i++) {
+            Map<?, ?> ref = (Map<?, ?>) responses.get(i).get("audit");
+            assertThat(ref.get("event_hash")).as("response %d names its sealed event", i)
+                    .isEqualTo(audit.get(i).get("event_hash"));
+            assertThat(((Number) ref.get("chain_index")).longValue())
+                    .isEqualTo(((Number) audit.get(i).get("chain_index")).longValue());
+        }
+    }
+
+    @Test
+    void killSwitchEventsInAJsonlFileVerifyAsOneChain(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("audit.jsonl");
+        AuditSink sink = AuditSink.jsonl(file);
+        server.close();
+        server = ControlPlaneHttpServer.of(RegulusPlugins.builder(ComplianceProfiles.byId("uk-gdpr"))
+                .auditSink(sink).build(), 0, TOKEN);
+        server.start();
+
+        send("POST", "/v1/kill-switch/global/activate", Map.of("operator", "alice", "reason", "incident"), TOKEN);
+        send("POST", "/v1/kill-switch/global/deactivate", Map.of("operator", "alice"), TOKEN);
+        send("POST", "/v1/kill-switch/global/confirm", Map.of("operator", "alice"), TOKEN);
+        send("POST", "/v1/kill-switch/global/confirm", Map.of("operator", "bob"), TOKEN);
+
+        ObjectMapper mapper = JsonMapper.builder()
+                .addModule(new JavaTimeModule())
+                .addModule(new Jdk8Module())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .build();
+        List<SealedAuditEvent> chain = new ArrayList<>();
+        for (String line : Files.readAllLines(file)) {
+            if (!line.isBlank()) chain.add(mapper.readValue(line, SealedAuditEvent.class));
+        }
+        assertThat(chain).extracting(e -> e.event().type().name()).containsExactly(
+                "KILL_SWITCH_ACTIVATED", "KILL_SWITCH_DEACTIVATE_REQUESTED",
+                "KILL_SWITCH_CONFIRM_REJECTED", "KILL_SWITCH_DEACTIVATED");
+        // The check `regulus audit verify` runs on the file.
+        assertThat(new HashChainAuditChain().firstFailure(chain)).isEmpty();
+        ((AutoCloseable) sink).close();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> details(int index) {
+        return (Map<String, Object>) audit.get(index).get("details");
+    }
+
+    @Test
     void anActiveKillSwitchSurvivesARestartWithAFileStore(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("kill-switch.json");
         restartWith(file);
@@ -242,6 +334,65 @@ class ControlPlaneHttpServerTest {
     }
 
     // ── helpers ──
+
+    @Test
+    void aRuleFromAPolicyFileChangesTheCheckResult(@TempDir Path tempDir) throws Exception {
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "wire_transfer")))
+                .as("the profiles alone allow the tool")
+                .containsEntry("decision", "allow");
+
+        Path policy = tempDir.resolve("payments.yaml");
+        Files.writeString(policy, """
+                apiVersion: regulus.esploro.io/v1
+                kind: PolicySet
+                metadata:
+                  id: acme-payments
+                  version: "1"
+                spec:
+                  rules:
+                    - id: acme-no-wire-transfers
+                      clause: "Acme payments policy 4.2"
+                      when:
+                        target:
+                          kind: tool
+                          id: wire_transfer
+                      then:
+                        effect: block
+                        code: wire_transfer_blocked
+                        reason: Agents may not send wire transfers
+                """);
+        RegulusServer.Serve serve = new RegulusServer.Serve();
+        Path auditFile = tempDir.resolve("audit.jsonl");
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr,fca-sysc", "--policy", policy.toString(),
+                "--audit-file", auditFile.toString());
+        ComplianceProfile profile = ComplianceProfiles.compose(serve.profiles);
+        RegulusServer.Serve.LoadedPolicies policies = RegulusServer.Serve.loadPolicies(serve.policyPaths);
+        RegulusPlugins plugins = serve.buildPlugins(profile,
+                RegulusDataResidencyPlugin.fromPolicy(profile.residency()), List.of(), null, policies);
+        server.close();
+        server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
+        server.start();
+
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "wire_transfer")))
+                .containsEntry("decision", "block")
+                .containsEntry("control", "regulus-policy")
+                .containsEntry("code", "wire_transfer_blocked")
+                .containsEntry("clause", "Acme payments policy 4.2");
+        assertThat(Files.readAllLines(auditFile))
+                .as("the audited block names the policy files that made it")
+                .filteredOn(line -> line.contains("wire_transfer_blocked"))
+                .singleElement(org.assertj.core.api.InstanceOfAssertFactories.STRING)
+                .contains("\"policy_digest\":\"" + policies.digest() + "\"");
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "getBalance")))
+                .containsEntry("decision", "allow");
+
+        Map<String, Object> noPurpose = new java.util.HashMap<>(CONTEXT);
+        noPurpose.remove("purpose_code");
+        assertThat(check(Map.of("phase", "tool", "context", noPurpose, "target", "getBalance")))
+                .as("the built-in rules still apply after the custom ones")
+                .containsEntry("decision", "block")
+                .containsEntry("code", "missing_purpose");
+    }
 
     Map<String, Object> check(Map<String, Object> body) throws Exception {
         HttpResponse<String> r = send("POST", "/v1/check", body, TOKEN);

@@ -4,10 +4,12 @@ import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.integrity.AuditChain;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
+import group.esploro.regulus.observability.audit.integrity.ChainHead;
 
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -27,18 +29,50 @@ public final class AuditTrail {
     private final AuditSink sink;
     private final AuditChain chain;
     private final Clock clock;
+    private final String policyDigest;
 
+    /**
+     * Creates a trail that continues the chain {@code sink} already holds (see
+     * {@link AuditSink#lastSealed()}), or starts a new chain at the genesis hash when it holds none.
+     */
     public AuditTrail(AuditSink sink) {
-        this(sink, new HashChainAuditChain(), Clock.systemUTC());
+        this(sink, (String) null);
+    }
+
+    /**
+     * Like {@link #AuditTrail(AuditSink)}, and every decision this trail records carries
+     * {@code policyDigest} as {@code details.policy_digest}, next to {@code profile}, so the hash
+     * chain covers which policy rules made the decision.
+     *
+     * @param policyDigest a digest of the loaded policy files, or {@code null} to record none
+     */
+    public AuditTrail(AuditSink sink, String policyDigest) {
+        this(sink, chainContinuing(sink), Clock.systemUTC(), policyDigest);
     }
 
     public AuditTrail(AuditSink sink, AuditChain chain, Clock clock) {
+        this(sink, chain, clock, null);
+    }
+
+    public AuditTrail(AuditSink sink, AuditChain chain, Clock clock, String policyDigest) {
         this.sink = sink;
         this.chain = chain;
         this.clock = clock;
+        this.policyDigest = policyDigest;
     }
 
     public AuditSink sink() { return sink; }
+
+    /** The digest recorded on every decision, or {@code null} when there is none. */
+    public String policyDigest() { return policyDigest; }
+
+    private static AuditChain chainContinuing(AuditSink sink) {
+    return sink.lastSealed()
+            .map(last -> (AuditChain) new HashChainAuditChain(last.chainId(),
+                    new ChainHead(last.chainIndex(), last.eventHash()), null))
+            .orElseGet(HashChainAuditChain::new);
+    }
+
 
     /** Seals {@code event} onto the chain and emits it. */
     public synchronized SealedAuditEvent record(AuditEvent event) {
@@ -68,10 +102,11 @@ public final class AuditTrail {
         Map<String, Object> details = new TreeMap<>();
         put(details, "phase", phase);
         put(details, "control", decision.control());
-        put(details, "decision", decision.outcome().name().toLowerCase());
+        put(details, "decision", decision.outcome().name().toLowerCase(Locale.ROOT));
         put(details, "code", decision.code());
         put(details, "clause", decision.clause());
         put(details, "profile", profileId);
+        put(details, "policy_digest", policyDigest);
         if (extra != null) extra.forEach((k, v) -> put(details, k, v));
 
         AuditEvent.EventType type = switch (decision.outcome()) {

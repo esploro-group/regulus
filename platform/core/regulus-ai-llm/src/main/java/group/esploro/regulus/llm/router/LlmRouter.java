@@ -50,6 +50,14 @@ public class LlmRouter implements LlmClient {
             defaultProvider, strategy, providers.keySet());
     }
 
+    /**
+     * Set the round-robin counter's start value. Package-private so tests can exercise
+     * wrap-around past {@link Integer#MAX_VALUE} without reflection.
+     */
+    void setRoundRobinIndex(int startValue) {
+        roundRobinIndex.set(startValue);
+    }
+
     @Override
     public LlmResponse generate(LlmRequest request) {
         List<String> providersToTry = getProvidersForStrategy();
@@ -185,7 +193,7 @@ public class LlmRouter implements LlmClient {
                     .map(Map.Entry::getKey)
                     .toList();
                 if (available.isEmpty()) yield List.of();
-                int index = roundRobinIndex.getAndIncrement() % available.size();
+                int index = Math.floorMod(roundRobinIndex.getAndIncrement(), available.size());
                 // Start from index, then wrap around
                 List<String> result = new java.util.ArrayList<>();
                 for (int i = 0; i < available.size(); i++) {

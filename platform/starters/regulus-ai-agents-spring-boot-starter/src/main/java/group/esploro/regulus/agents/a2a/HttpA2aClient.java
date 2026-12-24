@@ -12,6 +12,7 @@ import reactor.core.publisher.Mono;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -235,13 +236,22 @@ public class HttpA2aClient implements A2aClient {
     }
 
     private TaskState parseTaskState(String status) {
-        return switch (status.toLowerCase()) {
+        if (status == null) {
+            log.warn("A2A task status is null; treating the task as FAILED");
+            return TaskState.FAILED;
+        }
+        return switch (status.toLowerCase(Locale.ROOT)) {
             case "pending", "submitted" -> TaskState.PENDING;
             case "running", "working", "in_progress" -> TaskState.RUNNING;
             case "completed", "done", "success" -> TaskState.COMPLETED;
-            case "failed", "error" -> TaskState.FAILED;
+            case "failed", "error", "rejected" -> TaskState.FAILED;
             case "cancelled", "canceled" -> TaskState.CANCELLED;
-            default -> TaskState.PENDING;
+            default -> {
+                // input-required and auth-required land here too: this client cannot send the
+                // extra input, so reporting them as pending would make callers poll forever.
+                log.warn("Unrecognised A2A task status '{}'; treating the task as FAILED", status);
+                yield TaskState.FAILED;
+            }
         };
     }
 

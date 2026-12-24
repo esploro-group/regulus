@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.regex.Pattern;
 
 /**
  * Cheap validation for UK account numbers to cut a common false positive.
@@ -15,6 +16,8 @@ import java.time.format.ResolverStyle;
  * number.
  */
 public final class UkAccountNumber {
+
+    private static final Pattern POSSIBLE_DATE = Pattern.compile("(?:19|20)\\d{6}");
 
     /**
      * {@code uuuu} (proleptic year) rather than {@code yyyy} (year-of-era) is required:
@@ -36,13 +39,12 @@ public final class UkAccountNumber {
      * @return whether the value is not a compact date in the excluded range
      */
     public static boolean isValid(String value) {
-        if (value == null || !value.matches("\\d{8}")) {
-            return true; // shape is the regex's job; don't veto here
+        if (value == null || !POSSIBLE_DATE.matcher(value).matches()) {
+            return true;
         }
         try {
-            LocalDate date = LocalDate.parse(value, DATE);
-            int year = date.getYear();
-            return year < 1900 || year > 2099;
+            LocalDate.parse(value, DATE);
+            return false;
         } catch (DateTimeParseException e) {
             return true; // not a real date, e.g. 20260230
         }

@@ -4,6 +4,7 @@ import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Where audit events go. Implementations must be safe to call concurrently
@@ -21,6 +22,15 @@ public interface AuditSink {
      */
     default void emitSealed(SealedAuditEvent sealed) {
         emit(AuditTrail.toMap(sealed));
+    }
+
+        /**
+     * The last event this sink had already written when it was opened, if it persists events and
+     * found some. {@link AuditTrail#AuditTrail(AuditSink)} continues the chain from it, so a
+     * restart does not start a second chain at the genesis hash. Empty by default.
+     */
+    default Optional<SealedAuditEvent> lastSealed() {
+        return Optional.empty();
     }
 
     static AuditSink kafka(String topic) {

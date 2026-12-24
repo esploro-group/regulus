@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Orchestrates multiple privacy filters in a chain.
@@ -34,6 +35,7 @@ public class PrivacyFilterChain {
      * Apply all filters to the content and attach metadata.
      */
     public FilterResult filter(String content, String contentType, PrivacyMetadata metadata) {
+        Objects.requireNonNull(metadata, "metadata");
         log.debug("Starting privacy filter chain with {} filters, contentType={}",
             filters.size(), contentType);
 
@@ -66,7 +68,9 @@ public class PrivacyFilterChain {
         combinedMetadata.put("purposeCode", metadata.getPurposeCode());
         combinedMetadata.put("lawfulBasis", metadata.getLawfulBasis());
         combinedMetadata.put("dataSubjectId", metadata.getDataSubjectId());
-        combinedMetadata.put("collectionTimestamp", metadata.getCollectionTimestamp().toString());
+        if (metadata.getCollectionTimestamp() != null) {
+            combinedMetadata.put("collectionTimestamp", metadata.getCollectionTimestamp().toString());
+        }
         combinedMetadata.put("appliedFilters", appliedFilters);
 
         if (metadata.getRetentionExpiry() != null) {

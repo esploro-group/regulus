@@ -3,14 +3,21 @@ package group.esploro.regulus.server;
 import group.esploro.regulus.adk.plugins.AuditSink;
 import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
 import group.esploro.regulus.adk.plugins.ModelRegistry;
+import group.esploro.regulus.adk.plugins.PolicyDecider;
 import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
 import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin;
 import group.esploro.regulus.adk.plugins.RegulusModelRiskPlugin.Tier;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
+import group.esploro.regulus.adk.plugins.RegulusPolicyPlugin;
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
+import group.esploro.regulus.compliance.ControlBinding;
 import group.esploro.regulus.compliance.ResidencyPolicy;
+import group.esploro.regulus.policy.language.PolicyParseException;
+import group.esploro.regulus.policy.language.PolicySet;
+import group.esploro.regulus.policy.language.PolicySets;
+import group.esploro.regulus.policy.language.ShippedPolicies;
 import group.esploro.regulus.registry.AutoxgbInventoryReader;
 import group.esploro.regulus.registry.ModelRegistryEntry;
 import picocli.CommandLine;
@@ -18,16 +25,24 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
+import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.stream.Stream;
 
 /**
  * {@code regulus-server}: runs the Regulus controls as a local HTTP control plane so ADK agents in
@@ -113,6 +128,12 @@ public final class RegulusServer {
                         + "Tier comes from --model-tier, defaulting to EXPERIMENTAL.")
         List<Path> modelInventories = new ArrayList<>();
 
+        @Option(names = "--policy", paramLabel = "<file|dir>",
+                description = "Policy YAML file, or directory of *.yaml/*.yml policy files loaded in path order "
+                        + "(repeatable). Its rules are tried before the profiles' built-in rules; the first match "
+                        + "decides. An invalid file stops start-up.")
+        List<Path> policyPaths = new ArrayList<>();
+
         @Option(names = "--no-kill-switch", description = "Run without the kill switch.")
         boolean noKillSwitch;
 
@@ -127,6 +148,15 @@ public final class RegulusServer {
                 RegulusDataResidencyPlugin residencyPlugin,
                 List<LoadedModel> inventory,
                 RegulusKillSwitchPlugin killSwitch) {
+            return buildPlugins(profile, residencyPlugin, inventory, killSwitch, null);
+        }
+
+        RegulusPlugins buildPlugins(
+                ComplianceProfile profile,
+                RegulusDataResidencyPlugin residencyPlugin,
+                List<LoadedModel> inventory,
+                RegulusKillSwitchPlugin killSwitch,
+                LoadedPolicies policies) {
 
         RegulusPlugins.Builder b = RegulusPlugins.builder(profile)
                 .auditSink(auditStdout ? AuditSink.stdout() : AuditSink.jsonl(auditFile))
@@ -134,6 +164,11 @@ public final class RegulusServer {
                 .auditAllows(auditAllows)
                 .modelRisk(RegulusModelRiskPlugin.tier(tenantTier, registry(modelTiers, inventory)));
 
+        if (policies != null) {
+            b.policyDigest(policies.digest());
+            b.policy(RegulusPolicyPlugin.withDecider(profile,
+                    PolicyDecider.fromPolicySet(combine(policies.policySet(), profile))));
+        }
         b.killSwitch(killSwitch);
         return b.build();
         }
@@ -142,17 +177,19 @@ public final class RegulusServer {
         public Integer call() throws Exception {
             List<LoadedModel> inventory;
             RegulusKillSwitchPlugin killSwitch;
+            LoadedPolicies policies;
+            ComplianceProfile profile = ComplianceProfiles.compose(profiles);
             try {
                 inventory = loadInventories(modelInventories, modelTiers);
+                policies = loadPolicies(policyPaths);
+                if (policies != null) combine(policies.policySet(), profile);
                 killSwitch = killSwitch(noKillSwitch, killSwitchStore);
+            } catch (PolicyParseException e) {
+                return fail("invalid policy: " + e.getMessage());
             } catch (IllegalArgumentException | UncheckedIOException e) {
-                PrintWriter err = spec != null ? spec.commandLine().getErr() : new PrintWriter(System.err, true);
-                err.println("regulus-server: " + e.getMessage());
-                err.flush();
-                return 2;
+                return fail(e.getMessage());
             }
 
-            ComplianceProfile profile = ComplianceProfiles.compose(profiles);
             ResidencyPolicy residency = allowedRegions == null || allowedRegions.isEmpty()
                     ? profile.residency()
                     : new ResidencyPolicy(Set.copyOf(allowedRegions), profile.residency().requireCmek(),
@@ -160,13 +197,19 @@ public final class RegulusServer {
             RegulusDataResidencyPlugin residencyPlugin = RegulusDataResidencyPlugin.fromPolicy(residency);
             if (deploymentRegion != null) residencyPlugin = residencyPlugin.withDeploymentRegion(deploymentRegion);
 
-            RegulusPlugins plugins = buildPlugins(profile, residencyPlugin, inventory, killSwitch);
+            RegulusPlugins plugins = buildPlugins(profile, residencyPlugin, inventory, killSwitch, policies);
 
             ControlPlaneHttpServer server = new ControlPlaneHttpServer(
                     plugins.controlPlane(), host, port, token, version());
             server.start();
             for (LoadedModel model : inventory) {
                 System.err.println(formatInventoryLine(model));
+            }
+            if (policies != null) {
+                for (PolicyFile file : policies.files()) {
+                    System.err.println(formatPolicyLine(file));
+                }
+                System.err.println("policy-digest: " + policies.digest());
             }
             System.err.printf("regulus-server %s listening on http://%s:%d (profile %s; audit %s; token %s; "
                             + "kill switch %s)%n",
@@ -183,6 +226,97 @@ public final class RegulusServer {
             }));
             stop.await();
             return 0;
+        }
+
+        private int fail(String message) {
+            PrintWriter err = spec != null ? spec.commandLine().getErr() : new PrintWriter(System.err, true);
+            err.println("regulus-server: " + message);
+            err.flush();
+            return 2;
+        }
+
+        record PolicyFile(Path file, String sha256) {}
+
+        record LoadedPolicies(PolicySet policySet, List<PolicyFile> files) {
+
+            /**
+             * One digest for everything loaded: the SHA-256 of each file's SHA-256 in hex, one per
+             * line, in load order. Recorded as {@code details.policy_digest} on audited decisions.
+             */
+            String digest() {
+                StringBuilder lines = new StringBuilder();
+                for (PolicyFile file : files) {
+                    lines.append(file.sha256()).append('\n');
+                }
+                try {
+                    byte[] hash = MessageDigest.getInstance("SHA-256")
+                            .digest(lines.toString().getBytes(StandardCharsets.UTF_8));
+                    return HexFormat.of().formatHex(hash);
+                } catch (NoSuchAlgorithmException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        }
+
+        /**
+         * Loads every {@code --policy} path in the order given, each with the same loader as
+         * {@code regulus policy test}: a file on its own, or every {@code *.yaml}/{@code *.yml}
+         * file under a directory in path order.
+         *
+         * @return the merged rules and the files they came from, or {@code null} with no paths
+         * @throws PolicyParseException if a path is missing, a file is invalid or two files
+         *         define the same rule id
+         */
+        static LoadedPolicies loadPolicies(List<Path> paths) {
+            if (paths == null || paths.isEmpty()) return null;
+            List<PolicySet> sets = new ArrayList<>();
+            List<PolicyFile> files = new ArrayList<>();
+            for (Path path : paths) {
+                sets.addAll(PolicySets.parseAll(path));
+                for (Path file : policyFiles(path)) {
+                    files.add(new PolicyFile(file, sha256(file)));
+                }
+            }
+            return new LoadedPolicies(PolicySets.merge(sets), List.copyOf(files));
+        }
+
+        /** The custom rules first, then the shipped rules bound to {@code profile}'s controls. */
+        static PolicySet combine(PolicySet custom, ComplianceProfile profile) {
+            Map<String, String> clauses = new LinkedHashMap<>();
+            for (ControlBinding binding : profile.controls()) {
+                clauses.putIfAbsent(binding.mechanism(), binding.clause());
+            }
+            return PolicySets.merge(List.of(custom, ShippedPolicies.bind(clauses, profile.displayName())));
+        }
+
+        static String formatPolicyLine(PolicyFile file) {
+            return "policy: " + file.file().toAbsolutePath() + " sha256=" + file.sha256();
+        }
+
+        private static List<Path> policyFiles(Path path) {
+            if (Files.isRegularFile(path)) return List.of(path);
+            try (Stream<Path> walk = Files.walk(path)) {
+                return walk.filter(Files::isRegularFile)
+                        .filter(f -> {
+                            String name = f.getFileName().toString().toLowerCase(Locale.ROOT);
+                            return name.endsWith(".yaml") || name.endsWith(".yml");
+                        })
+                        .sorted()
+                        .toList();
+            } catch (IOException e) {
+                throw new PolicyParseException(path + ": cannot list directory: " + e.getMessage(), e);
+            }
+        }
+
+        static String sha256(Path file) {
+            try {
+                byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+                return HexFormat.of().formatHex(hash);
+            } catch (IOException e) {
+                throw new PolicyParseException(file + ": cannot read file: " + e.getMessage(), e);
+            } catch (NoSuchAlgorithmException e) {
+                throw new IllegalStateException(e);
+            }
         }
 
         static final String IN_MEMORY_WARNING = "regulus-server: warning: kill-switch state is in memory only; "

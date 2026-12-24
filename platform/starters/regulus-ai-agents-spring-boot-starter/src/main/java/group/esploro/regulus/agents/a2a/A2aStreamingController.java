@@ -147,7 +147,7 @@ public class A2aStreamingController {
                 // Emit completion event
                 Map<String, Object> completionData = Map.of(
                     "taskId", response.taskId(),
-                    "status", response.state().name().toLowerCase(),
+                    "status", response.state().name().toLowerCase(Locale.ROOT),
                     "timestamp", System.currentTimeMillis()
                 );
 
@@ -162,7 +162,7 @@ public class A2aStreamingController {
 
                 Map<String, Object> result = new HashMap<>();
                 result.put("id", response.taskId());
-                result.put("status", response.state().name().toLowerCase());
+                result.put("status", response.state().name().toLowerCase(Locale.ROOT));
                 if (response.result() != null) {
                     result.put("output", response.result());
                 }
@@ -214,7 +214,7 @@ public class A2aStreamingController {
             // Emit current status immediately
             Flux.just(createSseEvent("task_status", Map.of(
                 "taskId", taskId,
-                "status", status.state().name().toLowerCase(),
+                "status", status.state().name().toLowerCase(Locale.ROOT),
                 "progress", status.progress(),
                 "message", status.message() != null ? status.message() : "",
                 "timestamp", System.currentTimeMillis()

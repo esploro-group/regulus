@@ -8,6 +8,17 @@ API may change between minor versions.
 
 ### Added
 
+- Kill-switch changes are sealed onto the audit chain: `KILL_SWITCH_ACTIVATED`, `KILL_SWITCH_DEACTIVATE_REQUESTED`, `KILL_SWITCH_DEACTIVATED` and `KILL_SWITCH_CONFIRM_REJECTED` (outcome `BLOCKED`), with scope, operator, reason and caller. The `regulus-server` kill-switch responses, including the `409` for a refused confirmation, now carry the event's `audit` reference. In Java, use `RegulusControlPlane.activateKillSwitch`, `requestKillSwitchDeactivation` and `confirmKillSwitchDeactivation` to get the same events (#257).
+- With `--policy`, `regulus-server` prints a combined `policy-digest` at start-up and records it as `details.policy_digest` on every audited decision, next to `profile`, so the hash chain covers which policy files made each decision. Java users can set the same field with `RegulusPlugins.Builder.policyDigest(...)` or `new AuditTrail(sink, policyDigest)` (#259).
+- `regulus-server serve --policy <file|dir>` (repeatable) loads your own policy-language rules, using the same loader as `regulus policy test`. They are tried before the profiles' built-in rules, so they can block a `/v1/check` the profiles allow or require confirmation for it. Each loaded file is printed at start-up with its SHA-256, and an invalid file, a missing path or a duplicate rule id stops start-up with exit code 2 and the parse error (#259).
+- Evidence import: `BondfoundryAuditImporter` reads bondfoundry's audit export into `GrcEvidenceEnvelope` records,
+  keeping its FINOS AIGF control ids (one envelope per control). It re-checks bondfoundry's per-tenant hash chain first
+  and refuses the whole file, naming the line and row, if any row does not verify (#215).
+- Add [opt-in JMH benchmarks](platform/benchmarks/README.md) for audit chain append, redaction and policy evaluation (#36).
+- **API keys are stored as hashes, scoped and attributable.** `regulus.ai.security.api-key.keys` takes entries with an `id`, the key's `sha256` digest, `scopes` and an optional `expires-at`; the presented key is hashed and compared in constant time, expired keys are rejected, and a key without the scope a path needs (`scope-rules`, defaults `mcp:invoke`, `a2a:invoke`, `admin`) gets 403. The key id, never the key, is set in the MDC (`authSubject`, `apiKeyId`), and `AuditLogger` fills it into audit events that name no user (`userId`, `metadata.apiKeyId`). An `ApiKeyResolver` bean can replace the default store. The rate limiter buckets API-key callers by key id. **Deprecated:** the plaintext `valid-keys` list still works (ids `legacy-<n>`, `admin` scope) and logs a warning at start-up; move each key to a `keys` entry with its SHA-256 digest (#67).
+- Model registry: `RegllmEvalReader` reads a `regllm eval --json` report into per-task and `overall` `ValidationCheck`s, with optional decimal thresholds and the raw report kept under `results.get("regllm")`; it never sets the overall validation status (#255).
+- Evidence import: `RegulogProofImporter` reads regulog proof records into `GrcEvidenceEnvelope` records (#216).
+- Evidence import: `ClosegateEcsImporter` reads closegate's audit export (ECS JSON Lines) into `GrcEvidenceEnvelope` records (#214).
 - **Breaking for plugin users:** the Python adapter's `google-adk` dependency is now the optional `adk` extra
   (`pip install 'regulus-adk[adk]'`); installing without it gives `RegulusClient` alone
   (only `httpx`), and `RegulusPlugin` is imported lazily, raising an `ImportError` that
@@ -115,6 +126,12 @@ API may change between minor versions.
 
 ### Changed
 
+- Reduce redaction latency and allocation by reusing the PII filter buffer, skipping unnecessary email searches in ADK and precompiling the account number date check (#350).
+- The JSON-lines audit sink (`AuditSink.jsonl`, `regulus-server --audit-file`) continues the existing hash chain
+  after a restart instead of renaming the file and starting a new chain at the genesis hash, so
+  `regulus audit verify` checks the whole history as one chain and a removed segment no longer goes unnoticed.
+  If the file's last line is cut off or is not a sealed event, the sink refuses to open rather than starting
+  a new chain over it (#262).
 - `regulus-ai-observability` no longer puts Spring on the runtime classpath of non-Spring consumers (#236).
 - `regulus-ai-observability` no longer leaks Spring Boot, Actuator and AOP to consumers as `api` dependencies; they are now `implementation` details, so a plain Google ADK app using only the audit and tiering pieces stays framework-free (#88).
 - **`regulus audit verify --db-password` now prompts interactively without echoing.** Passing
@@ -165,6 +182,33 @@ API may change between minor versions.
 ### Fixed
 
 - `iso20022_validate` lower-cases the message type with `Locale.ROOT`, so `PAIN.001` and `PAIN.002` are recognised under a Turkish default locale.
+Quickstart now leads with the offline ADK demo plus `audit verify`, and `regulus init` materialises a complete Gradle wrapper (scripts, jar and properties) so the scaffold runs with only JDK 21 — no local Gradle or wrapper copy needed (#339).
+- `PolicyContextHolder.getContext()` no longer binds a context to the thread when none is set: it returns a new empty context, `hasContext()` stays false, and values set on that object are not seen by later calls on the same thread. Bind a context with `withContext`, or with `setContext` and `clear()` in a `finally` block.
+- `ResidencyPolicy` copies `allowedRegions` into an unmodifiable set and rejects a null set, a null region or a null `crossBorderTransfer`, so changing the set passed in, or the set returned by `allowedRegions()`, cannot change a policy, including a composed one.
+- The privacy auto-configuration reads `regulus.ai.privacy.redact[].replacement` with `Locale.ROOT`, so a lower-case value such as `fixed` parses the same under any default locale; a missing value means `MASK`.
+- Docs: the custom policy guards page now shows the real `PolicyGuard` interface (`evaluate` returning `PolicyResult`, higher `getPriority()` first) instead of a reactive API that does not exist, and its business-hours example is compiled by a test.
+- `PolicyEnforcer.enforceAny` reports a policy name that is not registered as an `UNKNOWN_POLICY` violation, like `enforce`, and a call without any names as `NO_POLICIES`, instead of denying with an empty list of violations (#345).
+- The A2A server and streaming controllers report task status with `Locale.ROOT`, so a server on a Turkish-locale JVM sends `running`, `pending` and `failed` instead of `runnıng`, `pendıng` and `faıled` (#344).
+- Quickstart `build` now succeeds on machines without Docker: `AuditVerifyDatabaseTest` is skipped when Docker is unavailable via `@Testcontainers(disabledWithoutDocker = true)`, and still runs in CI where Docker is present (#338).
+- `LlmRouter` with the `ROUND_ROBIN` strategy no longer throws `ArrayIndexOutOfBoundsException` once its call counter wraps past `Integer.MAX_VALUE` (#292).
+- `EventCompactionPolicy` rejects null or negative retention windows and a summary retention shorter than full retention, and its Javadoc now says summary retention is counted from the event (#322).
+- GRC adapters: a custom `fieldMappings` entry for `complianceProfileId` or `regulationClause` now reaches the vendor row instead of being dropped (#321).
+- `ComplianceProfiles.byId` and `GovernanceFrameworks.byId` reject a null id with an `IllegalArgumentException` instead of a `NullPointerException`, and list the known ids in sorted order (#320).
+- `PrivacyFilterChain.filter` no longer throws a `NullPointerException` when the metadata has no collection timestamp (the key is omitted from the result metadata, matching `retentionExpiry`), and rejects null metadata with a clear message before any filter runs (#319).
+- Compliance profiles: `CompositeComplianceProfile` (and `ComplianceProfiles.compose`) now rejects with an `IllegalArgumentException` a composition whose residency-restricted profiles share no allowed region, naming each profile's regions. Previously the empty intersection was returned as an empty allowlist, which means unrestricted. Profiles with an empty allowlist still do not narrow the result, and every composition of the ten shipped profiles is unchanged.
+- Governance starter: `@Governed` attributes now take effect. Each `requireLei` / `requirePurposeCode` / `requireConsent` flag that is on demands the matching attribute (non-blank LEI, non-blank purpose code, consent granted and not withdrawn) and a call without it is a violation; built-in guards whose flag is off are ignored; `policies()` are enforced by name and an unregistered name is a violation. The context comes from a `PolicyContext` argument, else `PolicyContextHolder`, else an empty context, so a call with no context fails the checks it demands instead of running against a placeholder. Violations block in enforce mode and are audited in audit-only mode.
+
+- Kill switch: `KillSwitchManager.refreshState()` now resets the global switch to inactive and removes scoped switches that are no longer present in the state provider, while keeping the current state when loading fails (#312).
+
+- Model performance alerts now show the previous recorded status. Recoveries are audited and repeated readings of the same status no longer create duplicate alerts (#310).
+
+- Model registry: missing deployment or performance details no longer prevent audit entries, and invalid registrations and missing performance statuses are rejected before saving (#311).
+
+- `InMemoryModelRegistry.getAuditHistory` now returns an unmodifiable snapshot copy (`List.copyOf`) so callers cannot mutate the internal audit trail (#309).
+
+- **Build and CI:** `regulus-ai-bom` now constrains every published library (`regulus-ai-llm`, `regulus-ai-model-registry`, `regulus-ai-persistence`), with a comment explaining the Gradle plugin exclusion; CI publishes to `mavenLocal()`, checks for empty container artefacts, and compiles a project scaffolded by the freshly built CLI (#6).
+- `HttpA2aClient` reports a `rejected` or unrecognised A2A task status as `FAILED` instead of `PENDING`, so callers no longer poll a finished task forever (#295).
+- `JsonPathRedactionFilter` applies rules whose paths contain array index (`[0]`) or `[*]` segments, including nested combinations such as `$.accounts[*].holders[*].iban`, and rejects paths it cannot parse when it is constructed instead of matching nothing.
 - `PurposeCodePolicyGuard` upper-cases purpose codes with `Locale.ROOT`, so lower-case codes such as `legitimate_interest` are no longer rejected under a Turkish default locale.
 - `RiskScoringTool` upper-cases sender and receiver country codes with `Locale.ROOT`, so lower-case codes such as `ir` (high-risk) and `im` (medium-risk) are still scored under a Turkish default locale (#287).
 - The ADK privacy plugin redacts an NHS Number whose digit groups are separated by a tab or
@@ -245,6 +289,11 @@ API may change between minor versions.
 - The `card-number` PII rule only redacts numbers that pass the Luhn check, so
   epoch-millisecond timestamps and long references are no longer masked as
   cards (#52).
+- `InMemoryModelRegistry.getLatestVersion` and `getVersionsByName` now order versions numerically, so `1.10.0` is newer than `1.9.0` (#293).
+- `GovernanceInterceptor` removes the correlation id it created from the MDC when the governed method returns or throws, so a later request on the same thread no longer reuses it. A correlation id that was already set is left alone (#314).
+- `Claims.hasRole` and `Claims.hasPurpose` return `false` for a null argument instead of throwing, and a null entry in a claims set or map is rejected with a message that names the field (#333).
+- `RedactionResult` treats null redacted fields or metadata as empty and keeps unmodifiable copies, so a custom privacy filter can no longer make `PrivacyFilterChain` throw a `NullPointerException` (#335).
+- ADK plugins: the `decision` written to the audit trail and to tool refusals is lower-cased with `Locale.ROOT`, so a confirmation decision is recorded as `require_confirmation` under a Turkish default locale too (#332).
 
 ### Changed
 

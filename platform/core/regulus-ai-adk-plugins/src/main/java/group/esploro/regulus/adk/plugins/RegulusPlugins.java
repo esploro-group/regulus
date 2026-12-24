@@ -70,7 +70,10 @@ public final class RegulusPlugins {
     private RegulusPlugins(Builder b) {
         this.profile = b.profile;
         this.audit = b.audit != null ? b.audit
-                : RegulusAuditPlugin.forProfile(b.profile).toSink(b.auditSink == null ? AuditSink.stdout() : b.auditSink).build();
+                : RegulusAuditPlugin.forProfile(b.profile)
+                        .toSink(b.auditSink == null ? AuditSink.stdout() : b.auditSink)
+                        .policyDigest(b.policyDigest)
+                        .build();
         this.killSwitch = b.killSwitch;
         this.identityExpiry = b.identityExpiry;
         this.residency = b.residency;
@@ -144,6 +147,7 @@ public final class RegulusPlugins {
         private RegulusModelRiskPlugin modelRisk = RegulusModelRiskPlugin.tier(RegulusModelRiskPlugin.Tier.STANDARD);
         private RegulusPrivacyPlugin privacy = defaultPrivacy();
         private boolean auditAllows;
+        private String policyDigest;
         private final List<Plugin> extra = new ArrayList<>();
 
         private Builder(ComplianceProfile profile) {
@@ -167,10 +171,24 @@ public final class RegulusPlugins {
             return this;
         }
 
+        /**
+         * Records {@code digest} (for example of the policy files in use) as
+         * {@code details.policy_digest} on every audited decision. Applies to the audit plugin this
+         * builder creates; one passed to {@link #audit} carries its own.
+         */
+        public Builder policyDigest(String digest) {
+            this.policyDigest = digest;
+            return this;
+        }
+
         /** Appends a plugin after the Regulus controls. */
         public Builder add(Plugin plugin) { extra.add(Objects.requireNonNull(plugin, "plugin")); return this; }
 
         public RegulusPlugins build() {
+            if (audit != null && policyDigest != null) {
+                throw new IllegalStateException(
+                        "an audit plugin passed to audit(...) records its own policy digest: set it on that plugin");
+            }
             return new RegulusPlugins(this);
         }
     }

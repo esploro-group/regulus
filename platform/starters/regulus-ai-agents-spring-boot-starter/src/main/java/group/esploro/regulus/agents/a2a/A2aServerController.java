@@ -125,7 +125,7 @@ public class A2aServerController {
             .map(response -> {
                 Map<String, Object> result = new HashMap<>();
                 result.put("id", response.taskId());
-                result.put("status", response.state().name().toLowerCase());
+                result.put("status", response.state().name().toLowerCase(Locale.ROOT));
                 if (response.result() != null) {
                     result.put("output", response.result());
                 }
@@ -151,7 +151,7 @@ public class A2aServerController {
 
         Map<String, Object> result = new HashMap<>();
         result.put("id", status.taskId());
-        result.put("status", status.state().name().toLowerCase());
+        result.put("status", status.state().name().toLowerCase(Locale.ROOT));
         result.put("progress", status.progress());
         result.put("message", status.message());
 

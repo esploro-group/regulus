@@ -9,8 +9,12 @@ import group.esploro.regulus.observability.audit.integrity.AuditChain;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -26,6 +30,13 @@ public class AuditLogger {
 
     private static final Logger log = LoggerFactory.getLogger(AuditLogger.class);
     private static final Logger auditLog = LoggerFactory.getLogger("AUDIT");
+
+    /** MDC key the inbound authentication filters set to the authenticated caller. */
+    public static final String MDC_AUTH_SUBJECT = "authSubject";
+    /** MDC key the API key filter sets to the id of the key that authenticated the request. */
+    public static final String MDC_API_KEY_ID = "apiKeyId";
+    /** Metadata key under which the API key id is recorded on audit events. */
+    public static final String METADATA_API_KEY_ID = "apiKeyId";
 
     private final ObjectMapper objectMapper;
     private final List<AuditSink> sinks;
@@ -68,7 +79,8 @@ public class AuditLogger {
      * is configured, the event is sealed first so each sink sees the same
      * tamper-evident wrapper via {@link AuditSink#writeSealed(SealedAuditEvent)}.
      */
-    public void log(AuditEvent event) {
+    public void log(AuditEvent incoming) {
+        AuditEvent event = withAuthenticatedCaller(incoming);
         Optional<String> rejection = rejectionReason(event);
         if (rejection.isPresent()) {
             String reason = rejection.get();
@@ -157,6 +169,35 @@ public class AuditLogger {
             .outcome(AuditEvent.Outcome.SUCCESS)
             .message(reason)
             .build());
+    }
+
+    /**
+     * Fills in the caller from the MDC that the inbound authentication filters set: a missing
+     * {@code userId} becomes {@value #MDC_AUTH_SUBJECT} (for API-key callers {@code api-key:<id>}),
+     * and the key id is added to the metadata as {@value #METADATA_API_KEY_ID}. Values the event
+     * already carries are kept. The API key itself is never in the MDC.
+     */
+    static AuditEvent withAuthenticatedCaller(AuditEvent event) {
+        if (event == null) {
+            return null;
+        }
+        String subject = MDC.get(MDC_AUTH_SUBJECT);
+        String apiKeyId = MDC.get(MDC_API_KEY_ID);
+        boolean fillUser = event.userId() == null && subject != null;
+        boolean addKeyId = apiKeyId != null
+            && (event.metadata() == null || !event.metadata().containsKey(METADATA_API_KEY_ID));
+        if (!fillUser && !addKeyId) {
+            return event;
+        }
+        Map<String, String> metadata = event.metadata();
+        if (addKeyId) {
+            metadata = new LinkedHashMap<>(event.metadata() == null ? Map.of() : event.metadata());
+            metadata.put(METADATA_API_KEY_ID, apiKeyId);
+            metadata = Collections.unmodifiableMap(metadata);
+        }
+        return new AuditEvent(event.eventId(), event.type(), event.timestamp(), event.correlationId(),
+            fillUser ? subject : event.userId(), event.agentId(), event.operation(), event.resource(),
+            event.outcome(), event.message(), event.details(), metadata);
     }
 
     private static Optional<String> rejectionReason(AuditEvent event) {

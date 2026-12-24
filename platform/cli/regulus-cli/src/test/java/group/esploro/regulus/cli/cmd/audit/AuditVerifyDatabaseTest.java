@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * table has the chain columns V003 adds to audit_events that
  * {@code JdbcAuditChainReader} reads.
  */
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 class AuditVerifyDatabaseTest {
 
     @Container
