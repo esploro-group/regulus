@@ -116,6 +116,16 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
 
     record ErrorResponse(String error, String message) {}
 
+    record KillSwitchResponse(String scope, boolean active, Boolean pendingConfirmation, AuditRef audit) {}
+
+    record KillSwitchRejection(String error, String message, AuditRef audit) {}
+
+    /**
+     * How a kill-switch caller is recorded on the audit chain. The server has one shared token,
+     * so this is a label, not an identity; #142 will replace it with the authenticated principal.
+     */
+    static final String KILL_SWITCH_CALLER = "shared_bearer_token";
+
     // ── Routing ──────────────────────────────────────────────────────────────
 
     private void handle(HttpExchange ex) throws IOException {
@@ -237,29 +247,42 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
         }
         switch (parts[1]) {
             case "activate" -> {
-                store.activate(scope, body.operator(), body.reason());
+                RegulusControlPlane.KillSwitchChange c =
+                        plane.activateKillSwitch(scope, body.operator(), body.reason(), KILL_SWITCH_CALLER);
                 log.warn("Kill switch activated: scope={} operator={} reason={}", scope, body.operator(), body.reason());
-                send(ex, 200, Map.of("scope", scope, "active", true));
+                send(ex, 200, killSwitchResponse(c, false));
             }
             case "deactivate" -> {
-                boolean applied = store.requestDeactivate(scope, body.operator(), body.reason());
-                send(ex, 200, Map.of("scope", scope, "active", store.isActive(scope), "pending_confirmation", !applied));
+                RegulusControlPlane.KillSwitchChange c = plane.requestKillSwitchDeactivation(
+                        scope, body.operator(), body.reason(), KILL_SWITCH_CALLER);
+                log.warn("Kill switch deactivation requested: scope={} operator={} pending_confirmation={}",
+                        scope, body.operator(), c.pendingConfirmation());
+                send(ex, 200, killSwitchResponse(c, true));
             }
             case "confirm" -> {
+                RegulusControlPlane.KillSwitchChange c;
                 try {
-                    store.confirmDeactivate(scope, body.operator());
-                } catch (IllegalStateException e) {
-                    send(ex, 409, new ErrorResponse("conflict", e.getMessage()));
+                    c = plane.confirmKillSwitchDeactivation(scope, body.operator(), KILL_SWITCH_CALLER);
+                } catch (RegulusControlPlane.KillSwitchConfirmRejected e) {
+                    log.warn("Kill switch confirmation rejected: scope={} operator={}: {}",
+                            scope, body.operator(), e.getMessage());
+                    send(ex, 409, new KillSwitchRejection("conflict", e.getMessage(), AuditRef.of(e.audit())));
                     return;
                 }
                 log.warn("Kill switch deactivated: scope={} confirmed by {}", scope, body.operator());
-                send(ex, 200, Map.of("scope", scope, "active", store.isActive(scope)));
+                send(ex, 200, killSwitchResponse(c, false));
             }
             default -> send(ex, 404, new ErrorResponse("not_found", "Unknown kill-switch action " + parts[1]));
         }
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
+
+    private static KillSwitchResponse killSwitchResponse(RegulusControlPlane.KillSwitchChange c,
+                                                         boolean withPending) {
+        return new KillSwitchResponse(c.scope(), c.active(), withPending ? c.pendingConfirmation() : null,
+                AuditRef.of(c.audit()));
+    }
 
     private boolean authorised(HttpExchange ex) {
         if (token == null) return true;

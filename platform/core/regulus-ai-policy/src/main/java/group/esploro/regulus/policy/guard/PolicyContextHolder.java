@@ -16,6 +16,10 @@ public final class PolicyContextHolder {
 
     /**
      * Set the current policy context for this thread.
+     *
+     * <p>The context stays bound until {@link #clear()} is called, so code that sets it must
+     * clear it in a {@code finally} block, or use {@link #withContext}, which does so. Threads
+     * are often pooled, and a context left bound would be seen by the next task on the thread.</p>
      */
     public static void setContext(PolicyContext context) {
         contextHolder.set(context);
@@ -24,15 +28,15 @@ public final class PolicyContextHolder {
     /**
      * Get the current policy context for this thread.
      *
-     * @return the current context, or a new empty context if none set
+     * <p>When no context is set, this returns a new empty context that is <em>not</em> bound to
+     * the thread: {@link #hasContext()} stays false, and values set on the returned object are
+     * not seen by later calls. Bind a context with {@link #setContext} or {@link #withContext}.</p>
+     *
+     * @return the current context, or a new, unbound empty context if none is set
      */
     public static PolicyContext getContext() {
         PolicyContext context = contextHolder.get();
-        if (context == null) {
-            context = new PolicyContext();
-            contextHolder.set(context);
-        }
-        return context;
+        return context != null ? context : new PolicyContext();
     }
 
     /**

@@ -11,6 +11,10 @@ import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
+import group.esploro.regulus.policy.language.PolicyParseException;
+import group.esploro.regulus.policy.language.PolicyRule;
+import group.esploro.regulus.server.RegulusServer.Serve.LoadedPolicies;
+import group.esploro.regulus.server.RegulusServer.Serve.PolicyFile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import picocli.CommandLine;
@@ -180,5 +184,120 @@ class RegulusServerTest {
 
         assertThat(exit).isEqualTo(2);
         assertThat(err.toString()).contains("broken-ks.json", "Cannot read kill-switch store");
+    }
+    private static Path writePolicy(Path dir, String fileName, String setId, String ruleId) throws IOException {
+        Path file = dir.resolve(fileName);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, """
+                apiVersion: regulus.esploro.io/v1
+                kind: PolicySet
+                metadata:
+                  id: %s
+                  version: "1"
+                spec:
+                  rules:
+                    - id: %s
+                      clause: "Internal policy"
+                      when:
+                        target:
+                          kind: tool
+                          id: wire_transfer
+                      then:
+                        effect: block
+                        code: blocked
+                        reason: Not allowed
+                """.formatted(setId, ruleId));
+        return file;
+    }
+
+    @Test
+    void withoutPolicyFlagNothingIsLoaded() {
+        Serve serve = new Serve();
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr");
+
+        assertThat(Serve.loadPolicies(serve.policyPaths)).isNull();
+    }
+
+    @Test
+    void policyPathsLoadInFlagOrderAndDirectoriesInPathOrder(@TempDir Path tempDir) throws IOException {
+        Path single = writePolicy(tempDir, "single.yaml", "single", "rule-single");
+        Path dir = tempDir.resolve("rules");
+        Path b = writePolicy(dir, "b.yml", "set-b", "rule-b");
+        Path a = writePolicy(dir, "a.yaml", "set-a", "rule-a");
+        Path nested = writePolicy(dir, "nested/c.yaml", "set-c", "rule-c");
+        Files.writeString(dir.resolve("README.md"), "not a policy");
+
+        Serve serve = new Serve();
+        new CommandLine(serve).parseArgs("--profiles", "uk-gdpr",
+                "--policy", single.toString(), "--policy", dir.toString());
+        LoadedPolicies loaded = Serve.loadPolicies(serve.policyPaths);
+
+        assertThat(loaded.files()).extracting(PolicyFile::file).containsExactly(single, a, b, nested);
+        assertThat(loaded.policySet().rules()).extracting(PolicyRule::id)
+                .containsExactly("rule-single", "rule-a", "rule-b", "rule-c");
+        assertThat(loaded.files().get(0).sha256()).isEqualTo(Serve.sha256(single)).hasSize(64);
+        assertThat(loaded.digest()).hasSize(64)
+                .isNotEqualTo(Serve.loadPolicies(List.of(dir, single)).digest())
+                .isEqualTo(Serve.loadPolicies(serve.policyPaths).digest());
+        assertThat(Serve.formatPolicyLine(loaded.files().get(0)))
+                .isEqualTo("policy: " + single.toAbsolutePath() + " sha256=" + Serve.sha256(single));
+
+        ComplianceProfile profile = ComplianceProfiles.compose(serve.profiles);
+        assertThat(Serve.combine(loaded.policySet(), profile).rules()).extracting(PolicyRule::id)
+                .startsWith("rule-single", "rule-a", "rule-b", "rule-c")
+                .contains("builtin-purpose-binding");
+    }
+
+    @Test
+    void invalidPolicyFileStopsStartupWithTheParseError(@TempDir Path tempDir) throws IOException {
+        Path broken = tempDir.resolve("broken-policy.yaml");
+        Files.writeString(broken, """
+                apiVersion: regulus.esploro.io/v1
+                kind: PolicySet
+                metadata:
+                  id: broken
+                  version: "1"
+                  colour: red
+                spec:
+                  rules: []
+                """);
+        StringWriter err = new StringWriter();
+
+        int exit = new CommandLine(new RegulusServer())
+                .setErr(new PrintWriter(err))
+                .execute("serve", "--profiles", "uk-gdpr", "--port", "0", "--audit-stdout",
+                        "--policy", broken.toString());
+
+        assertThat(exit).isEqualTo(2);
+        assertThat(err.toString()).contains("regulus-server: invalid policy:", "broken-policy.yaml", "colour");
+    }
+
+    @Test
+    void duplicateRuleIdsAcrossPolicyFilesStopStartup(@TempDir Path tempDir) throws IOException {
+        Path first = writePolicy(tempDir, "first.yaml", "first", "same-rule");
+        Path second = writePolicy(tempDir.resolve("more"), "second.yaml", "second", "same-rule");
+        assertThatThrownBy(() -> Serve.loadPolicies(List.of(first, second)))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("same-rule");
+
+        Path clash = writePolicy(tempDir.resolve("clash"), "clash.yaml", "clash", "builtin-purpose-binding");
+        StringWriter err = new StringWriter();
+        int exit = new CommandLine(new RegulusServer())
+                .setErr(new PrintWriter(err))
+                .execute("serve", "--profiles", "uk-gdpr", "--port", "0", "--audit-stdout",
+                        "--policy", clash.toString());
+        assertThat(exit).isEqualTo(2);
+        assertThat(err.toString()).contains("invalid policy:", "builtin-purpose-binding");
+    }
+
+    @Test
+    void missingPolicyPathStopsStartup(@TempDir Path tempDir) {
+        StringWriter err = new StringWriter();
+        int exit = new CommandLine(new RegulusServer())
+                .setErr(new PrintWriter(err))
+                .execute("serve", "--profiles", "uk-gdpr", "--port", "0", "--audit-stdout",
+                        "--policy", tempDir.resolve("nope.yaml").toString());
+        assertThat(exit).isEqualTo(2);
+        assertThat(err.toString()).contains("invalid policy:", "nope.yaml", "does not exist");
     }
 }

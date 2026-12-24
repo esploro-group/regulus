@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,6 +93,30 @@ class Iso20022ValidatorToolTest {
 
         assertThat(missing).isEqualTo(ToolResult.error(error));
         assertThat(explicitNull).isEqualTo(missing);
+    }
+
+    @Test
+    void recognisesUpperCasePain001UnderTurkishDefaultLocale() {
+        Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            ToolResult result = tool.handle(Map.of(
+                    "message", """
+                    <Document><CstmrCdtTrfInitn>
+                        <GrpHdr></GrpHdr>
+                        <PmtInf><CdtTrfTxInf></CdtTrfTxInf></PmtInf>
+                    </CstmrCdtTrfInitn></Document>
+                    """,
+                    "messageType", "PAIN.001"
+            ));
+
+            assertThat(result.isError()).isFalse();
+            var validation = (Map<?, ?>) result.content().getFirst().data();
+            assertThat(validation.get("valid")).isEqualTo(true);
+            assertThat(hasIssue(validation, "UNSUPPORTED_TYPE")).isFalse();
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     private ToolResult validateIban(String iban) {

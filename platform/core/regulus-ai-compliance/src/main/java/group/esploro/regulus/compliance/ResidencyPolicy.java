@@ -1,5 +1,6 @@
 package group.esploro.regulus.compliance;
 
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -11,7 +12,15 @@ import java.util.Set;
  * against this allowlist at startup and refuses {@code App} activation if any
  * service is outside it (fail-closed).
  *
- * @param allowedRegions       set of acceptable region identifiers.
+ * <p>An empty {@code allowedRegions} set means residency is unrestricted (any region
+ * is accepted). {@link CompositeComplianceProfile} therefore rejects a composition whose
+ * restricted profiles share no region, instead of producing an empty set.
+ *
+ * <p>The constructor copies {@code allowedRegions} into an unmodifiable set, so changing the
+ * set passed in afterwards has no effect, and {@link #allowedRegions()} cannot be modified.
+ *
+ * @param allowedRegions       set of acceptable region identifiers; empty means unrestricted.
+ *                             Must not be null or contain null.
  * @param requireCmek          true if customer-managed encryption keys are mandatory.
  * @param crossBorderTransfer  policy describing whether transfer outside
  *                             {@code allowedRegions} is permissible (e.g. with
@@ -21,6 +30,12 @@ public record ResidencyPolicy(
         Set<String> allowedRegions,
         boolean requireCmek,
         CrossBorderTransfer crossBorderTransfer) {
+
+    public ResidencyPolicy {
+        Objects.requireNonNull(allowedRegions, "allowedRegions");
+        Objects.requireNonNull(crossBorderTransfer, "crossBorderTransfer");
+        allowedRegions = Set.copyOf(allowedRegions);
+    }
 
     public enum CrossBorderTransfer {
         FORBIDDEN,

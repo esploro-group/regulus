@@ -10,6 +10,7 @@ import com.google.genai.types.Content;
 import com.google.genai.types.Part;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -72,7 +73,7 @@ public final class AdkSupport {
 
     public static Map<String, Object> toolRefusal(ControlDecision decision) {
         Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("decision", decision.outcome().name().toLowerCase());
+        detail.put("decision", decision.outcome().name().toLowerCase(Locale.ROOT));
         detail.put("control", decision.control());
         detail.put("code", decision.code());
         if (decision.reason() != null) detail.put("reason", decision.reason());

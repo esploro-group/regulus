@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -127,5 +129,31 @@ class ScaffoldTest {
         String yaml = Files.readString(tempDir.resolve("my-agent/src/main/resources/application.yaml"));
         assertThat(yaml).contains("servicenow-irm:");
         assertThat(yaml).contains("enabled: true");
+    }
+
+    @Test
+    void materialisesCompleteWrapperAndPrintsJdk21OnlyNextSteps(@TempDir Path tempDir) throws IOException {
+        StringWriter out = new StringWriter();
+        StringWriter err = new StringWriter();
+        int rc = new Scaffold().create(new ScaffoldRequest(
+                "my-agent", tempDir,
+                List.of("eu-ai-act"), List.of(),
+                "stdout", "europe-west2", "com.example.agent",
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false),
+                new PrintWriter(out), new PrintWriter(err));
+        assertThat(rc).isZero();
+
+        Path root = tempDir.resolve("my-agent");
+        assertThat(root.resolve("gradle/wrapper/gradle-wrapper.jar")).isRegularFile();
+        assertThat(root.resolve("gradle/wrapper/gradle-wrapper.jar")).isNotEmptyFile();
+        assertThat(root.resolve("gradle/wrapper/gradle-wrapper.properties")).isRegularFile();
+        assertThat(Files.readString(root.resolve("gradle/wrapper/gradle-wrapper.properties")))
+                .contains("distributionUrl=");
+        assertThat(Files.readString(root.resolve("gradlew"))).contains("GradleWrapperMain");
+        assertThat(Files.readString(root.resolve("README.md"))).doesNotContain("gradle wrapper");
+
+        String summary = out.toString();
+        assertThat(summary).contains("cd my-agent && ./gradlew bootRun");
+        assertThat(summary).doesNotContain("gradle wrapper");
     }
 }

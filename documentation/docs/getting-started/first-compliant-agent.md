@@ -105,6 +105,10 @@ redaction. A blocked model call, as written by the `jsonl` sink:
 ```
 
 Check a file with `regulus audit verify regulus-audit.jsonl`.
+After a restart, new events continue the
+same chain in the same file, so the whole history verifies as one chain. If the file's last line is cut
+off or is not a sealed event, the agent refuses to start until the file is repaired or moved aside.
+
 
 ## 5. Test failure modes
 

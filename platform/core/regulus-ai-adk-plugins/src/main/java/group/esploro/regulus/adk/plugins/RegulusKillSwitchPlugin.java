@@ -33,6 +33,13 @@ import java.util.Map;
  * <p>Activation is unilateral; deactivation needs a second operator
  * ({@link KillSwitchStore#requestDeactivate} then {@link KillSwitchStore#confirmDeactivate}).
  *
+ * <p>This plugin is the switch the agent reads. To change it with a record on the sealed audit
+ * chain, use {@link RegulusControlPlane#activateKillSwitch},
+ * {@link RegulusControlPlane#requestKillSwitchDeactivation} and
+ * {@link RegulusControlPlane#confirmKillSwitchDeactivation} (from {@link RegulusPlugins#controlPlane()}),
+ * which {@code regulus-server} also uses. Calling the store directly changes the switch without an
+ * audit event.
+ *
  * <p>Maps to: PRA PS21/3 (algorithmic-trading kill switches), PRA SS1/23 §6
  * (rapid model switch-off), EU AI Act Art. 14 (human oversight / interruption),
  * UK Consumer Duty (the ability to halt customer-harm scenarios immediately).

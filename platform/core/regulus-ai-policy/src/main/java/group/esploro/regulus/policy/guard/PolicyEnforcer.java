@@ -67,15 +67,7 @@ public class PolicyEnforcer {
         for (String policyName : policyNames) {
             PolicyGuard guard = findGuard(policyName);
             if (guard == null) {
-                log.warn("Unknown policy '{}' requested. correlationId={}",
-                    policyName, context.getCorrelationId().orElse("unknown"));
-                violations.add(PolicyViolation.builder()
-                    .policyName(policyName)
-                    .violationType("UNKNOWN_POLICY")
-                    .message("Policy '" + policyName + "' is not registered")
-                    .severity(PolicyViolation.Severity.HIGH)
-                    .correlationId(context.getCorrelationId().orElse(null))
-                    .build());
+                violations.add(unknownPolicy(policyName, context));
                 continue;
             }
 
@@ -92,7 +84,9 @@ public class PolicyEnforcer {
     }
 
     /**
-     * Enforce policies where at least one must pass.
+     * Enforce policies where at least one must pass. A name that is not registered counts as a
+     * policy that did not pass, so it is only reported when no other policy passes. Calling this
+     * without any names is denied with a {@code NO_POLICIES} violation.
      */
     public PolicyResult enforceAny(PolicyContext context, String... policyNames) {
         log.debug("Enforcing ANY of {} policies. correlationId={}",
@@ -103,6 +97,7 @@ public class PolicyEnforcer {
         for (String policyName : policyNames) {
             PolicyGuard guard = findGuard(policyName);
             if (guard == null) {
+                allViolations.add(unknownPolicy(policyName, context));
                 continue;
             }
 
@@ -115,9 +110,31 @@ public class PolicyEnforcer {
             allViolations.addAll(result.getViolations());
         }
 
+        if (policyNames.length == 0) {
+            allViolations.add(PolicyViolation.builder()
+                .policyName("enforceAny")
+                .violationType("NO_POLICIES")
+                .message("No policy names were given, so none could pass")
+                .severity(PolicyViolation.Severity.HIGH)
+                .correlationId(context.getCorrelationId().orElse(null))
+                .build());
+        }
+
         log.warn("No policies passed in ANY mode. correlationId={}",
             context.getCorrelationId().orElse("unknown"));
         return PolicyResult.deny(allViolations);
+    }
+
+    private PolicyViolation unknownPolicy(String policyName, PolicyContext context) {
+        log.warn("Unknown policy '{}' requested. correlationId={}",
+            policyName, context.getCorrelationId().orElse("unknown"));
+        return PolicyViolation.builder()
+            .policyName(policyName)
+            .violationType("UNKNOWN_POLICY")
+            .message("Policy '" + policyName + "' is not registered")
+            .severity(PolicyViolation.Severity.HIGH)
+            .correlationId(context.getCorrelationId().orElse(null))
+            .build();
     }
 
     private PolicyGuard findGuard(String policyName) {

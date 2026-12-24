@@ -4,8 +4,10 @@ import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -75,7 +77,7 @@ public final class RegulusControlPlane {
     public CheckResult check(Phase phase, CallContext ctx, String target, List<String> texts,
                              Confirmation confirmation) {
         List<String> in = texts == null ? List.of() : texts;
-        Recorder rec = new Recorder(ctx, phase.name().toLowerCase(), target);
+        Recorder rec = new Recorder(ctx, phase.name().toLowerCase(Locale.ROOT), target);
 
         if (phase == Phase.MODEL_OUTPUT) {
             return redact(in, rec);
@@ -123,6 +125,108 @@ public final class RegulusControlPlane {
             return redact(in, rec);
         }
         return rec.allow(in);
+    }
+
+    /**
+     * The result of a kill-switch change.
+     *
+     * @param scope               the scope that changed
+     * @param active              whether the switch is active after the change
+     * @param pendingConfirmation whether a deactivation is waiting for a second operator
+     * @param audit               the sealed audit event that records the change
+     */
+    public record KillSwitchChange(String scope, boolean active, boolean pendingConfirmation,
+                                   SealedAuditEvent audit) {}
+
+    /**
+     * A confirmation the kill-switch store refused (the same operator, or nothing pending). The
+     * refusal is already on the audit chain as {@code KILL_SWITCH_CONFIRM_REJECTED}.
+     */
+    public static final class KillSwitchConfirmRejected extends RuntimeException {
+        private final transient SealedAuditEvent audit;
+
+        KillSwitchConfirmRejected(String message, SealedAuditEvent audit, Throwable cause) {
+            super(message, cause);
+            this.audit = audit;
+        }
+
+        /** The sealed {@code KILL_SWITCH_CONFIRM_REJECTED} event. */
+        public SealedAuditEvent audit() { return audit; }
+    }
+
+    /**
+     * Activates the kill switch for {@code scope} and records {@code KILL_SWITCH_ACTIVATED}.
+     *
+     * @param caller how the caller was authenticated, for example {@code shared_bearer_token};
+     *               a label only, never a secret. May be {@code null}.
+     * @throws IllegalStateException if the kill switch is not configured
+     */
+    public KillSwitchChange activateKillSwitch(String scope, String operator, String reason, String caller) {
+        KillSwitchStore store = requireKillSwitchStore();
+        store.activate(scope, operator, reason);
+        SealedAuditEvent event = recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_ACTIVATED, "activate",
+                AuditEvent.Outcome.SUCCESS, scope, operator, reason, caller, reason);
+        return new KillSwitchChange(scope, store.isActive(scope), false, event);
+    }
+
+    /**
+     * Asks to lift the kill switch for {@code scope}. With a dual-control store this records
+     * {@code KILL_SWITCH_DEACTIVATE_REQUESTED} and waits for a second operator; with a store
+     * that applies it at once, it records {@code KILL_SWITCH_DEACTIVATED}.
+     *
+     * @param caller as for {@link #activateKillSwitch}
+     * @throws IllegalStateException if the kill switch is not configured
+     */
+    public KillSwitchChange requestKillSwitchDeactivation(String scope, String operator, String reason,
+                                                          String caller) {
+        KillSwitchStore store = requireKillSwitchStore();
+        boolean applied = store.requestDeactivate(scope, operator, reason);
+        SealedAuditEvent event = applied
+                ? recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_DEACTIVATED, "deactivate",
+                        AuditEvent.Outcome.SUCCESS, scope, operator, reason, caller, reason)
+                : recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_DEACTIVATE_REQUESTED, "deactivate",
+                        AuditEvent.Outcome.PARTIAL, scope, operator, reason, caller, reason);
+        return new KillSwitchChange(scope, store.isActive(scope), !applied, event);
+    }
+
+    /**
+     * Confirms a pending deactivation and records {@code KILL_SWITCH_DEACTIVATED}. If the store
+     * refuses (the same operator, or nothing pending), records {@code KILL_SWITCH_CONFIRM_REJECTED}
+     * with outcome {@code BLOCKED} and throws.
+     *
+     * @param caller as for {@link #activateKillSwitch}
+     * @throws KillSwitchConfirmRejected if the store refused the confirmation
+     * @throws IllegalStateException     if the kill switch is not configured
+     */
+    public KillSwitchChange confirmKillSwitchDeactivation(String scope, String operator, String caller) {
+        KillSwitchStore store = requireKillSwitchStore();
+        try {
+            store.confirmDeactivate(scope, operator);
+        } catch (IllegalStateException e) {
+            SealedAuditEvent event = recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_CONFIRM_REJECTED, "confirm",
+                    AuditEvent.Outcome.BLOCKED, scope, operator, null, caller, e.getMessage());
+            throw new KillSwitchConfirmRejected(e.getMessage(), event, e);
+        }
+        SealedAuditEvent event = recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_DEACTIVATED, "confirm",
+                AuditEvent.Outcome.SUCCESS, scope, operator, null, caller, null);
+        return new KillSwitchChange(scope, store.isActive(scope), false, event);
+    }
+
+    private KillSwitchStore requireKillSwitchStore() {
+        KillSwitchStore store = killSwitchStore();
+        if (store == null) throw new IllegalStateException("The kill switch is not configured");
+        return store;
+    }
+
+    private SealedAuditEvent recordKillSwitch(AuditEvent.EventType type, String action, AuditEvent.Outcome outcome,
+                                              String scope, String operator, String reason, String caller,
+                                              String message) {
+        Map<String, Object> details = new HashMap<>();
+        details.put("scope", scope);
+        details.put("operator", operator);
+        details.put("reason", reason);
+        details.put("caller", caller);
+        return trail().recordAction(null, type, "kill_switch." + action, scope, outcome, message, details);
     }
 
     /** Records something the agent did (agent start, model call, tool call, error). */

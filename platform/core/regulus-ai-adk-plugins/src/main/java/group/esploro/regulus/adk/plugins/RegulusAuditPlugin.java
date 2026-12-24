@@ -155,6 +155,7 @@ public final class RegulusAuditPlugin extends BasePlugin {
         private final ComplianceProfile profile;
         private AuditSink sink;
         private AuditTrail trail;
+        private String policyDigest;
 
         Builder(ComplianceProfile profile) { this.profile = profile; }
 
@@ -180,9 +181,22 @@ public final class RegulusAuditPlugin extends BasePlugin {
             return this;
         }
 
+        /**
+         * Records {@code digest} as {@code details.policy_digest} on every decision. A shared
+         * {@link #trail(AuditTrail)} carries its own digest instead, so set it there.
+         */
+        public Builder policyDigest(String digest) {
+            this.policyDigest = digest;
+            return this;
+        }
+
         public RegulusAuditPlugin build() {
+            if (trail != null && policyDigest != null) {
+                throw new IllegalStateException(
+                        "a shared trail records its own policy digest: pass it to new AuditTrail(sink, policyDigest)");
+            }
             if (trail == null) {
-                trail = new AuditTrail(sink == null ? AuditSink.stdout() : sink);
+                trail = new AuditTrail(sink == null ? AuditSink.stdout() : sink, policyDigest);
             }
             return new RegulusAuditPlugin(profile, trail);
         }

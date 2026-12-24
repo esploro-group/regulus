@@ -137,6 +137,26 @@ required) and optional `reason`. `KillSwitchState` has `scope` (string),
 `active` (boolean) and `pending_confirmation` (boolean). Deactivation is
 dual-controlled — the confirming operator must differ from the requester.
 
+Every change is sealed onto the audit chain, and the response's `audit` field
+is its `AuditRef`, as for `/v1/check`. A refused confirmation returns `409`
+with `error`, `message` and `audit`, because the refusal is recorded too.
+
+| Action | Event `type` | `outcome` |
+|---|---|---|
+| activate | `KILL_SWITCH_ACTIVATED` | `SUCCESS` |
+| deactivate, waiting for a second operator | `KILL_SWITCH_DEACTIVATE_REQUESTED` | `PARTIAL` |
+| deactivate that a single-control store applies at once | `KILL_SWITCH_DEACTIVATED` | `SUCCESS` |
+| confirm | `KILL_SWITCH_DEACTIVATED` | `SUCCESS` |
+| confirm refused (the requester, or nothing pending) | `KILL_SWITCH_CONFIRM_REJECTED` | `BLOCKED` |
+
+The event's `operation` is `kill_switch.activate`, `kill_switch.deactivate`
+or `kill_switch.confirm`, and its `resource` is the scope. `details` holds
+`scope`, `operator`, `reason` (when given) and `caller`. The server has one
+shared token, so `caller` is the label `shared_bearer_token`, not an identity;
+the token itself is never recorded. In Java, the same changes go through
+`RegulusControlPlane.activateKillSwitch`, `requestKillSwitchDeactivation` and
+`confirmKillSwitchDeactivation`, which record the same events.
+
 ## `CallContext`
 
 `CallContext` carries who is calling and why. Adapters fill it from the ADK

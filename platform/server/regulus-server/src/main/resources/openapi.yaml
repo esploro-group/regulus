@@ -170,7 +170,12 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
+        "409":
+          description: Refused (the requester tried to confirm, or nothing is pending). The refusal is on the audit chain.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchRejection"
 components:
   securitySchemes:
     bearer:
@@ -322,3 +327,15 @@ components:
         scope: { type: string }
         active: { type: boolean }
         pending_confirmation: { type: boolean }
+        audit:
+          $ref: "#/components/schemas/AuditRef"
+          description: The sealed event that records this change. Present on activate, deactivate and confirm; absent on GET.
+    KillSwitchRejection:
+      type: object
+      required: [error, message, audit]
+      properties:
+        error: { type: string, description: "`conflict`" }
+        message: { type: string }
+        audit:
+          $ref: "#/components/schemas/AuditRef"
+          description: The sealed `KILL_SWITCH_CONFIRM_REJECTED` event.

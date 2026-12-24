@@ -14,6 +14,12 @@ dependencies {
     val adkVersion: String = providers.gradleProperty("adkVersion").get()
 
     constraints {
+        // Published artefacts deliberately kept out of this BOM:
+        //   - group.esploro:regulus-compliance-gradle-plugin is a Gradle plugin published to
+        //     the Gradle Plugin Portal, not an application library.
+        //   - group.esploro:regulus-ai-bom is this BOM itself.
+        // Every other module published by `./gradlew publishToMavenLocal` has a constraint below.
+
         // Google Agent Development Kit — primary runtime
         api("com.google.adk:google-adk:$adkVersion")
         api("com.google.adk:google-adk-dev:$adkVersion")
@@ -51,6 +57,9 @@ dependencies {
         api("group.esploro:regulus-ai-privacy:${project.version}")
         api("group.esploro:regulus-ai-kill-switch:${project.version}")
         api("group.esploro:regulus-ai-observability:${project.version}")
+        api("group.esploro:regulus-ai-llm:${project.version}")
+        api("group.esploro:regulus-ai-model-registry:${project.version}")
+        api("group.esploro:regulus-ai-persistence:${project.version}")
 
         // Spring Boot Starters
         api("org.springframework.boot:spring-boot-starter-aop")

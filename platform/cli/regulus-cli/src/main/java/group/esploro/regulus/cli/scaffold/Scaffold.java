@@ -10,6 +10,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.Map;
@@ -57,11 +58,12 @@ public final class Scaffold {
         write(target, "src/main/java/" + pkgPath + "/ChatController.java",
                 vars, "ChatController.java.tmpl");
 
-        // Gradle wrapper — minimal viable wrapper that defers to the user's
-        // gradle. We include the script wrappers; the user runs `gradle wrapper`
-        // once to materialise the jar + properties.
-        write(target, "gradlew",     vars, "gradlew.tmpl");
-        write(target, "gradlew.bat", vars, "gradlew.bat.tmpl");
+        // Complete Gradle wrapper (scripts + jar + properties), bundled in the
+        // CLI jar so the scaffold runs with only JDK 21 — no local Gradle needed.
+        copyResource(target, "gradlew", "/wrapper/gradlew");
+        copyResource(target, "gradlew.bat", "/wrapper/gradlew.bat");
+        copyResource(target, "gradle/wrapper/gradle-wrapper.jar", "/wrapper/gradle-wrapper.jar.bin");
+        copyResource(target, "gradle/wrapper/gradle-wrapper.properties", "/wrapper/gradle-wrapper.properties");
         // Make gradlew executable on POSIX
         try { target.resolve("gradlew").toFile().setExecutable(true); } catch (Exception ignored) {}
 
@@ -141,6 +143,15 @@ public final class Scaffold {
         return body;
     }
 
+    private static void copyResource(Path target, String relPath, String resource) throws IOException {
+        Path out = target.resolve(relPath);
+        Files.createDirectories(out.getParent() != null ? out.getParent() : target);
+        try (InputStream in = Scaffold.class.getResourceAsStream(resource)) {
+            if (in == null) throw new IOException("Resource not found on classpath: " + resource);
+            Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     private static String loadTemplate(String resource) throws IOException {
         try (InputStream in = Scaffold.class.getResourceAsStream("/templates/" + resource)) {
             if (in == null) throw new IOException("Template not found on classpath: " + resource);
@@ -159,7 +170,7 @@ public final class Scaffold {
         out.println("  grc:        " + req.grcAdapter());
         out.println();
         out.println("Next steps:");
-        out.println("  cd " + target.getFileName() + " && gradle wrapper && ./gradlew bootRun");
+        out.println("  cd " + target.getFileName() + " && ./gradlew bootRun");
         out.println();
         out.println("Docs:   https://github.com/esploro-group/regulus/tree/main/documentation/docs");
         out.println("Issues: https://github.com/esploro-group/regulus/issues");
