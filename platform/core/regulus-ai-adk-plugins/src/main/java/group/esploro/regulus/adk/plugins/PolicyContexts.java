@@ -39,6 +39,7 @@ final class PolicyContexts {
     static final String EXTENSION_PREFIX = "regulus.claims.";
     static final String TENANT = "regulus.tenant";
     static final String JURISDICTION = "regulus.jurisdiction";
+    static final String ARGS_PREFIX = "args.";
 
     private static final Set<String> DEDICATED_FIELDS =
             Set.of(TENANT, JURISDICTION, PolicyDecider.TARGET_KIND, PolicyDecider.TARGET_ID);
@@ -51,7 +52,18 @@ final class PolicyContexts {
         Map<String, Object> attributes = context.getAttributes();
         Map<String, Set<String>> claims = new LinkedHashMap<>();
         Map<String, String> requestAttributes = new LinkedHashMap<>();
-        attributes.forEach((key, value) -> classify(key, value, claims, requestAttributes));
+        Map<String, String> args = new LinkedHashMap<>();
+        attributes.forEach((key, value) -> {
+            if (key != null && key.startsWith(ARGS_PREFIX)) {
+                String name = key.substring(ARGS_PREFIX.length());
+                String text = value == null ? null : String.valueOf(value);
+                if (!name.isBlank() && text != null) {
+                    args.put(name, text);
+                }
+                return;
+            }
+            classify(key, value, claims, requestAttributes);
+        });
 
         return new PolicyInput(
                 scalar(attributes.get(TENANT)),
@@ -60,7 +72,8 @@ final class PolicyContexts {
                 scalar(attributes.get(PolicyDecider.TARGET_KIND)),
                 scalar(attributes.get(PolicyDecider.TARGET_ID)),
                 claims,
-                requestAttributes);
+                requestAttributes,
+                args);
     }
 
     private static void classify(

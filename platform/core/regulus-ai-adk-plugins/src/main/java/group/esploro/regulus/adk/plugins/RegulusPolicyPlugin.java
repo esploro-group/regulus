@@ -68,7 +68,20 @@ public final class RegulusPolicyPlugin extends BasePlugin {
      * @param targetId   model id or tool name
      */
     public ControlDecision evaluate(CallContext ctx, String targetKind, String targetId) {
-        return ControlDecision.fromPolicy(NAME, decider.decide(ctx.toPolicyContext(targetKind, targetId)));
+        return evaluate(ctx, targetKind, targetId, Map.of());
+    }
+
+    /**
+     * Decides a call, with the tool arguments of a {@code tool} call exposed to the policy as
+     * {@code when.args.<name>}.
+     *
+     * @param targetKind {@code "model"} or {@code "tool"}
+     * @param targetId   model id or tool name
+     * @param args       tool arguments, or {@code null} when the call has none
+     */
+    public ControlDecision evaluate(CallContext ctx, String targetKind, String targetId,
+                                    Map<String, Object> args) {
+        return ControlDecision.fromPolicy(NAME, decider.decide(ctx.toPolicyContext(targetKind, targetId, args)));
     }
 
     // ── ADK callbacks ────────────────────────────────────────────────────────
@@ -92,7 +105,7 @@ public final class RegulusPolicyPlugin extends BasePlugin {
                                                          ToolContext toolContext) {
         return Maybe.defer(() -> {
             CallContext ctx = AdkSupport.context(toolContext);
-            ControlDecision d = evaluate(ctx, "tool", tool.name());
+            ControlDecision d = evaluate(ctx, "tool", tool.name(), toolArgs);
             if (d.isAllowed()) return Maybe.empty();
 
             if (d.outcome() == ControlDecision.Outcome.REQUIRE_CONFIRMATION) {

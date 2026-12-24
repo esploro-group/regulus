@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -535,6 +536,80 @@ class PolicySetsTest {
         assertThat(PolicySets.merge(List.of(a))).isSameAs(a);
         assertThatThrownBy(() -> PolicySets.merge(List.of()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void parsesToolArgumentConditionsIncludingNumericOperators() {
+        PolicySet set = PolicySets.parse(ruleWithWhen("""
+                target:
+                  kind: tool
+                  id: payment
+                args:
+                  amount: { gt: 10000 }
+                  currency: EUR
+                  memo: { absent: true }
+                  order:
+                    total: { gte: 10.50, lt: 100 }
+                """));
+        var args = set.rules().get(0).when().args();
+        assertThat(args).containsOnlyKeys("amount", "currency", "memo", "order.total");
+
+        NumericCondition amount = (NumericCondition) args.get("amount");
+        assertThat(amount.matches(Set.of("10000.01"))).isTrue();
+        assertThat(amount.matches(Set.of("10000"))).isFalse();
+
+        ValueCondition currency = (ValueCondition) args.get("currency");
+        assertThat(currency.matches(Set.of("EUR"))).isTrue();
+        assertThat(currency.matches(Set.of("USD"))).isFalse();
+
+        ValueCondition memo = (ValueCondition) args.get("memo");
+        assertThat(memo.matches(Set.of())).isTrue();
+
+        NumericCondition total = (NumericCondition) args.get("order.total");
+        assertThat(total.matches(Set.of("10.5"))).isTrue();
+        assertThat(total.matches(Set.of("100"))).isFalse();
+    }
+
+    @Test
+    void parsesBetweenWithInclusiveBounds() {
+        PolicySet set = PolicySets.parse(ruleWithWhen("args:\n  score: { between: [0.0, 1.0] }"));
+        NumericCondition score = (NumericCondition) set.rules().get(0).when().args().get("score");
+        assertThat(score.matches(Set.of("0.0"))).isTrue();
+        assertThat(score.matches(Set.of("1.0"))).isTrue();
+        assertThat(score.matches(Set.of("1.01"))).isFalse();
+    }
+
+    @Test
+    void rejectsInvalidToolArgumentConditions() {
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: { gt: 10, note: hi }")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("when.args.amount")
+                .hasMessageContaining("cannot mix numeric operators");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: { gt: \"ten\" }")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("when.args.amount.gt")
+                .hasMessageContaining("expected a number");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: { gt: true }")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("expected a number");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: { between: [10] }")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("two numbers");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: { between: [100, 10] }")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("lower <= upper");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: {}")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("numeric operator");
+
+        assertThatThrownBy(() -> PolicySets.parse(ruleWithWhen("args:\n  amount: { absent: true, gt: 1 }")))
+                .isInstanceOf(PolicyParseException.class)
+                .hasMessageContaining("unknown key 'gt'");
     }
 
     private static String doc(String id) {

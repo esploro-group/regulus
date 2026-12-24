@@ -91,7 +91,7 @@ numbers and booleans are compared as text.
 
 ## Matching
 
-A rule's `when` block constrains any of six fields. A rule matches only when **every**
+A rule's `when` block constrains any of seven fields. A rule matches only when **every**
 condition present in `when` matches; an omitted field does not constrain the call, and a
 rule with no `when` matches every call.
 
@@ -104,13 +104,17 @@ rule with no `when` matches every call.
 | `target.id` | model id or tool name | `target: { id: credit_decision }` |
 | `claims.<name>` | identity claims, e.g. `roles`, `purposes`, `lawful_bases`, `principal_type`, `identity.adapter`, or an adapter extension | `claims: { roles: credit-officer }` |
 | `attributes.<name>` | request attributes as strings, e.g. `vulnerable_customer`, `automated_legal_effect` | `attributes: { vulnerable_customer: "true" }` |
+| `args.<name>` | tool arguments of a `tool` call, e.g. `amount` or a nested `order.total` | `args: { amount: { gt: 10000 } }` |
 
-Each condition takes one of three forms:
+Each condition takes one of three value forms:
 
 - a single value — the field has that value;
 - a list — the field has at least one of those values (for a set-valued claim such as
   `roles`, any value present matches);
 - `{absent: true}` — the field is missing or blank.
+
+Under `args`, a condition can also be a numeric comparison; see
+[Numeric conditions on tool arguments](#numeric-conditions-on-tool-arguments).
 
 ### Where the input comes from
 
@@ -136,6 +140,47 @@ when:
     principal_type: HUMAN
     department: risk        # from regulus.claims.department
 ```
+
+### Numeric conditions on tool arguments
+
+For the `tool` phase, `/v1/check` accepts an optional `args` object holding the tool's
+arguments (the ADK plugin sends the tool callback's arguments automatically). They are
+available to rules as `args.<name>`; nested objects use dotted names, so
+`{"order": {"total": 250}}` matches `args.order.total`. Only string, number and boolean
+argument values are exposed.
+
+| Operator | Meaning | Example |
+|---|---|---|
+| `gt` | strictly greater than | `args: { amount: { gt: 10000 } }` |
+| `gte` | greater than or equal | `args: { amount: { gte: 10000 } }` |
+| `lt` | strictly less than | `args: { amount: { lt: 100 } }` |
+| `lte` | less than or equal | `args: { amount: { lte: 100 } }` |
+| `between` | inclusive range `[lower, upper]` | `args: { score: { between: [0.0, 1.0] } }` |
+
+Comparisons use `BigDecimal`, so `10000` equals `10000.00` and decimals are not rounded
+through binary floating point. Several operators on one argument must all hold
+(`{ gte: 10, lt: 100 }` means `10 <= x < 100`), and every entry under `args` must match.
+
+```yaml
+- id: confirm-large-payment
+  clause: "internal payment controls"
+  when:
+    target:
+      kind: tool
+      id: payment
+    args:
+      amount: { gt: 10000 }
+  then:
+    effect: require_confirmation
+    code: large_payment
+    reason: Payments above 10000 need human confirmation.
+```
+
+Numeric conditions **fail closed**: when the rule's other conditions match but the
+argument is missing or not a number, evaluation stops with a `block` whose code is
+`numeric_condition_invalid` and whose reason names the argument and the offending value,
+rather than falling through to the default allow. A rule whose other conditions do not
+match (for example a `target.kind: model` rule on a tool call) is not affected.
 
 ## Outcomes and evaluation
 

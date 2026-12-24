@@ -98,7 +98,8 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
         }
     }
 
-    record CheckRequest(String phase, ContextDto context, String target, List<String> texts, String confirmation) {}
+    record CheckRequest(String phase, ContextDto context, String target, List<String> texts, String confirmation,
+                        Map<String, Object> args) {}
 
     record AuditRef(long chainIndex, String eventHash, String prevEventHash) {
         static AuditRef of(SealedAuditEvent e) {
@@ -197,7 +198,7 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
             }
         }
         CallContext ctx = req.context() == null ? CallContext.builder().build() : req.context().toCallContext();
-        CheckResult r = plane.check(phase, ctx, req.target(), req.texts(), confirmation);
+        CheckResult r = plane.check(phase, ctx, req.target(), req.texts(), confirmation, req.args());
         ControlDecision d = r.decision();
         return new CheckResponse(d.outcome().name().toLowerCase(Locale.ROOT), d.control(), d.code(), d.reason(),
                 d.clause(), d.isAllowed() ? null : d.refusalMessage(), r.texts(), r.redactions(), AuditRef.of(r.audit()));

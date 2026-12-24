@@ -52,6 +52,21 @@ public record CallContext(
      * @param targetId   model id or tool name
      */
     public PolicyContext toPolicyContext(String targetKind, String targetId) {
+        return toPolicyContext(targetKind, targetId, Map.of());
+    }
+
+    /**
+     * The policy-model context for a call to {@code targetId}, including the tool arguments of
+     * a {@code tool} call. Arguments are published as {@code args.<name>} attributes; nested
+     * maps are flattened with dotted names (for example {@code args.order.total}) and only
+     * string, number and boolean values are kept, so the policy language can match them with
+     * {@code when.args.<name>}.
+     *
+     * @param targetKind {@code "model"} or {@code "tool"}
+     * @param targetId   model id or tool name
+     * @param args       tool arguments, or {@code null} when the call has none
+     */
+    public PolicyContext toPolicyContext(String targetKind, String targetId, Map<String, Object> args) {
         PolicyContext.Builder b = PolicyContext.builder()
                 .purposeCode(purposeCode)
                 .userId(userId)
@@ -61,7 +76,29 @@ public record CallContext(
         if (tenantId != null) b.attribute("regulus.tenant", tenantId);
         if (subjectId != null) b.attribute("regulus.subject_id", subjectId);
         attributes.forEach(b::attribute);
+        addArgs("", args, b);
         return b.build();
+    }
+
+    private static void addArgs(String prefix, Map<?, ?> args, PolicyContext.Builder b) {
+        if (args == null || args.isEmpty()) {
+            return;
+        }
+        args.forEach((rawKey, value) -> {
+            if (rawKey == null || value == null) {
+                return;
+            }
+            String key = String.valueOf(rawKey);
+            if (key.isBlank()) {
+                return;
+            }
+            String path = prefix.isEmpty() ? key : prefix + "." + key;
+            if (value instanceof Map<?, ?> nested) {
+                addArgs(path, nested, b);
+            } else if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+                b.attribute("args." + path, String.valueOf(value));
+            }
+        });
     }
 
     public static final class Builder {

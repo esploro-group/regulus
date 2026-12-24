@@ -10,6 +10,8 @@ import group.esploro.regulus.compliance.ComplianceProfiles;
 import group.esploro.regulus.observability.audit.AuditEvent;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
 import group.esploro.regulus.observability.audit.integrity.SealedAuditEvent;
+import group.esploro.regulus.policy.language.PolicySet;
+import group.esploro.regulus.policy.language.PolicySets;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -54,6 +56,53 @@ class RegulusControlPlaneTest {
         }
         assertThat(p.check(Phase.MODEL_OUTPUT, ok().build(), "x", List.of("hi"), Confirmation.NONE)
                 .decision().isAllowed()).isTrue();
+    }
+
+    @Test
+    void toolCheckPassesArgumentsToNumericPolicyConditions() {
+        PolicySet policySet = PolicySets.parse("""
+                apiVersion: regulus.esploro.io/v1
+                kind: PolicySet
+                metadata:
+                  id: payments
+                  version: "1"
+                spec:
+                  rules:
+                    - id: confirm-large-payment
+                      clause: "internal payment controls"
+                      when:
+                        target:
+                          kind: tool
+                          id: payment
+                        args:
+                          amount: { gt: 10000 }
+                          order:
+                            total: { gte: 100 }
+                      then:
+                        effect: require_confirmation
+                        code: large_payment
+                        reason: Payments above 10000 need human confirmation.
+                """);
+        RegulusPlugins.Builder b = RegulusPlugins.builder(UK_GDPR)
+                .policy(RegulusPolicyPlugin.withDecider(UK_GDPR, PolicyDecider.fromPolicySet(policySet)));
+        RegulusControlPlane p = plane(b);
+
+        CheckResult large = p.check(Phase.TOOL, ok().build(), "payment", List.of(), Confirmation.NONE,
+                Map.of("amount", 15000, "order", Map.of("total", 250)));
+        assertThat(large.decision().outcome()).isEqualTo(ControlDecision.Outcome.REQUIRE_CONFIRMATION);
+        assertThat(large.decision().code()).isEqualTo("large_payment");
+
+        CheckResult otherOrder = p.check(Phase.TOOL, ok().build(), "payment", List.of(), Confirmation.NONE,
+                Map.of("amount", 15000, "order", Map.of("total", 50)));
+        assertThat(otherOrder.decision().outcome())
+                .as("every argument condition must hold")
+                .isEqualTo(ControlDecision.Outcome.ALLOW);
+
+        CheckResult invalid = p.check(Phase.TOOL, ok().build(), "payment", List.of(), Confirmation.NONE,
+                Map.of("amount", "n/a"));
+        assertThat(invalid.decision().outcome()).isEqualTo(ControlDecision.Outcome.BLOCK);
+        assertThat(invalid.decision().code()).isEqualTo("numeric_condition_invalid");
+        assertThat(invalid.decision().reason()).contains("args.amount");
     }
 
     @Test

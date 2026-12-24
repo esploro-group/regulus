@@ -12,7 +12,7 @@ import java.util.Set;
  * @param anyOf  values at least one of which the field must hold (empty when {@code absent} is true)
  * @param absent when true, matches when the field has no value (missing or blank)
  */
-public record ValueCondition(Set<String> anyOf, boolean absent) {
+public record ValueCondition(Set<String> anyOf, boolean absent) implements Condition {
 
     public ValueCondition {
         Objects.requireNonNull(anyOf, "anyOf");
@@ -40,7 +40,8 @@ public record ValueCondition(Set<String> anyOf, boolean absent) {
     }
 
     /** Whether the field, seen as a set of values, satisfies this condition. */
-    boolean matches(Set<String> values) {
+    @Override
+    public boolean matches(Set<String> values) {
         if (absent) {
             return values.isEmpty();
         }

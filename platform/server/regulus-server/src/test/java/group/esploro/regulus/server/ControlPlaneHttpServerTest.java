@@ -8,9 +8,13 @@ import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import group.esploro.regulus.adk.plugins.AuditSink;
 import group.esploro.regulus.adk.plugins.FileKillSwitchStore;
+import group.esploro.regulus.adk.plugins.PolicyDecider;
 import group.esploro.regulus.adk.plugins.RegulusKillSwitchPlugin;
+import group.esploro.regulus.adk.plugins.RegulusPolicyPlugin;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
 import group.esploro.regulus.adk.plugins.RegulusDataResidencyPlugin;
+import group.esploro.regulus.policy.language.PolicySet;
+import group.esploro.regulus.policy.language.PolicySets;
 import group.esploro.regulus.compliance.ComplianceProfile;
 import group.esploro.regulus.compliance.ComplianceProfiles;
 import group.esploro.regulus.observability.audit.integrity.HashChainAuditChain;
@@ -392,6 +396,61 @@ class ControlPlaneHttpServerTest {
                 .as("the built-in rules still apply after the custom ones")
                 .containsEntry("decision", "block")
                 .containsEntry("code", "missing_purpose");
+    }
+
+    @Test
+    void aToolCallPassesArgsToNumericPolicyConditions() throws Exception {
+        ComplianceProfile profile = ComplianceProfiles.compose(List.of("uk-gdpr", "fca-sysc"));
+        PolicySet policySet = PolicySets.parse("""
+                apiVersion: regulus.esploro.io/v1
+                kind: PolicySet
+                metadata:
+                  id: payments
+                  version: "1"
+                spec:
+                  rules:
+                    - id: confirm-large-payment
+                      clause: "internal payment controls"
+                      when:
+                        target:
+                          kind: tool
+                          id: payment
+                        args:
+                          amount: { gt: 10000 }
+                      then:
+                        effect: require_confirmation
+                        code: large_payment
+                        reason: Payments above 10000 need human confirmation.
+                """);
+        RegulusPlugins plugins = RegulusPlugins.builder(profile)
+                .policy(RegulusPolicyPlugin.withDecider(profile, PolicyDecider.fromPolicySet(policySet)))
+                .auditSink(audit::add)
+                .build();
+        server.close();
+        server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
+        server.start();
+
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "payment",
+                "args", Map.of("amount", 15000))))
+                .as("a numeric condition sees the tool arguments")
+                .containsEntry("decision", "require_confirmation")
+                .containsEntry("code", "large_payment");
+
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "payment",
+                "args", Map.of("amount", 500))))
+                .as("a value below the bound does not match the rule")
+                .containsEntry("decision", "allow");
+
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "payment",
+                "args", Map.of("amount", "fifteen thousand"))))
+                .as("a non-numeric argument fails closed")
+                .containsEntry("decision", "block")
+                .containsEntry("code", "numeric_condition_invalid");
+
+        assertThat(check(Map.of("phase", "tool", "context", CONTEXT, "target", "payment")))
+                .as("a missing argument for a numeric condition fails closed")
+                .containsEntry("decision", "block")
+                .containsEntry("code", "numeric_condition_invalid");
     }
 
     Map<String, Object> check(Map<String, Object> body) throws Exception {

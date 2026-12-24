@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,9 +42,10 @@ public final class PolicySets {
     private static final Set<String> SPEC_KEYS = Set.of("rules");
     private static final Set<String> RULE_KEYS = Set.of("id", "description", "mechanism", "clause", "when", "then");
     private static final Set<String> MATCH_KEYS =
-            Set.of("tenant", "jurisdiction", "purpose", "target", "claims", "attributes");
+            Set.of("tenant", "jurisdiction", "purpose", "target", "claims", "attributes", "args");
     private static final Set<String> TARGET_KEYS = Set.of("kind", "id");
     private static final Set<String> OUTCOME_KEYS = Set.of("effect", "code", "reason");
+    private static final Set<String> NUMERIC_OPERATORS = Set.of("gt", "gte", "lt", "lte", "between");
 
     /**
      * An unquoted scalar that SnakeYAML resolved to a boolean or a number. We keep the
@@ -353,7 +355,116 @@ public final class PolicySets {
 
         Map<String, ValueCondition> claims = conditions(tree.get("claims"), where + ".claims", true);
         Map<String, ValueCondition> attributes = conditions(tree.get("attributes"), where + ".attributes", false);
-        return new RuleMatch(tenant, jurisdiction, purpose, targetKind, targetId, claims, attributes);
+        Map<String, Condition> args = argConditions(tree.get("args"), where + ".args");
+        return new RuleMatch(tenant, jurisdiction, purpose, targetKind, targetId, claims, attributes, args);
+    }
+
+    private static Map<String, Condition> argConditions(Object raw, String where) {
+        if (raw == null) {
+            return Map.of();
+        }
+        Map<String, Condition> out = new LinkedHashMap<>();
+        flattenArgConditions(map(raw, where), "", where, out);
+        return out;
+    }
+
+    private static void flattenArgConditions(Map<String, Object> tree, String prefix, String where,
+                                             Map<String, Condition> out) {
+        tree.forEach((name, value) -> {
+            if (name.isBlank()) {
+                throw new PolicyParseException(where + ": argument name must not be blank");
+            }
+            String path = prefix.isEmpty() ? name : prefix + "." + name;
+            String at = where + "." + name;
+            if (value instanceof Map<?, ?>) {
+                Map<String, Object> nested = map(value, at);
+                if (nested.isEmpty()) {
+                    throw new PolicyParseException(at
+                            + ": condition map must contain absent or a numeric operator"
+                            + " (gt, gte, lt, lte, between)");
+                }
+                if (nested.containsKey("absent")) {
+                    rejectUnknown(nested, Set.of("absent"), at);
+                    out.put(path, missingCondition(nested.get("absent"), at));
+                    return;
+                }
+                boolean allOperators = nested.keySet().stream().allMatch(NUMERIC_OPERATORS::contains);
+                if (allOperators) {
+                    out.put(path, numericCondition(nested, at));
+                    return;
+                }
+                if (nested.keySet().stream().anyMatch(NUMERIC_OPERATORS::contains)) {
+                    throw new PolicyParseException(at
+                            + ": cannot mix numeric operators with nested argument names");
+                }
+                flattenArgConditions(nested, path, at, out);
+                return;
+            }
+            if (value == null) {
+                throw new PolicyParseException(at + ": condition must not be null");
+            }
+            out.put(path, valueCondition(value, at, false));
+        });
+    }
+
+    private static NumericCondition numericCondition(Map<String, Object> tree, String where) {
+        if (tree.isEmpty()) {
+            throw new PolicyParseException(where
+                    + ": condition map must contain absent or a numeric operator (gt, gte, lt, lte, between)");
+        }
+        rejectUnknown(tree, NUMERIC_OPERATORS, where);
+        List<NumericCondition.Comparison> comparisons = new ArrayList<>();
+        for (String op : List.of("gt", "gte", "lt", "lte")) {
+            if (tree.containsKey(op)) {
+                comparisons.add(new NumericCondition.Comparison(NumericCondition.Operator.fromYaml(op),
+                        number(tree.get(op), where + "." + op), null));
+            }
+        }
+        if (tree.containsKey("between")) {
+            Object bound = tree.get("between");
+            if (!(bound instanceof List<?> list) || list.size() != 2) {
+                throw new PolicyParseException(
+                        where + ".between: expected a list of two numbers [lower, upper]");
+            }
+            comparisons.add(new NumericCondition.Comparison(NumericCondition.Operator.BETWEEN,
+                    number(list.get(0), where + ".between[0]"),
+                    number(list.get(1), where + ".between[1]")));
+        }
+        try {
+            return new NumericCondition(comparisons);
+        } catch (IllegalArgumentException e) {
+            throw new PolicyParseException(where + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static BigDecimal number(Object raw, String where) {
+        if (raw instanceof YamlScalar ys) {
+            if (!ys.isNumber()) {
+                throw new PolicyParseException(where + ": expected a number, got '" + ys.text() + "'");
+            }
+            return new BigDecimal(ys.canonical());
+        }
+        if (raw instanceof Number number) {
+            return new BigDecimal(number.toString());
+        }
+        if (raw instanceof String text) {
+            BigDecimal parsed = NumericCondition.parse(text);
+            if (parsed != null) {
+                return parsed;
+            }
+        }
+        throw new PolicyParseException(where + ": expected a number");
+    }
+
+    private static ValueCondition missingCondition(Object absent, String where) {
+        boolean isTrue = Boolean.TRUE.equals(absent)
+                || (absent instanceof YamlScalar ys && ys.isBoolean()
+                    && "true".equalsIgnoreCase(ys.text()));
+        if (!isTrue) {
+            throw new PolicyParseException(
+                    where + ".absent: must be true (a condition cannot assert presence)");
+        }
+        return ValueCondition.missing();
     }
 
     private static Map<String, ValueCondition> conditions(Object raw, String where, boolean identifier) {
@@ -411,15 +522,7 @@ public final class PolicySets {
                 throw new PolicyParseException(
                         where + ": condition map must contain absent (expected value, list or {absent: true})");
             }
-            Object absent = tree.get("absent");
-            boolean isTrue = Boolean.TRUE.equals(absent)
-                    || (absent instanceof YamlScalar ys && ys.isBoolean()
-                        && "true".equalsIgnoreCase(ys.text()));
-            if (!isTrue) {
-                throw new PolicyParseException(
-                        where + ".absent: must be true (a condition cannot assert presence)");
-            }
-            return ValueCondition.missing();
+            return missingCondition(tree.get("absent"), where);
         }
         throw new PolicyParseException(
                 where + ": condition must be a value, a list of values or {absent: true}");

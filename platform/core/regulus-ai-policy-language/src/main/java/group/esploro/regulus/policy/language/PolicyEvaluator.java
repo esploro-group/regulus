@@ -9,10 +9,18 @@ import java.util.Objects;
  * matches, the call is allowed and the evaluation is marked {@link
  * PolicyEvaluation#isDefaultAllow() default} ({@code ruleId} is null).
  *
+ * <p>A numeric condition ({@code when.args.<name>} with {@code gt}, {@code gte}, {@code lt},
+ * {@code lte} or {@code between}) fails closed: when the rule's other conditions match but the
+ * argument is missing or not a number, evaluation stops with a {@link Effect#BLOCK} carrying
+ * code {@value #NUMERIC_CONDITION_INVALID} and a reason naming the argument and the bad value.
+ *
  * <p>Evaluation is pure: it reads no clock, no I/O and no thread-local state, so the same
  * input always yields the same decision.
  */
 public final class PolicyEvaluator {
+
+    /** Code on the block returned when a numeric condition receives a non-numeric or missing value. */
+    public static final String NUMERIC_CONDITION_INVALID = "numeric_condition_invalid";
 
     private PolicyEvaluator() {
     }
@@ -26,6 +34,17 @@ public final class PolicyEvaluator {
         Objects.requireNonNull(policy, "policy");
         Objects.requireNonNull(input, "input");
         for (PolicyRule rule : policy.rules()) {
+            String invalid = rule.when().invalidNumericReason(input);
+            if (invalid != null) {
+                return new PolicyEvaluation(
+                        Effect.BLOCK,
+                        rule.id(),
+                        NUMERIC_CONDITION_INVALID,
+                        invalid,
+                        rule.clause(),
+                        policy.id(),
+                        policy.version());
+            }
             if (rule.when().matches(input)) {
                 return new PolicyEvaluation(
                         rule.then().effect(),

@@ -268,6 +268,14 @@ components:
           enum: [none, confirmed, declined]
           default: none
           description: For `tool`, the human's answer to an earlier `require_confirmation`.
+        args:
+          type: object
+          additionalProperties: true
+          description: |
+            Tool arguments for `tool`, exposed to policy rules as `args.<name>` (nested objects
+            use dotted names, for example `args.order.total`). Ignored for other phases.
+            A numeric condition on a missing or non-numeric argument blocks the call with code
+            `numeric_condition_invalid`.
     CheckResponse:
       type: object
       required: [decision, texts, redactions]

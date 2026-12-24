@@ -76,6 +76,23 @@ public final class RegulusControlPlane {
      */
     public CheckResult check(Phase phase, CallContext ctx, String target, List<String> texts,
                              Confirmation confirmation) {
+        return check(phase, ctx, target, texts, confirmation, Map.of());
+    }
+
+    /**
+     * Runs the controls for one phase, with the tool arguments of a {@code tool} call exposed
+     * to the policy as {@code when.args.<name>}.
+     *
+     * @param phase        which ADK callback this stands in for
+     * @param ctx          the call
+     * @param target       agent name ({@code AGENT}), model id ({@code MODEL}, {@code MODEL_OUTPUT})
+     *                     or tool name ({@code TOOL}); may be {@code null} for {@code RUN}
+     * @param texts        text to redact ({@code MODEL}: prompt parts; {@code MODEL_OUTPUT}: response parts)
+     * @param confirmation for {@code TOOL}: the human's answer to an earlier confirmation request
+     * @param args         tool arguments for {@code TOOL}; ignored for other phases. May be {@code null}.
+     */
+    public CheckResult check(Phase phase, CallContext ctx, String target, List<String> texts,
+                             Confirmation confirmation, Map<String, Object> args) {
         List<String> in = texts == null ? List.of() : texts;
         Recorder rec = new Recorder(ctx, phase.name().toLowerCase(Locale.ROOT), target);
 
@@ -104,7 +121,9 @@ public final class RegulusControlPlane {
         }
 
         if (plugins.policy() != null) {
-            ControlDecision d = plugins.policy().evaluate(ctx, phase == Phase.MODEL ? "model" : "tool", target);
+            Map<String, Object> policyArgs = phase == Phase.TOOL && args != null ? args : Map.of();
+            ControlDecision d = plugins.policy().evaluate(ctx, phase == Phase.MODEL ? "model" : "tool", target,
+                    policyArgs);
             if (phase == Phase.TOOL && d.outcome() == ControlDecision.Outcome.REQUIRE_CONFIRMATION
                     && confirmation != null && confirmation != Confirmation.NONE) {
                 boolean confirmed = confirmation == Confirmation.CONFIRMED;
