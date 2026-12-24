@@ -182,6 +182,9 @@ API may change between minor versions.
 ### Fixed
 
 Quickstart now leads with the offline ADK demo plus `audit verify`, and `regulus init` materialises a complete Gradle wrapper (scripts, jar and properties) so the scaffold runs with only JDK 21 — no local Gradle or wrapper copy needed (#339).
+- `PolicyContextHolder.getContext()` no longer binds a context to the thread when none is set: it returns a new empty context, `hasContext()` stays false, and values set on that object are not seen by later calls on the same thread. Bind a context with `withContext`, or with `setContext` and `clear()` in a `finally` block.
+- `ResidencyPolicy` copies `allowedRegions` into an unmodifiable set and rejects a null set, a null region or a null `crossBorderTransfer`, so changing the set passed in, or the set returned by `allowedRegions()`, cannot change a policy, including a composed one.
+- The privacy auto-configuration reads `regulus.ai.privacy.redact[].replacement` with `Locale.ROOT`, so a lower-case value such as `fixed` parses the same under any default locale; a missing value means `MASK`.
 - Docs: the custom policy guards page now shows the real `PolicyGuard` interface (`evaluate` returning `PolicyResult`, higher `getPriority()` first) instead of a reactive API that does not exist, and its business-hours example is compiled by a test.
 - `PolicyEnforcer.enforceAny` reports a policy name that is not registered as an `UNKNOWN_POLICY` violation, like `enforce`, and a call without any names as `NO_POLICIES`, instead of denying with an empty list of violations (#345).
 - The A2A server and streaming controllers report task status with `Locale.ROOT`, so a server on a Turkish-locale JVM sends `running`, `pending` and `failed` instead of `runnıng`, `pendıng` and `faıled` (#344).

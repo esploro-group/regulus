@@ -264,6 +264,35 @@ class GovernedAttributesTest {
     }
 
     @Test
+    void valuesSetOnAnUnboundContextDoNotReachALaterCallOnTheSameThread() {
+        // First request: code reads the holder without binding a context and sets consent on it.
+        PolicyContextHolder.getContext().setConsentGranted(true);
+        assertThat(PolicyContextHolder.hasContext()).isFalse();
+
+        // Next request on the same thread: no context is bound, so consent is still missing.
+        assertBlocked("consentOnly", builtInEnforcer(), "CONSENT_NOT_GRANTED");
+    }
+
+    @Test
+    void contextBoundWithWithContextIsGoneForTheNextCall() throws Throwable {
+        PolicyContext granted = PolicyContext.builder().consentGranted(true).build();
+        PolicyContextHolder.withContext(granted, () -> {
+            try {
+                assertProceeds("consentOnly", builtInEnforcer());
+            } catch (Throwable e) {
+                throw new AssertionError(e);
+            }
+        });
+
+        assertThat(PolicyContextHolder.hasContext()).isFalse();
+        assertThatThrownBy(() -> interceptor(builtInEnforcer(), true).enforcePolicy(joinPoint, governed("consentOnly")))
+                .isInstanceOfSatisfying(PolicyViolationException.class, e ->
+                        assertThat(e.getViolations()).extracting(PolicyViolation::violationType)
+                                .containsExactly("CONSENT_NOT_GRANTED"));
+        assertThat(proceeded).hasValue(1);
+    }
+
+    @Test
     void argumentContextWinsOverTheHolder() {
         PolicyContextHolder.setContext(PolicyContext.builder().legalEntityIdentifier(VALID_LEI).build());
         withArgs(PolicyContext.builder().build());
