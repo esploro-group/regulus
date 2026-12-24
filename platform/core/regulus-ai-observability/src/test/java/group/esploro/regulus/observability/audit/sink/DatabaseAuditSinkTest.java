@@ -107,4 +107,31 @@ class DatabaseAuditSinkTest {
         assertThat(sink.getFailedCount()).isEqualTo(3);
         assertThat(sink.getWrittenCount()).isEqualTo(0);
     }
+
+    @Test
+    void requeueIntoAFullQueueCountsTheDroppedEvent() throws Exception {
+        DataSource dataSource = mock(DataSource.class);
+        DatabaseAuditSink sink = new DatabaseAuditSink(dataSource, 20_000, 60_000L);
+        when(dataSource.getConnection()).thenAnswer(invocation -> {
+            for (int i = 0; i < 10_000; i++) {
+                sink.write(AuditEvent.builder()
+                    .type(AuditEvent.EventType.LLM_CALL)
+                    .correlationId("fill-" + i)
+                    .userId("user-" + i)
+                    .build());
+            }
+            throw new SQLException("connection refused", "08001");
+        });
+
+        sink.write(AuditEvent.builder()
+            .type(AuditEvent.EventType.LLM_CALL)
+            .correlationId("corr-1")
+            .userId("user-1")
+            .build());
+
+        assertThatCode(sink::close).doesNotThrowAnyException();
+
+        assertThat(sink.getFailedCount()).isEqualTo(10_001);
+        assertThat(sink.getWrittenCount()).isEqualTo(0);
+    }
 }
