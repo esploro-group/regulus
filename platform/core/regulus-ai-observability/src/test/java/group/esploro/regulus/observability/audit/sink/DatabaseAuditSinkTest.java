@@ -81,20 +81,30 @@ class DatabaseAuditSinkTest {
     }
 
     @Test
-    void transientConnectionFailureDoesNotCountAsFailed() throws Exception {
+    void closeWithDatabaseDownCountsTheEventsLeftInTheQueue() throws Exception {
         DataSource dataSource = mock(DataSource.class);
         when(dataSource.getConnection()).thenThrow(new SQLException("connection refused", "08001"));
 
         DatabaseAuditSink sink = new DatabaseAuditSink(dataSource, 10, 60_000L);
         sink.write(AuditEvent.builder()
             .type(AuditEvent.EventType.LLM_CALL)
+            .correlationId("corr-1")
+            .userId("user-1")
+            .build());
+        sink.write(AuditEvent.builder()
+            .type(AuditEvent.EventType.LLM_CALL)
             .correlationId("corr-2")
             .userId("user-2")
+            .build());
+        sink.write(AuditEvent.builder()
+            .type(AuditEvent.EventType.LLM_CALL)
+            .correlationId("corr-3")
+            .userId("user-3")
             .build());
 
         assertThatCode(sink::close).doesNotThrowAnyException();
 
-        assertThat(sink.getFailedCount()).isEqualTo(0);
+        assertThat(sink.getFailedCount()).isEqualTo(3);
         assertThat(sink.getWrittenCount()).isEqualTo(0);
     }
 }

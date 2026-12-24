@@ -402,6 +402,13 @@ public class DatabaseAuditSink implements AuditSink, ChainHeadStore, AutoCloseab
             // keep flushing until the queue is empty
         }
 
+        // Anything still queued when close returns can no longer be written, so count it as failed.
+        int leftInQueue = eventQueue.size();
+        if (leftInQueue > 0) {
+            failedCount.addAndGet(leftInQueue);
+            log.warn("Database audit sink closed with {} events left in the queue", leftInQueue);
+        }
+
         log.info("Database audit sink closed: written={}, failed={}",
             writtenCount.get(), failedCount.get());
     }
