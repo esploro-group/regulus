@@ -285,7 +285,7 @@ class DurableAuditChainIntegrationTest {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         DatabaseRejectionHandler handler = new DatabaseRejectionHandler(failingDataSource, "default", registry);
 
-        assertThatThrownBy(() -> handler.onRejected(event("failed"), "motivo"))
+        assertThatThrownBy(() -> handler.onRejected(event("failed"), "userAgent has 201 characters, limit is 200"))
                 .isInstanceOf(IllegalStateException.class);
 
         assertThat(registry.counter("regulus.audit.dead_lettered").count()).isEqualTo(0.0);
