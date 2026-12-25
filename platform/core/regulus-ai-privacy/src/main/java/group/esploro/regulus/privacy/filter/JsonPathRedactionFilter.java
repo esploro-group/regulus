@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -250,7 +251,7 @@ public class JsonPathRedactionFilter implements PrivacyFilter {
         return switch (rule.replacementStrategy()) {
             case MASK -> "[REDACTED]";
             case HASH -> "[HASH:" + UUID.randomUUID().toString().substring(0, 8) + "]";
-            case TOKEN -> "[TOKEN:" + rule.fieldType().toUpperCase() + "]";
+            case TOKEN -> "[TOKEN:" + rule.fieldType().toUpperCase(Locale.ROOT) + "]";
             case EMPTY -> "";
             case FIXED -> rule.fixedReplacement() != null ? rule.fixedReplacement() : "[REDACTED]";
         };

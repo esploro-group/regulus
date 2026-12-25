@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -112,6 +113,32 @@ class JsonPathRedactionFilterTest {
             RedactionResult result = filter.redact(json);
 
             assertThat(result.redactedContent()).contains("[TOKEN:PAYMENT_CARD]");
+        }
+
+        @Test
+        @DisplayName("should upper-case the token independent of the JVM default locale")
+        void shouldUseTokenStrategyUnderTurkishLocale() {
+            Locale previous = Locale.getDefault();
+            Locale.setDefault(new Locale("tr", "TR"));
+            try {
+                JsonPathRedactionFilter turkish = new JsonPathRedactionFilter(List.of(
+                    JsonPathRedactionFilter.RedactionRule.of(
+                        "$.user.email",
+                        "email",
+                        JsonPathRedactionFilter.ReplacementStrategy.TOKEN
+                    )
+                ));
+                String json = """
+                    {"user": {"email": "a@example.com"}}
+                    """;
+
+                RedactionResult result = turkish.redact(json);
+
+                assertThat(result.redactedContent()).contains("[TOKEN:EMAIL]");
+                assertThat(result.redactedContent()).doesNotContain("EMAİL");
+            } finally {
+                Locale.setDefault(previous);
+            }
         }
     }
 
