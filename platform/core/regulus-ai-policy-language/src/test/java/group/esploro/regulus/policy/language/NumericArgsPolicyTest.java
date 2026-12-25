@@ -79,7 +79,8 @@ class NumericArgsPolicyTest {
         assertThat(evaluation.clause()).isEqualTo("internal payment controls");
         assertThat(evaluation.reason())
                 .contains("args.amount")
-                .contains("'ten thousand'");
+                .contains("non-numeric")
+                .doesNotContain("ten thousand");
         assertThat(evaluation.isAllowed()).isFalse();
     }
 

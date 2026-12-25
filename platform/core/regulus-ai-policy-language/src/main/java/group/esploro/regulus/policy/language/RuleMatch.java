@@ -43,7 +43,9 @@ public record RuleMatch(
     public RuleMatch {
         claims = claims == null ? Map.of() : Map.copyOf(claims);
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
-        args = args == null ? Map.of() : Map.copyOf(args);
+        // Preserve declaration order so fail-closed reasons name the first failing argument deterministically.
+        args = args == null ? Map.of()
+                : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(args));
     }
 
     /** Whether {@code input} satisfies every condition in this match block. */
@@ -82,10 +84,10 @@ public record RuleMatch(
             if (actual == null || actual.isBlank()) {
                 return "numeric condition 'args." + entry.getKey() + "' has no value";
             }
-            String bad = numeric.invalidValue(Set.of(actual));
-            if (bad != null) {
+            if (numeric.invalidValue(Set.of(actual)) != null) {
+                // Never echo the argument value: refusal reasons are written to the audit log.
                 return "numeric condition 'args." + entry.getKey()
-                        + "' received non-numeric value '" + bad + "'";
+                        + "' received a non-numeric value";
             }
         }
         return null;

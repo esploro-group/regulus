@@ -178,9 +178,13 @@ through binary floating point. Several operators on one argument must all hold
 
 Numeric conditions **fail closed**: when the rule's other conditions match but the
 argument is missing or not a number, evaluation stops with a `block` whose code is
-`numeric_condition_invalid` and whose reason names the argument and the offending value,
+`numeric_condition_invalid` and whose reason names the argument (never its value),
 rather than falling through to the default allow. A rule whose other conditions do not
 match (for example a `target.kind: model` rule on a tool call) is not affected.
+
+Argument values are never written to the audit log: they are passed only to policy
+evaluation, not to `AuditTrail` details, and the fail-closed reason above deliberately
+omits the offending value because refusal reasons are recorded as audit event messages.
 
 ## Outcomes and evaluation
 

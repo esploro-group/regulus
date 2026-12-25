@@ -12,7 +12,8 @@ import java.util.Objects;
  * <p>A numeric condition ({@code when.args.<name>} with {@code gt}, {@code gte}, {@code lt},
  * {@code lte} or {@code between}) fails closed: when the rule's other conditions match but the
  * argument is missing or not a number, evaluation stops with a {@link Effect#BLOCK} carrying
- * code {@value #NUMERIC_CONDITION_INVALID} and a reason naming the argument and the bad value.
+ * code {@value #NUMERIC_CONDITION_INVALID} and a reason naming the argument but never its value
+ * (refusal reasons are written to the audit log).
  *
  * <p>Evaluation is pure: it reads no clock, no I/O and no thread-local state, so the same
  * input always yields the same decision.

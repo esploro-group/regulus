@@ -451,6 +451,11 @@ class ControlPlaneHttpServerTest {
                 .as("a missing argument for a numeric condition fails closed")
                 .containsEntry("decision", "block")
                 .containsEntry("code", "numeric_condition_invalid");
+
+        assertThat(audit).allSatisfy(e -> {
+            assertThat(e.get("message")).asString().doesNotContain("fifteen thousand");
+            assertThat(e.get("details")).asString().doesNotContain("fifteen thousand");
+        });
     }
 
     Map<String, Object> check(Map<String, Object> body) throws Exception {
