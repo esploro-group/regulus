@@ -197,6 +197,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- **`regulus policy test` no longer silently converts unquoted fixture values.** Identifier fields and claim values reject unquoted YAML 1.1 booleans and numbers with a quoting hint, as the policy loader does since #172, so `NO` no longer becomes `false` and `010` no longer becomes `8`. Attributes accept only `true`/`false` and reject numbers with a leading zero (#377).
 - `TOKEN` redaction upper-cases the field type with `Locale.ROOT`, so `[TOKEN:EMAIL]` no longer becomes `[TOKEN:EMAİL]` on a Turkish-locale JVM (#369).
 - `ResilientLlmClient` matches retryable error messages against a `Locale.ROOT` lower-cased copy, so `TIMEOUT`, `CONNECTION` and `RATE LIMIT` errors are still retried on a Turkish-locale JVM (#368).
 - `FileEvidenceOutbox.pending()`/`deadLetters()` no longer throw when an entry is delivered or dead-lettered concurrently with the listing; the vanished entry is silently skipped (#313).
