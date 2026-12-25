@@ -4,16 +4,17 @@ import group.esploro.regulus.llm.LlmClient;
 import group.esploro.regulus.llm.LlmRequest;
 import group.esploro.regulus.llm.LlmResponse;
 import group.esploro.regulus.llm.LlmResponse.TokenUsage;
-import dev.langchain4j.model.chat.ChatLanguageModel;
-import dev.langchain4j.model.chat.StreamingChatLanguageModel;
-import dev.langchain4j.model.StreamingResponseHandler;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.output.Response;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,8 +36,8 @@ public class OpenAiLlmClient implements LlmClient {
     private static final Logger log = LoggerFactory.getLogger(OpenAiLlmClient.class);
     private static final long STREAMING_TIMEOUT_SECONDS = 300; // 5 minutes
 
-    private final ChatLanguageModel chatModel;
-    private final StreamingChatLanguageModel streamingChatModel;
+    private final ChatModel chatModel;
+    private final StreamingChatModel streamingChatModel;
     private final String modelName;
     private final Duration timeout;
     private final boolean available;
@@ -80,18 +81,12 @@ public class OpenAiLlmClient implements LlmClient {
         Instant start = Instant.now();
         try {
             List<ChatMessage> messages = convertMessages(request);
-            Response<AiMessage> response = chatModel.generate(messages);
+            ChatResponse response = chatModel.chat(messages);
 
             Duration latency = Duration.between(start, Instant.now());
-            String content = response.content().text();
+            String content = response.aiMessage().text();
 
-            TokenUsage usage = TokenUsage.zero();
-            if (response.tokenUsage() != null) {
-                usage = TokenUsage.of(
-                    response.tokenUsage().inputTokenCount(),
-                    response.tokenUsage().outputTokenCount()
-                );
-            }
+            TokenUsage usage = tokenUsageOf(response);
 
             log.debug("OpenAI response: {} tokens in {}ms", usage.totalTokens(), latency.toMillis());
 
@@ -123,12 +118,12 @@ public class OpenAiLlmClient implements LlmClient {
         StringBuilder contentBuilder = new StringBuilder();
         AtomicInteger tokenCount = new AtomicInteger(0);
         AtomicReference<Throwable> errorRef = new AtomicReference<>();
-        AtomicReference<Response<AiMessage>> responseRef = new AtomicReference<>();
+        AtomicReference<ChatResponse> responseRef = new AtomicReference<>();
 
         try {
-            streamingChatModel.generate(messages, new StreamingResponseHandler<AiMessage>() {
+            streamingChatModel.chat(messages, new StreamingChatResponseHandler() {
                 @Override
-                public void onNext(String token) {
+                public void onPartialResponse(String token) {
                     if (token != null && !token.isEmpty()) {
                         contentBuilder.append(token);
                         tokenCount.incrementAndGet();
@@ -147,7 +142,7 @@ public class OpenAiLlmClient implements LlmClient {
                 }
 
                 @Override
-                public void onComplete(Response<AiMessage> response) {
+                public void onCompleteResponse(ChatResponse response) {
                     responseRef.set(response);
                     latch.countDown();
                 }
@@ -178,14 +173,7 @@ public class OpenAiLlmClient implements LlmClient {
             String content = contentBuilder.toString();
 
             // Get token usage from response if available
-            TokenUsage usage = TokenUsage.zero();
-            Response<AiMessage> response = responseRef.get();
-            if (response != null && response.tokenUsage() != null) {
-                usage = TokenUsage.of(
-                    response.tokenUsage().inputTokenCount(),
-                    response.tokenUsage().outputTokenCount()
-                );
-            }
+            TokenUsage usage = tokenUsageOf(responseRef.get());
 
             LlmResponse finalResponse = LlmResponse.success(
                 request.id(), content, usage, getProviderName(), modelName, latency);
@@ -255,5 +243,16 @@ public class OpenAiLlmClient implements LlmClient {
         }
 
         return messages;
+    }
+
+    private static TokenUsage tokenUsageOf(ChatResponse response) {
+        if (response == null || response.tokenUsage() == null) {
+            return TokenUsage.zero();
+        }
+        dev.langchain4j.model.output.TokenUsage usage = response.tokenUsage();
+        return TokenUsage.of(
+            usage.inputTokenCount() == null ? 0 : usage.inputTokenCount(),
+            usage.outputTokenCount() == null ? 0 : usage.outputTokenCount()
+        );
     }
 }

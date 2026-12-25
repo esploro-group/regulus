@@ -140,6 +140,7 @@ API may change between minor versions.
 
 ### Changed
 
+- **Breaking for callers using LangChain4j types directly:** `regulus-ai-llm` and the Regulus BOM now use LangChain4j `1.25.0` instead of `0.35.0` (beta-line BOM artifacts such as `langchain4j-spring-boot-starter`, `langchain4j-vertex-ai-gemini` and `langchain4j-embeddings` use `1.25.0-beta35`), so `regulus-ai-llm` and `regulus-ai-langchain4j` can share one classpath. The `LlmClient` API itself is unchanged, but code that relied on transitive LangChain4j types must migrate `ChatLanguageModel` → `ChatModel`, `StreamingChatLanguageModel` → `StreamingChatModel`, `Response<AiMessage>` → `ChatResponse` (`aiMessage()`), `StreamingResponseHandler<AiMessage>` → `StreamingChatResponseHandler` (`onPartialResponse`, `onCompleteResponse`), and `dev.langchain4j.model.vertexai.*` → `dev.langchain4j.model.vertexai.gemini.*`. Token counts are now nullable `Integer`s and are treated as zero when absent (#366).
 - Reduce redaction latency and allocation by reusing the PII filter buffer, skipping unnecessary email searches in ADK and precompiling the account number date check (#350).
 - The JSON-lines audit sink (`AuditSink.jsonl`, `regulus-server --audit-file`) continues the existing hash chain
   after a restart instead of renaming the file and starting a new chain at the genesis hash, so

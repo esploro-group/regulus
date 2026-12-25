@@ -25,13 +25,15 @@ dependencies {
         api("com.google.adk:google-adk-dev:$adkVersion")
 
         // LangChain4j — alternative runtime, retained for legacy paths
-        api("dev.langchain4j:langchain4j:0.35.0")
-        api("dev.langchain4j:langchain4j-core:0.35.0")
-        api("dev.langchain4j:langchain4j-spring-boot-starter:0.35.0")
-        api("dev.langchain4j:langchain4j-open-ai:0.35.0")
-        api("dev.langchain4j:langchain4j-azure-open-ai:0.35.0")
-        api("dev.langchain4j:langchain4j-ollama:0.35.0")
-        api("dev.langchain4j:langchain4j-embeddings:0.35.0")
+        api("dev.langchain4j:langchain4j:1.25.0")
+        api("dev.langchain4j:langchain4j-core:1.25.0")
+        api("dev.langchain4j:langchain4j-spring-boot-starter:1.25.0-beta35")
+        api("dev.langchain4j:langchain4j-open-ai:1.25.0")
+        api("dev.langchain4j:langchain4j-anthropic:1.25.0")
+        api("dev.langchain4j:langchain4j-vertex-ai-gemini:1.25.0-beta35")
+        api("dev.langchain4j:langchain4j-azure-open-ai:1.25.0")
+        api("dev.langchain4j:langchain4j-ollama:1.25.0")
+        api("dev.langchain4j:langchain4j-embeddings:1.25.0-beta35")
 
         // Regulus Platform Modules — ADK extension surface
         api("group.esploro:regulus-ai-adk-plugins:${project.version}")

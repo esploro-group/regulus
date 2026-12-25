@@ -5,19 +5,19 @@ plugins {
 description = "Regulus AI LLM - Multi-provider LLM abstraction layer"
 
 dependencies {
+    api(platform(project(":platform:regulus-ai-bom")))
+
     // Spring Boot
     api("org.springframework.boot:spring-boot-starter")
     api("org.springframework.boot:spring-boot-starter-webflux")
 
-    // LangChain4j Core
-    api("dev.langchain4j:langchain4j:0.35.0")
-    api("dev.langchain4j:langchain4j-core:0.35.0")
-
-    // LangChain4j Providers
-    implementation("dev.langchain4j:langchain4j-open-ai:0.35.0")
-    implementation("dev.langchain4j:langchain4j-anthropic:0.35.0")
-    implementation("dev.langchain4j:langchain4j-vertex-ai-gemini:0.35.0")
-    implementation("dev.langchain4j:langchain4j-azure-open-ai:0.35.0")
+    // LangChain4j Core and providers — versions come from the Regulus BOM
+    api("dev.langchain4j:langchain4j")
+    api("dev.langchain4j:langchain4j-core")
+    implementation("dev.langchain4j:langchain4j-open-ai")
+    implementation("dev.langchain4j:langchain4j-anthropic")
+    implementation("dev.langchain4j:langchain4j-vertex-ai-gemini")
+    implementation("dev.langchain4j:langchain4j-azure-open-ai")
 
     // Token counting
     implementation("com.knuddels:jtokkit:1.0.0")

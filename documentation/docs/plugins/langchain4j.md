@@ -6,11 +6,10 @@
     [RegulusPrivacyPlugin](privacy.md); the two do not share an audit trail yet (see "Limits"
     below). See [Project status](../status.md).
 
-!!! warning "Requires LangChain4j 1.x — do not combine with `regulus-ai-llm`"
-    This module needs LangChain4j **1.x** (pinned to `1.25.0`), while `regulus-ai-llm` is still
-    on `0.35.0`. Do **not** depend on both in the same application: Gradle and Maven resolve a
-    single LangChain4j version on the classpath, so one side will break. Upgrading
-    `regulus-ai-llm` to 1.x is tracked as a separate issue.
+!!! note "LangChain4j version"
+    This module and `regulus-ai-llm` both use LangChain4j `1.25.0` from the Regulus BOM
+    (beta-line artifacts such as `langchain4j-spring-boot-starter` use `1.25.0-beta35`), so they
+    can share a classpath. The `dev.langchain4j.guardrail` API used here requires 1.x.
 
 ## In one sentence
 
@@ -20,9 +19,8 @@ redaction itself fails.
 
 ## Setup
 
-Add `group.esploro:regulus-ai-langchain4j` to your build. The module pins
-`dev.langchain4j:langchain4j` and `langchain4j-core` to `1.25.0` (the guardrail API arrived in
-`1.1.0`); see the compatibility warning above before adding it alongside `regulus-ai-llm`.
+Add `group.esploro:regulus-ai-langchain4j` to your build. The module shares the BOM-managed
+LangChain4j `1.25.x` version with `regulus-ai-llm` (the guardrail API arrived in `1.1.0`).
 
 ```java
 import dev.langchain4j.service.AiServices;
