@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
@@ -216,7 +217,7 @@ public class ResilientLlmClient implements LlmClient {
             return true;
         }
         if (e.getMessage() != null) {
-            String msg = e.getMessage().toLowerCase();
+            String msg = e.getMessage().toLowerCase(Locale.ROOT);
             // Retry on rate limits, server errors, connection errors
             return msg.contains("rate limit") ||
                    msg.contains("429") ||
