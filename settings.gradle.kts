@@ -17,6 +17,9 @@ include(
     "platform:core:regulus-ai-llm",
     "platform:core:regulus-ai-persistence",
 
+    // Core Libraries — LangChain4j extension surface
+    "platform:core:regulus-ai-langchain4j",
+
     // Core Libraries — ADK extension surface
     "platform:core:regulus-ai-adk-plugins",
     "platform:core:regulus-ai-adk-services",

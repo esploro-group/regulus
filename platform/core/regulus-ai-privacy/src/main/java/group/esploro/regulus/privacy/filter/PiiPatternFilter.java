@@ -38,6 +38,11 @@ public class PiiPatternFilter implements PrivacyFilter {
         return "pii-pattern";
     }
 
+    /** The patterns this filter applies, in order, as an unmodifiable list. */
+    public List<PiiPattern> patterns() {
+        return List.copyOf(patterns);
+    }
+
     @Override
     public RedactionResult redact(String content) {
         if (content == null || content.isBlank()) {

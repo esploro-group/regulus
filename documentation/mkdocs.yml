@@ -119,6 +119,7 @@ nav:
       - Overview: plugins/index.md
       - RegulusPolicyPlugin: plugins/policy.md
       - RegulusPrivacyPlugin: plugins/privacy.md
+      - LangChain4j redaction guardrails: plugins/langchain4j.md
       - RegulusAuditPlugin: plugins/audit.md
       - RegulusKillSwitchPlugin: plugins/kill-switch.md
       - RegulusModelRiskPlugin: plugins/model-risk.md
