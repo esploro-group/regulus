@@ -105,6 +105,29 @@ class NumericArgsPolicyTest {
     }
 
     @Test
+    void numericConditionsDoNotAffectCallsThatFailOtherArgsConditions() {
+        PolicyInput noAmount = PolicyInput.builder().target("tool", "transfer")
+                .arg("currency", "EUR").build();
+
+        assertThat(evaluate(noAmount).isDefaultAllow()).isTrue();
+        assertThat(evaluate(transfer("n/a", "EUR")).isDefaultAllow()).isTrue();
+    }
+
+    @Test
+    void missingArgumentStillFailsClosedWhenTheOtherArgsConditionsMatch() {
+        PolicyInput noAmount = PolicyInput.builder().target("tool", "transfer")
+                .arg("currency", "RUB").build();
+
+        PolicyEvaluation evaluation = evaluate(noAmount);
+
+        assertThat(evaluation.effect()).isEqualTo(Effect.BLOCK);
+        assertThat(evaluation.ruleId()).isEqualTo("block-sanctioned-channel");
+        assertThat(evaluation.code()).isEqualTo(PolicyEvaluator.NUMERIC_CONDITION_INVALID);
+        assertThat(evaluation.reason()).contains("args.amount").contains("no value");
+        assertThat(evaluate(transfer("n/a", "RUB")).code()).isEqualTo(PolicyEvaluator.NUMERIC_CONDITION_INVALID);
+    }
+
+    @Test
     void gteAndLteCombineAsARange() {
         PolicySet set = PolicySets.parse("""
                 apiVersion: regulus.esploro.io/v1

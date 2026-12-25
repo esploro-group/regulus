@@ -197,6 +197,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- A numeric `args` condition no longer blocks a call that the rule's other `args` conditions exclude: a missing or non-numeric `amount` on a `currency: EUR` transfer now gets the default allow from a `currency: RUB` rule instead of `numeric_condition_invalid`, and later rules are evaluated. A call that matches the other conditions still fails closed (#376).
 - `TOKEN` redaction upper-cases the field type with `Locale.ROOT`, so `[TOKEN:EMAIL]` no longer becomes `[TOKEN:EMAİL]` on a Turkish-locale JVM (#369).
 - `ResilientLlmClient` matches retryable error messages against a `Locale.ROOT` lower-cased copy, so `TIMEOUT`, `CONNECTION` and `RATE LIMIT` errors are still retried on a Turkish-locale JVM (#368).
 - `FileEvidenceOutbox.pending()`/`deadLetters()` no longer throw when an entry is delivered or dead-lettered concurrently with the listing; the vanished entry is silently skipped (#313).

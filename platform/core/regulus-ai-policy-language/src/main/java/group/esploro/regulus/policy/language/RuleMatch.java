@@ -100,7 +100,17 @@ public record RuleMatch(
                 && matchesScalar(targetKind, input.targetKind())
                 && matchesScalar(targetId, input.targetId())
                 && matchesClaims(input.claims())
-                && matchesAttributes(input.attributes());
+                && matchesAttributes(input.attributes())
+                && matchesNonNumericArgs(input.args());
+    }
+
+    private boolean matchesNonNumericArgs(Map<String, String> argValues) {
+        for (Map.Entry<String, Condition> entry : args.entrySet()) {
+            if (!(entry.getValue() instanceof NumericCondition) && !matchesArg(entry, argValues)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean matchesClaims(Map<String, Set<String>> claimValues) {
@@ -126,13 +136,17 @@ public record RuleMatch(
 
     private boolean matchesArgs(Map<String, String> argValues) {
         for (Map.Entry<String, Condition> entry : args.entrySet()) {
-            String actual = argValues.get(entry.getKey());
-            Set<String> values = actual == null || actual.isBlank() ? Set.of() : Set.of(actual);
-            if (!entry.getValue().matches(values)) {
+            if (!matchesArg(entry, argValues)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private static boolean matchesArg(Map.Entry<String, Condition> entry, Map<String, String> argValues) {
+        String actual = argValues.get(entry.getKey());
+        Set<String> values = actual == null || actual.isBlank() ? Set.of() : Set.of(actual);
+        return entry.getValue().matches(values);
     }
 
     private static boolean matchesScalar(ValueCondition condition, String value) {
