@@ -1,5 +1,7 @@
 package group.esploro.regulus.adk.plugins;
 
+import java.util.Optional;
+
 /**
  * State backing a {@link RegulusKillSwitchPlugin}. Implementations must be
  * safe to read concurrently and must support a monotonic activation guarantee
@@ -9,6 +11,20 @@ package group.esploro.regulus.adk.plugins;
 public interface KillSwitchStore {
 
     boolean isActive(String scope);
+
+    /**
+     * The state of an active switch: who activated it, why and when. Empty if {@code scope} is
+     * not active.
+     *
+     * <p>The default reports an active scope with unknown details, so a store written before this
+     * method existed still compiles and still answers correctly. Stores that keep the details
+     * override it.
+     */
+    default Optional<KillSwitchStatus> status(String scope) {
+        return isActive(scope)
+                ? Optional.of(new KillSwitchStatus(scope, null, null, null))
+                : Optional.empty();
+    }
 
     /** Activate the switch. One operator can do this unilaterally. */
     void activate(String scope, String operator, String reason);

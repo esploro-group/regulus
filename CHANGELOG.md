@@ -134,6 +134,7 @@ API may change between minor versions.
 - Successful control checks can optionally be recorded as hash-chained `ALLOWED` audit events.
   Disabled by default; enable with `--audit-allows` on `serve` or
   `RegulusPlugins.Builder.auditAllows(true)` (#263).
+- `KillSwitchStore.status(scope)` reports who activated a kill switch, why and when (`KillSwitchStatus`). `InMemoryKillSwitchStore` and `FileKillSwitchStore` fill it in, and the file store now records the activation time in its state file; files saved before this still open and report an unknown time (#87).
 
 ### Changed
 

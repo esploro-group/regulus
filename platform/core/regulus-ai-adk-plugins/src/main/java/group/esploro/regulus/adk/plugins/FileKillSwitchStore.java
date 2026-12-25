@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,8 +15,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.TreeMap;
 
 /**
@@ -46,15 +50,19 @@ public final class FileKillSwitchStore implements KillSwitchStore {
     private static final ObjectMapper JSON = new ObjectMapper()
             .enable(SerializationFeature.INDENT_OUTPUT)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            .setSerializationInclusion(JsonInclude.Include.NON_NULL)
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private final Path file;
     private final Object lock = new Object();
+    private final Clock clock;
     private volatile Map<String, ScopeState> states;
 
-    private FileKillSwitchStore(Path file, Map<String, ScopeState> states) {
+    private FileKillSwitchStore(Path file, Map<String, ScopeState> states, Clock clock) {
         this.file = file;
         this.states = states;
+        this.clock = clock;
     }
 
     /**
@@ -65,7 +73,13 @@ public final class FileKillSwitchStore implements KillSwitchStore {
      * @throws UncheckedIOException if the file cannot be read, parsed or created
      */
     public static FileKillSwitchStore open(Path file) {
+        return open(file, Clock.systemUTC());
+    }
+
+    /** As {@link #open(Path)}, taking activation times from {@code clock} (for tests). */
+    static FileKillSwitchStore open(Path file, Clock clock) {
         Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(clock, "clock");
         Path abs = file.toAbsolutePath();
         Map<String, ScopeState> loaded = new TreeMap<>();
         if (Files.exists(abs)) {
@@ -87,7 +101,7 @@ public final class FileKillSwitchStore implements KillSwitchStore {
                 if (s != null && s.active()) loaded.put(scope, s);
             });
         }
-        FileKillSwitchStore store = new FileKillSwitchStore(abs, loaded);
+        FileKillSwitchStore store = new FileKillSwitchStore(abs, loaded, clock);
         if (!Files.exists(abs)) {
             try {
                 Path parent = abs.getParent();
@@ -111,6 +125,13 @@ public final class FileKillSwitchStore implements KillSwitchStore {
         return s != null && s.active();
     }
 
+    @Override
+    public Optional<KillSwitchStatus> status(String scope) {
+        ScopeState s = states.get(scope);
+        if (s == null || !s.active()) return Optional.empty();
+        return Optional.of(new KillSwitchStatus(scope, s.activatedBy(), s.activationReason(), s.activatedAt()));
+    }
+
     /** Whether a deactivation request for {@code scope} is waiting for a second operator. */
     public boolean isDeactivationPending(String scope) {
         ScopeState s = states.get(scope);
@@ -121,7 +142,7 @@ public final class FileKillSwitchStore implements KillSwitchStore {
     public void activate(String scope, String operator, String reason) {
         synchronized (lock) {
             Map<String, ScopeState> next = new TreeMap<>(states);
-            next.put(scope, new ScopeState(true, operator, reason, null, null));
+            next.put(scope, new ScopeState(true, operator, reason, Instant.now(clock), null, null));
             // Activation takes effect even if the write fails: stopping the agent matters more.
             states = next;
             persist(next);
@@ -135,7 +156,7 @@ public final class FileKillSwitchStore implements KillSwitchStore {
             if (current == null || !current.active()) return true;
             Map<String, ScopeState> next = new TreeMap<>(states);
             next.put(scope, new ScopeState(true, current.activatedBy(), current.activationReason(),
-                    operator, reason));
+                    current.activatedAt(), operator, reason));
             persist(next);
             states = next;
             return false;
@@ -196,6 +217,6 @@ public final class FileKillSwitchStore implements KillSwitchStore {
     /** On-disk layout: {@code {"version":1,"scopes":{"<scope>":{...}}}}. */
     record StateFile(int version, Map<String, ScopeState> scopes) {}
 
-    record ScopeState(boolean active, String activatedBy, String activationReason,
+    record ScopeState(boolean active, String activatedBy, String activationReason, Instant activatedAt,
                       String pendingDeactivateBy, String pendingDeactivateReason) {}
 }
