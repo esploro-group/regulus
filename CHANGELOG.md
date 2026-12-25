@@ -197,6 +197,8 @@ API may change between minor versions.
 
 ### Fixed
 
+- `InMemoryModelRegistry` lower-cases the name with `Locale.ROOT` when generating a model ID, so `CREDIT RISK` no longer becomes `cred-t-r-sk-...` on a Turkish-locale JVM (#370).
+
 - `TOKEN` redaction upper-cases the field type with `Locale.ROOT`, so `[TOKEN:EMAIL]` no longer becomes `[TOKEN:EMAİL]` on a Turkish-locale JVM (#369).
 - `ResilientLlmClient` matches retryable error messages against a `Locale.ROOT` lower-cased copy, so `TIMEOUT`, `CONNECTION` and `RATE LIMIT` errors are still retried on a Turkish-locale JVM (#368).
 - `FileEvidenceOutbox.pending()`/`deadLetters()` no longer throw when an entry is delivered or dead-lettered concurrently with the listing; the vanished entry is silently skipped (#313).
