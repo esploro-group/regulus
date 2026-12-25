@@ -246,7 +246,18 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
         if (body == null || body.operator() == null || body.operator().isBlank()) {
             throw new BadRequest("operator is required");
         }
-        switch (parts[1]) {
+        try {
+            killSwitchAction(ex, scope, parts[1], body);
+        } catch (RegulusControlPlane.KillSwitchNotAuthorised e) {
+            log.warn("Kill switch change refused: scope={} operator={} action={}",
+                    scope, body.operator(), parts[1]);
+            send(ex, 403, new KillSwitchRejection("forbidden", e.getMessage(), AuditRef.of(e.audit())));
+        }
+    }
+
+    private void killSwitchAction(HttpExchange ex, String scope, String action, KillSwitchRequest body)
+            throws IOException {
+        switch (action) {
             case "activate" -> {
                 RegulusControlPlane.KillSwitchChange c =
                         plane.activateKillSwitch(scope, body.operator(), body.reason(), KILL_SWITCH_CALLER);
@@ -273,7 +284,7 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
                 log.warn("Kill switch deactivated: scope={} confirmed by {}", scope, body.operator());
                 send(ex, 200, killSwitchResponse(c, false));
             }
-            default -> send(ex, 404, new ErrorResponse("not_found", "Unknown kill-switch action " + parts[1]));
+            default -> send(ex, 404, new ErrorResponse("not_found", "Unknown kill-switch action " + action));
         }
     }
 

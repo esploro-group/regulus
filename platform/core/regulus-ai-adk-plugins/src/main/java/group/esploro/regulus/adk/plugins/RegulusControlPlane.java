@@ -174,6 +174,23 @@ public final class RegulusControlPlane {
     }
 
     /**
+     * A kill-switch change by an operator the {@link RegulusPlugins#killSwitchOperators() operator
+     * hook} refused. Nothing was changed. The refusal is already on the audit chain as
+     * {@code KILL_SWITCH_UNAUTHORISED}. The message never names the operator.
+     */
+    public static final class KillSwitchNotAuthorised extends RuntimeException {
+        private final transient SealedAuditEvent audit;
+
+        KillSwitchNotAuthorised(SealedAuditEvent audit) {
+            super("The operator is not authorised to change this kill switch");
+            this.audit = audit;
+        }
+
+        /** The sealed {@code KILL_SWITCH_UNAUTHORISED} event. */
+        public SealedAuditEvent audit() { return audit; }
+    }
+
+    /**
      * Activates the kill switch for {@code scope} and records {@code KILL_SWITCH_ACTIVATED}.
      *
      * @param caller how the caller was authenticated, for example {@code shared_bearer_token};
@@ -182,6 +199,7 @@ public final class RegulusControlPlane {
      */
     public KillSwitchChange activateKillSwitch(String scope, String operator, String reason, String caller) {
         KillSwitchStore store = requireKillSwitchStore();
+        requireAuthorised("activate", scope, operator, reason, caller);
         store.activate(scope, operator, reason);
         SealedAuditEvent event = recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_ACTIVATED, "activate",
                 AuditEvent.Outcome.SUCCESS, scope, operator, reason, caller, reason);
@@ -199,6 +217,7 @@ public final class RegulusControlPlane {
     public KillSwitchChange requestKillSwitchDeactivation(String scope, String operator, String reason,
                                                           String caller) {
         KillSwitchStore store = requireKillSwitchStore();
+        requireAuthorised("deactivate", scope, operator, reason, caller);
         boolean applied = store.requestDeactivate(scope, operator, reason);
         SealedAuditEvent event = applied
                 ? recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_DEACTIVATED, "deactivate",
@@ -219,6 +238,7 @@ public final class RegulusControlPlane {
      */
     public KillSwitchChange confirmKillSwitchDeactivation(String scope, String operator, String caller) {
         KillSwitchStore store = requireKillSwitchStore();
+        requireAuthorised("confirm", scope, operator, null, caller);
         try {
             store.confirmDeactivate(scope, operator);
         } catch (IllegalStateException e) {
@@ -229,6 +249,14 @@ public final class RegulusControlPlane {
         SealedAuditEvent event = recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_DEACTIVATED, "confirm",
                 AuditEvent.Outcome.SUCCESS, scope, operator, null, caller, null);
         return new KillSwitchChange(scope, store.isActive(scope), false, event);
+    }
+
+    private void requireAuthorised(String action, String scope, String operator, String reason,
+                                   String caller) {
+        if (plugins.killSwitchOperators().test(operator, scope)) return;
+        SealedAuditEvent event = recordKillSwitch(AuditEvent.EventType.KILL_SWITCH_UNAUTHORISED, action,
+                AuditEvent.Outcome.BLOCKED, scope, operator, reason, caller, "Operator not authorised");
+        throw new KillSwitchNotAuthorised(event);
     }
 
     private KillSwitchStore requireKillSwitchStore() {

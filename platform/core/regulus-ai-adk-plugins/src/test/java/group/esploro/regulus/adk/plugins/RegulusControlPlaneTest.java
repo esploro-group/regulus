@@ -286,4 +286,72 @@ class RegulusControlPlaneTest {
                 .hasMessageContaining("not configured");
         assertThat(chain).isEmpty();
     }
+
+    @Test
+    void anOperatorTheHookRefusesChangesNothingAndIsSealedOnTheChain() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR)
+                .killSwitchOperators((operator, scope) -> operator.equals("alice")));
+
+        assertThatThrownBy(() -> p.activateKillSwitch("app:py-app", "mallory", "just testing", null))
+                .isInstanceOf(RegulusControlPlane.KillSwitchNotAuthorised.class)
+                .hasMessageNotContaining("mallory")
+                .satisfies(e -> {
+                    SealedAuditEvent refusal = ((RegulusControlPlane.KillSwitchNotAuthorised) e).audit();
+                    assertThat(refusal.event().type()).isEqualTo(AuditEvent.EventType.KILL_SWITCH_UNAUTHORISED);
+                    assertThat(refusal.event().outcome()).isEqualTo(AuditEvent.Outcome.BLOCKED);
+                    assertThat(refusal.event().details())
+                            .containsEntry("scope", "app:py-app").containsEntry("operator", "mallory");
+                    assertThat(chain).contains(refusal);
+                });
+
+        assertThat(p.killSwitchStore().isActive("app:py-app")).isFalse();
+    }
+
+    @Test
+    void aRefusedDeactivationRequestLeavesTheSwitchOnAndNothingPending() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR)
+                .killSwitchOperators((operator, scope) -> !operator.equals("mallory")));
+        p.activateKillSwitch("app:py-app", "alice", "incident", null);
+
+        assertThatThrownBy(() -> p.requestKillSwitchDeactivation("app:py-app", "mallory", "nothing to see", null))
+                .isInstanceOf(RegulusControlPlane.KillSwitchNotAuthorised.class);
+
+        assertThat(p.killSwitchStore().isActive("app:py-app")).isTrue();
+        // nothing is pending, so even an allowed second operator has nothing to confirm
+        assertThatThrownBy(() -> p.confirmKillSwitchDeactivation("app:py-app", "bob", null))
+                .isInstanceOf(KillSwitchConfirmRejected.class);
+    }
+
+    @Test
+    void aRefusedConfirmationLeavesTheDeactivationPending() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR)
+                .killSwitchOperators((operator, scope) -> !operator.equals("mallory")));
+        p.activateKillSwitch("app:py-app", "alice", "incident", null);
+        p.requestKillSwitchDeactivation("app:py-app", "alice", "fixed", null);
+
+        assertThatThrownBy(() -> p.confirmKillSwitchDeactivation("app:py-app", "mallory", null))
+                .isInstanceOf(RegulusControlPlane.KillSwitchNotAuthorised.class);
+        assertThat(p.killSwitchStore().isActive("app:py-app")).isTrue();
+
+        assertThat(p.confirmKillSwitchDeactivation("app:py-app", "bob", null).active()).isFalse();
+        assertThat(chain.stream().filter(e -> e.event().type() == AuditEvent.EventType.KILL_SWITCH_UNAUTHORISED))
+                .hasSize(1);
+    }
+
+    @Test
+    void theHookSeesTheScopeSoAnOperatorCanBeLimitedToSome() {
+        RegulusControlPlane p = plane(RegulusPlugins.builder(UK_GDPR)
+                .killSwitchOperators((operator, scope) -> scope.startsWith("app:")));
+
+        assertThat(p.activateKillSwitch("app:py-app", "alice", "incident", null).active()).isTrue();
+        assertThatThrownBy(() -> p.activateKillSwitch("team:finance", "alice", "incident", null))
+                .isInstanceOf(RegulusControlPlane.KillSwitchNotAuthorised.class);
+        assertThat(p.killSwitchStore().isActive("team:finance")).isFalse();
+    }
+
+    @Test
+    void theOperatorHookCannotBeNull() {
+        assertThatThrownBy(() -> RegulusPlugins.builder(UK_GDPR).killSwitchOperators(null))
+                .isInstanceOf(NullPointerException.class);
+    }
 }

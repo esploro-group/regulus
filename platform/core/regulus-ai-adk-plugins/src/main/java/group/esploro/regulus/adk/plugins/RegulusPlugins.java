@@ -7,6 +7,7 @@ import group.esploro.regulus.compliance.ComplianceProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
 
 /**
  * The Regulus plugins for one ADK {@code Runner}, in the order they must run.
@@ -65,6 +66,7 @@ public final class RegulusPlugins {
     private final RegulusModelRiskPlugin modelRisk;
     private final RegulusPrivacyPlugin privacy;
     private final boolean auditAllows;
+    private final BiPredicate<String, String> killSwitchOperators;
     private final List<Plugin> extra;
 
     private RegulusPlugins(Builder b) {
@@ -81,6 +83,7 @@ public final class RegulusPlugins {
         this.modelRisk = b.modelRisk;
         this.privacy = b.privacy;
         this.auditAllows = b.auditAllows;
+        this.killSwitchOperators = b.killSwitchOperators;
         this.extra = List.copyOf(b.extra);
     }
 
@@ -123,6 +126,12 @@ public final class RegulusPlugins {
     public RegulusPrivacyPlugin privacy() { return privacy; }
     public boolean auditAllows() { return auditAllows; }
 
+    /**
+     * Decides whether an operator may change a kill switch scope, as {@code (operator, scope)}.
+     * Allows everyone unless {@link Builder#killSwitchOperators} set something stricter.
+     */
+    public BiPredicate<String, String> killSwitchOperators() { return killSwitchOperators; }
+
     /** The default PII patterns: those the Spring Boot starter has always enabled. */
     public static RegulusPrivacyPlugin defaultPrivacy() {
         return RegulusPrivacyPlugin.withPatterns(
@@ -147,6 +156,7 @@ public final class RegulusPlugins {
         private RegulusModelRiskPlugin modelRisk = RegulusModelRiskPlugin.tier(RegulusModelRiskPlugin.Tier.STANDARD);
         private RegulusPrivacyPlugin privacy = defaultPrivacy();
         private boolean auditAllows;
+        private BiPredicate<String, String> killSwitchOperators = (operator, scope) -> true;
         private String policyDigest;
         private final List<Plugin> extra = new ArrayList<>();
 
@@ -160,6 +170,17 @@ public final class RegulusPlugins {
         /** Shortcut for an audit plugin on this profile writing to {@code sink}. */
         public Builder auditSink(AuditSink sink) { this.auditSink = sink; return this; }
         public Builder killSwitch(RegulusKillSwitchPlugin p) { this.killSwitch = p; return this; }
+
+        /**
+         * Sets who may change the kill switch. The hook gets {@code (operator, scope)} and returns
+         * whether that operator may activate, request the lifting of, or confirm the lifting of
+         * that scope. The default allows every operator. A refused change is not applied and is
+         * recorded as {@code KILL_SWITCH_UNAUTHORISED}.
+         */
+        public Builder killSwitchOperators(BiPredicate<String, String> allowed) {
+            this.killSwitchOperators = Objects.requireNonNull(allowed, "allowed");
+            return this;
+        }
         public Builder identityExpiry(RegulusIdentityExpiryGuard p) { this.identityExpiry = p; return this; }
         public Builder residency(RegulusDataResidencyPlugin p) { this.residency = p; return this; }
         public Builder policy(RegulusPolicyPlugin p) { this.policy = p; return this; }

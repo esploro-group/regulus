@@ -479,4 +479,62 @@ class ControlPlaneHttpServerTest {
     static Map<String, Object> json(HttpResponse<String> r) throws Exception {
         return ControlPlaneHttpServer.JSON.readValue(r.body(), new TypeReference<>() {});
     }
+
+
+    /** Restarts the server with a hook that decides which operators may change the kill switch. */
+    private void restartWithOperators(java.util.function.BiPredicate<String, String> allowed) throws Exception {
+        server.close();
+        RegulusPlugins plugins = RegulusPlugins.builder(ComplianceProfiles.byId("uk-gdpr"))
+                .auditSink(audit::add)
+                .killSwitchOperators(allowed)
+                .build();
+        server = ControlPlaneHttpServer.of(plugins, 0, TOKEN);
+        server.start();
+        audit.clear();
+    }
+
+    @Test
+    void anOperatorTheHookRefusesGetsA403WithoutBeingNamedAndNothingChanges() throws Exception {
+        restartWithOperators((operator, scope) -> !operator.equals("mallory-9f3"));
+
+        HttpResponse<String> refused = send("POST", "/v1/kill-switch/tenant:acme/activate",
+                Map.of("operator", "mallory-9f3", "reason", "incident 42"), TOKEN);
+
+        assertThat(refused.statusCode()).isEqualTo(403);
+        Map<String, Object> body = json(refused);
+        assertThat(body).containsEntry("error", "forbidden").containsKey("message").containsKey("audit");
+        assertThat(refused.body()).as("the response does not echo the operator").doesNotContain("mallory-9f3");
+
+        assertThat(audit).extracting(e -> e.get("type")).containsExactly("KILL_SWITCH_UNAUTHORISED");
+        assertThat(audit).extracting(e -> e.get("outcome")).containsExactly("BLOCKED");
+        assertThat(details(0)).containsEntry("scope", "tenant:acme").containsEntry("operator", "mallory-9f3")
+                .containsEntry("caller", "shared_bearer_token");
+        Map<?, ?> ref = (Map<?, ?>) body.get("audit");
+        assertThat(ref.get("event_hash")).isEqualTo(audit.get(0).get("event_hash"));
+
+        assertThat(json(sendRaw("GET", "/v1/kill-switch/tenant:acme", null, TOKEN)))
+                .containsEntry("active", false);
+        assertThat(send("POST", "/v1/kill-switch/tenant:acme/activate",
+                Map.of("operator", "alice", "reason", "incident 42"), TOKEN).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void aRefusedDeactivationOrConfirmationIsAlsoA403AndTheSwitchStaysOn() throws Exception {
+        restartWithOperators((operator, scope) -> !operator.equals("mallory"));
+        assertThat(send("POST", "/v1/kill-switch/tenant:acme/activate",
+                Map.of("operator", "alice", "reason", "incident 42"), TOKEN).statusCode()).isEqualTo(200);
+
+        assertThat(send("POST", "/v1/kill-switch/tenant:acme/deactivate",
+                Map.of("operator", "mallory", "reason", "fixed"), TOKEN).statusCode()).isEqualTo(403);
+        assertThat(send("POST", "/v1/kill-switch/tenant:acme/deactivate",
+                Map.of("operator", "alice", "reason", "fixed"), TOKEN).statusCode()).isEqualTo(200);
+        assertThat(send("POST", "/v1/kill-switch/tenant:acme/confirm",
+                Map.of("operator", "mallory"), TOKEN).statusCode()).isEqualTo(403);
+
+        assertThat(json(sendRaw("GET", "/v1/kill-switch/tenant:acme", null, TOKEN)))
+                .containsEntry("active", true);
+        assertThat(audit).extracting(e -> e.get("type")).containsExactly(
+                "KILL_SWITCH_ACTIVATED", "KILL_SWITCH_UNAUTHORISED",
+                "KILL_SWITCH_DEACTIVATE_REQUESTED", "KILL_SWITCH_UNAUTHORISED");
+    }
 }

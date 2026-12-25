@@ -141,6 +141,13 @@ Every change is sealed onto the audit chain, and the response's `audit` field
 is its `AuditRef`, as for `/v1/check`. A refused confirmation returns `409`
 with `error`, `message` and `audit`, because the refusal is recorded too.
 
+By default every operator may change every scope. In Java, `RegulusPlugins.Builder.killSwitchOperators`
+takes an `(operator, scope) -> boolean` hook. When it says no for an activate, a deactivate or a
+confirm, nothing changes and the server returns `403` with `error` (`forbidden`), a generic `message`
+and `audit`. The response never repeats the operator; the audit event's `details` records it. In
+Java the same refusal is a `RegulusControlPlane.KillSwitchNotAuthorised`. The `regulus-server`
+command line does not set a hook, so it allows every operator.
+
 | Action | Event `type` | `outcome` |
 |---|---|---|
 | activate | `KILL_SWITCH_ACTIVATED` | `SUCCESS` |
@@ -148,6 +155,7 @@ with `error`, `message` and `audit`, because the refusal is recorded too.
 | deactivate that a single-control store applies at once | `KILL_SWITCH_DEACTIVATED` | `SUCCESS` |
 | confirm | `KILL_SWITCH_DEACTIVATED` | `SUCCESS` |
 | confirm refused (the requester, or nothing pending) | `KILL_SWITCH_CONFIRM_REJECTED` | `BLOCKED` |
+| any of the above refused by the operator hook | `KILL_SWITCH_UNAUTHORISED` | `BLOCKED` |
 
 The event's `operation` is `kill_switch.activate`, `kill_switch.deactivate`
 or `kill_switch.confirm`, and its `resource` is the scope. `details` holds

@@ -135,7 +135,12 @@ paths:
                 $ref: "#/components/schemas/KillSwitchState"
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "403":
+          description: The server has no token, or the operator hook refused this operator for this scope. A refused operator is on the audit chain as `KILL_SWITCH_UNAUTHORISED`, and the response never repeats the operator.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchForbidden"
   /v1/kill-switch/{scope}/deactivate:
     parameters:
       - $ref: "#/components/parameters/Scope"
@@ -152,7 +157,12 @@ paths:
                 $ref: "#/components/schemas/KillSwitchState"
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "403":
+          description: The server has no token, or the operator hook refused this operator for this scope. A refused operator is on the audit chain as `KILL_SWITCH_UNAUTHORISED`, and the response never repeats the operator.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchForbidden"
   /v1/kill-switch/{scope}/confirm:
     parameters:
       - $ref: "#/components/parameters/Scope"
@@ -169,7 +179,12 @@ paths:
                 $ref: "#/components/schemas/KillSwitchState"
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "403":
+          description: The server has no token, or the operator hook refused this operator for this scope. A refused operator is on the audit chain as `KILL_SWITCH_UNAUTHORISED`, and the response never repeats the operator.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KillSwitchForbidden"
         "409":
           description: Refused (the requester tried to confirm, or nothing is pending). The refusal is on the audit chain.
           content:
@@ -347,3 +362,12 @@ components:
         audit:
           $ref: "#/components/schemas/AuditRef"
           description: The sealed `KILL_SWITCH_CONFIRM_REJECTED` event.
+    KillSwitchForbidden:
+      type: object
+      required: [error, message]
+      properties:
+        error: { type: string, description: "`forbidden`" }
+        message: { type: string }
+        audit:
+          $ref: "#/components/schemas/AuditRef"
+          description: The sealed `KILL_SWITCH_UNAUTHORISED` event. Present when the operator hook refused the operator; absent when the server has no token.
