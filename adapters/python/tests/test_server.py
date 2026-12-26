@@ -86,7 +86,7 @@ async def test_pydantic_ai_agent_run_end_to_end(client):
     calls: list[str] = []
     cap = RegulusCapability(client, dict(OK_STATE))
     agent = Agent(
-        TestModel(call_tools=["lookup_account"]),
+        TestModel(call_tools=["lookup_account"], model_name="gemini-2.5-flash"),
         name="assistant",
         capabilities=[cap],
     )
