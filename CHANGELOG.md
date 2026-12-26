@@ -138,6 +138,7 @@ API may change between minor versions.
   `RegulusPlugins.Builder.auditAllows(true)` (#263).
 - `KillSwitchStore.status(scope)` reports who activated a kill switch, why and when (`KillSwitchStatus`). `InMemoryKillSwitchStore` and `FileKillSwitchStore` fill it in, and the file store now records the activation time in its state file; files saved before this still open and report an unknown time (#87).
 - Kill-switch operator authorisation: `RegulusPlugins.Builder.killSwitchOperators((operator, scope) -> boolean)` decides who may activate, request the lifting of, or confirm the lifting of a scope (the default allows everyone). A refused change is not applied and is sealed on the audit chain as the new `KILL_SWITCH_UNAUTHORISED` event (outcome `BLOCKED`). In Java it throws `RegulusControlPlane.KillSwitchNotAuthorised`; `/v1/kill-switch/...` answers `403` with the event's `audit` reference and never repeats the operator (#87).
+- The audit chain's canonical form and hash are written down in `reference/audit-chain.md`: field order, string, number and timestamp encoding, and the four ways today's bytes differ from RFC 8785. Test vectors (`audit-chain/vectors.json`) are checked by `AuditChainVectorsTest` (#261).
 
 ### Changed
 
