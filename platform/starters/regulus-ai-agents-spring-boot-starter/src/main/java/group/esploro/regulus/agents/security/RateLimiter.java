@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 
 /**
  * Simple token bucket rate limiter.
@@ -20,11 +21,20 @@ public class RateLimiter {
 
     private final int requestsPerSecond;
     private final int burstCapacity;
+    private final LongSupplier clock;
     private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
     private final Duration cleanupInterval = Duration.ofMinutes(5);
     private volatile Instant lastCleanup = Instant.now();
 
     public RateLimiter(int requestsPerSecond, int burstCapacity) {
+        this(requestsPerSecond, burstCapacity, System::currentTimeMillis);
+    }
+
+    /**
+     * Creates a rate limiter that reads the time, in milliseconds, from the given clock.
+     * Lets tests check the refill maths without sleeping.
+     */
+    RateLimiter(int requestsPerSecond, int burstCapacity, LongSupplier clock) {
         if (requestsPerSecond <= 0) {
             throw new IllegalArgumentException("requestsPerSecond must be > 0, got " + requestsPerSecond);
         }
@@ -33,6 +43,7 @@ public class RateLimiter {
         }
         this.requestsPerSecond = requestsPerSecond;
         this.burstCapacity = burstCapacity;
+        this.clock = clock;
         log.info("Rate limiter initialized (rate={}/s, burst={})", requestsPerSecond, burstCapacity);
     }
 
@@ -46,7 +57,7 @@ public class RateLimiter {
         cleanupIfNeeded();
 
         TokenBucket bucket = buckets.computeIfAbsent(clientId,
-            k -> new TokenBucket(requestsPerSecond, burstCapacity));
+            k -> new TokenBucket(requestsPerSecond, burstCapacity, clock));
 
         boolean allowed = bucket.tryConsume();
 
@@ -97,13 +108,15 @@ public class RateLimiter {
         private final int capacity;
         private final AtomicInteger tokens;
         private final AtomicLong lastRefillTime;
+        private final LongSupplier clock;
         private volatile Instant lastAccess = Instant.now();
 
-        TokenBucket(int refillRate, int capacity) {
+        TokenBucket(int refillRate, int capacity, LongSupplier clock) {
             this.refillRate = refillRate;
             this.capacity = capacity;
+            this.clock = clock;
             this.tokens = new AtomicInteger(capacity);
-            this.lastRefillTime = new AtomicLong(System.currentTimeMillis());
+            this.lastRefillTime = new AtomicLong(clock.getAsLong());
         }
 
         boolean tryConsume() {
@@ -138,16 +151,22 @@ public class RateLimiter {
         }
 
         private void refill() {
-            long now = System.currentTimeMillis();
+            long now = clock.getAsLong();
             long lastRefill = lastRefillTime.get();
             long elapsed = now - lastRefill;
 
             if (elapsed > 0) {
-                int tokensToAdd = (int) (elapsed * refillRate / 1000);
+                long tokensToAdd = elapsed * refillRate / 1000;
                 if (tokensToAdd > 0) {
-                    if (lastRefillTime.compareAndSet(lastRefill, now)) {
-                        int current = tokens.get();
-                        int newValue = Math.min(capacity, current + tokensToAdd);
+                    int current = tokens.get();
+                    // Keep the time a partial token has earned: advance the clock only by
+                    // the time the added tokens cover. A full bucket jumps to now, so idle
+                    // time does not build up beyond capacity.
+                    long refilledUntil = current + tokensToAdd >= capacity
+                            ? now
+                            : lastRefill + tokensToAdd * 1000L / refillRate;
+                    if (lastRefillTime.compareAndSet(lastRefill, refilledUntil)) {
+                        int newValue = (int) Math.min(capacity, current + tokensToAdd);
                         tokens.compareAndSet(current, newValue);
                     }
                 }
