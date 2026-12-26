@@ -171,6 +171,7 @@ nav:
           - Generic webhook: governance/grc/webhook.md
       - Evidence schema: governance/evidence-schema.md
       - Program operating model: governance/program-operating-model.md
+      - Registering an autoxgb model: governance/registering-autoxgb-model.md
   - Operations:
       - Observability: operations/observability.md
       - Release and deploy: operations/release-and-deploy.md

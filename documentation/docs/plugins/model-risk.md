@@ -148,5 +148,6 @@ regllm report and is omitted from `check.metrics()`.
 ## Citations
 
 See [Concepts → Risk tiers](../concepts/risk-tiers.md),
+[Registering an autoxgb model](../governance/registering-autoxgb-model.md),
 [EU AI Act](../compliance/eu/eu-ai-act.md),
 [PRA SS1/23](../compliance/uk/pra-ss1-23.md).
