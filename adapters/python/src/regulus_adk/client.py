@@ -99,6 +99,14 @@ class RegulusUnavailableError(RuntimeError):
     """The control plane could not record an audit event. Raised so the run stops."""
 
 
+class RegulusRefusedError(RuntimeError):
+    """The control plane refused or halted a call where no safe return value exists."""
+
+    def __init__(self, decision: "Decision") -> None:
+        self.decision = decision
+        super().__init__(decision.refusal_message())
+
+
 @dataclass(frozen=True)
 class Decision:
     """The answer to ``POST /v1/check``."""

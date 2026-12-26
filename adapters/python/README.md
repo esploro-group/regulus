@@ -104,14 +104,56 @@ The session-state keys are the same as the Java `RegulusState` keys:
 
 ## Use the client without ADK
 
-`RegulusClient` needs only `httpx`; Google ADK is an optional extra for the plugin.
+`RegulusClient` needs only `httpx`; Google ADK and Pydantic AI are optional extras.
 An app on another framework (or none) can install just the client and call the same
 control plane:
 
 ```bash
-pip install -e adapters/python        # client only
-pip install -e 'adapters/python[adk]' # client + RegulusPlugin for Google ADK
+pip install -e adapters/python              # client only
+pip install -e 'adapters/python[adk]'       # client + RegulusPlugin for Google ADK
+pip install -e 'adapters/python[pydantic-ai]' # client + RegulusCapability for Pydantic AI
 ```
+
+## Pydantic AI
+
+`RegulusCapability` brings the same `regulus-server` controls (kill switch, identity expiry,
+policy checks, PII redaction, and the hash-chained audit trail) to a
+[Pydantic AI](https://github.com/pydantic/pydantic-ai) `Agent` (`pydantic-ai-slim>=2.84,<3`).
+
+```python
+from pydantic_ai import Agent, DeferredToolRequests
+from regulus_adk import RegulusCapability, RegulusClient, state
+
+client = RegulusClient()
+capability = RegulusCapability(
+    client,
+    {
+        state.PURPOSE_CODE: "account-servicing",
+        state.REGION: "europe-west2",
+        state.TENANT_ID: "acme",
+    },
+    # Optional per-run context derived from RunContext.deps:
+    # context_from=lambda ctx: {state.SUBJECT_ID: ctx.deps.subject_id},
+)
+
+agent = Agent(
+    "openai:gpt-4o",
+    name="assistant",
+    output_type=[str, DeferredToolRequests],  # needed if policy can return require_confirmation
+    capabilities=[capability],
+)
+```
+
+| Pydantic AI hook | Regulus controls (run by the server) |
+|---|---|
+| `before_run` | checks phase `run`; on refusal or halt, raises `RegulusRefusedError` |
+| `before_model_request` | checks phase `model` over `UserPromptPart`, `SystemPromptPart`, and `TextPart` texts; replaces with redacted text, raises `SkipModelRequest` on block, or `RegulusRefusedError` on halt |
+| `after_model_request` | records `model.call`, then checks phase `model_output` over response `TextPart`s and returns redacted text or a refusal-only response |
+| `get_wrapper_toolset` | checks phase `tool` before executing each tool; maps `require_confirmation` to `ApprovalRequired`, raises `RegulusRefusedError` on halt, returns `decision.as_tool_result()` on block, and records `tool.call` (argument names only) after allowed calls |
+| `on_run_error`, `on_model_request_error`, `on_tool_execute_error` | record `run.error`, `model.error`, and `tool.error`, then re-raise |
+
+`from regulus_adk import RegulusCapability` without the `pydantic-ai` extra raises an
+`ImportError` naming `regulus-adk[pydantic-ai]`.
 
 ```python
 from regulus_adk import RegulusClient
