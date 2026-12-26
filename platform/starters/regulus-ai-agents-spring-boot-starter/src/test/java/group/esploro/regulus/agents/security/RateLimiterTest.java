@@ -5,7 +5,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -86,6 +88,38 @@ class RateLimiterTest {
 
         // 3 tokens per second over the 9.9 s after the burst: 29 requests, not about 17
         assertThat(allowed).isEqualTo(29);
+    }
+
+    @Test
+    void consumptionDuringRefillKeepsTheEarnedTokens() {
+        AtomicLong now = new AtomicLong(0);
+        AtomicReference<Runnable> duringRefill = new AtomicReference<>();
+        RateLimiter limiter = new RateLimiter(10, 5, () -> {
+            Runnable other = duringRefill.getAndSet(null);
+            if (other != null) {
+                other.run();
+            }
+            return now.get();
+        });
+        for (int i = 0; i < 3; i++) {
+            assertThat(limiter.allowRequest("client-a")).isTrue();
+        }
+
+        // Another call, still at 0 ms, takes a token after the outer call has read the
+        // balance. The outer call then sees 200 ms, which has earned 2 tokens.
+        AtomicBoolean otherAllowed = new AtomicBoolean();
+        duringRefill.set(() -> {
+            otherAllowed.set(limiter.allowRequest("client-a"));
+            now.set(200);
+        });
+
+        assertThat(limiter.allowRequest("client-a")).isTrue();
+        assertThat(otherAllowed).isTrue();
+        // 2 left after the burst + 2 earned - 2 consumed
+        assertThat(limiter.getRemainingTokens("client-a")).isEqualTo(2);
+
+        now.set(300);   // the clock advanced by exactly the 2 earned tokens, so one more is due
+        assertThat(limiter.getRemainingTokens("client-a")).isEqualTo(3);
     }
 
     @Test
