@@ -7,6 +7,7 @@ API may change between minor versions.
 ## [Unreleased]
 
 ### Added
+- EU AI Act and DORA control bindings are pinned to lexcore provision hashes; CI fails when the cited text changes (#221).
 - `GatewayRegionResolver` in `regulus-ai-policy` reads a LiteLLM-compatible gateway's `/model/info` and works out which regions each model name can be routed to. A model passes only if every deployment behind it is in an allowed region. It is not yet consulted by any residency check; that wiring comes next (part of #265).
 - Add request correlation IDs to the ADK Spring Boot starter. Validate inbound
   `X-Request-Id` and `traceparent` headers, generate a UUID when needed, return

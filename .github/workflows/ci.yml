@@ -189,3 +189,19 @@ jobs:
         run: mkdocs build --strict
       - name: Check relative Markdown links outside documentation/docs
         run: python scripts/check_relative_links.py
+
+  lexcore-pins:
+    # Fail when the EU AI Act / DORA wording cited by a control binding changes.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install lexcore at a pinned commit
+        run: pip install "lexcore @ git+https://github.com/esploro-group/lexcore@f9071d69e2e25971211cfac9c91963834aef4d4c"
+
+      - name: Check provision pins
+        run: python scripts/check_lexcore_pins.py

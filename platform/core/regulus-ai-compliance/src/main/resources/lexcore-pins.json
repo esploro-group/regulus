@@ -1,0 +1,1253 @@
+{
+  "lexcore_commit": "f9071d69e2e25971211cfac9c91963834aef4d4c",
+  "bindings": [
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "model-risk-tier",
+      "clause": "Art. 9",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art9(1)",
+          "sha256": "16ca6720bcfee73b79290ce2fc195ceb809d568bb08132c4bf6e21257bd547d4"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(10)",
+          "sha256": "224cc1c807df78fbbc374b7e4029228264a620ac795a3bccbf0b40153ca618cf"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(2)",
+          "sha256": "8131bf6f5681baf02496009f1a867573eeb1f71a0c8162dd911ae71390aba7f8"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(2)(a)",
+          "sha256": "a3c85c03477866c511f182a753fbe8ae203660bbf1229a4369f5c09a71c89d63"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(2)(b)",
+          "sha256": "271e3953af5241d8cca70c3c46fcaed919c8ebee5adffe7586bcaa7d94a46fde"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(2)(c)",
+          "sha256": "efb64ca6638c954d13c3b47a58a6d48ed8d76755b7f6e8dbfa9094264e3d064a"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(2)(d)",
+          "sha256": "d689cee28d7ded464621d921bb669d8408e57b1c6dff22bf25ee8aa4976c7ce7"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(3)",
+          "sha256": "466bb7986e3b88a9db75d1cd58286c3c8e071ed91a63137ed7311022023c0cfc"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(4)",
+          "sha256": "0261fa13128e32da9e693922e3e5af3ac85e9baa9bb2b6ae2e98243c4c7a9d61"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(5)",
+          "sha256": "faa7fd30a4f134c36e2c71cb61615e3147d5360d7fc8d8ab86019f8a33fc9a35"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(5)(a)",
+          "sha256": "1f568160ffc5baf49e9c7e37d681ec195ef3c4ef95a07f339fb7bb1f3e175587"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(5)(b)",
+          "sha256": "67ed2bfe3b6f5f9349cbcb15dc25554da1ee7a060db07a9b6bf175d236f0780b"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(5)(c)",
+          "sha256": "a6813e7b0c0feec0d3d4d48ec169be620bf28a4fd5754bf87632beb7ac405b62"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(6)",
+          "sha256": "f6db4a947d36fc9ef9b4a6acb94b026a173fae6862d38fc9d42357c337b28d08"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(7)",
+          "sha256": "2935539cdad06cfc10f2c4cf1af457132609d70ee38ee4e872ec1231857a95cf"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(8)",
+          "sha256": "52788cb99fa56c7b91d53f0578bf571c41e04b695d2ec08ddb99c106c7fcc770"
+        },
+        {
+          "id": "eurlex:32024R1689:art9(9)",
+          "sha256": "8f129d99812c3ecae1984927510b5859b99d253f2fa67775cc309ee8a433486a"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "audit-trail",
+      "clause": "Art. 12",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art12(1)",
+          "sha256": "8eb4185b42293d8613397435b7f1646b9f1512924b0fa8fe39c7342742d47d09"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(2)",
+          "sha256": "a50bdd589b7c92179f2376a88c9b39613ea9b649ef4b24894c656f3252bc4786"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(2)(a)",
+          "sha256": "4c8061b72d5d395fe9d39370a0bbaf02c8ff01b8b4dde349461c0364decb9712"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(2)(b)",
+          "sha256": "38183aa2a9a401ce0ad684633f48d2c5dce4d2d4669877b5815ba8926f2f668b"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(2)(c)",
+          "sha256": "c037844a5c658215b26f16c51e974e2fff71831e5d3f40cb2ec0555204cc82ef"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(3)",
+          "sha256": "cadbc8b1a07380ad6fc188791121a872f699d66a9484b8429af1b547aa136b19"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(3)(a)",
+          "sha256": "4c094ceeae5551783ce5c4d9a0811c30dc9edc5658e5b0cfaf2cfedb7c025842"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(3)(b)",
+          "sha256": "0711e0591c69ee8ba523309c92ad568226feff08c8485eb442fe7ea8311fba31"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(3)(c)",
+          "sha256": "89178db11bd0ef0797fe605f7da5173662f5683bf1f8cbf030af92e21ed52752"
+        },
+        {
+          "id": "eurlex:32024R1689:art12(3)(d)",
+          "sha256": "336925a2134b3f8f5dd198f47874e1b1cb38524c63ebf1ec0ecc2ab87a641099"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "transparency-disclosure",
+      "clause": "Art. 13",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art13(1)",
+          "sha256": "2c88211d991590fcccd33681f8736d70b121cd4dafe13123b444dca815d54ee8"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(2)",
+          "sha256": "f5d0cf2be9379a99f6ad1bbababa0e7b419736071dd1780f892f505a9b94203d"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)",
+          "sha256": "678f79388b5643b85955cc40a1d39e2f7381a4fff30c1ab3af03fbd5823b3774"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(a)",
+          "sha256": "db92285e9c9071b2ebe017486e97152627671ef24c900d6f642a95dc0d6e6e73"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)",
+          "sha256": "54d3294696d38935ed3539b3d0cf2add66e0f5a52cfefe8f829d345387686866"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(i)",
+          "sha256": "e56a0113e7766227df584352bdd88d2862cf7b635c6d25469481feb13e2c0365"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(ii)",
+          "sha256": "ae614c93833f69bd129fe1d7f8d7820b423dad30b8d63cef2527384915e43497"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(iii)",
+          "sha256": "cbd0a56e6da6601807ecb8a5aa0828d8d4b075144e6ced9cb505f104ed79de05"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(iv)",
+          "sha256": "8530c45397da24278e595d47dc44da44cbaa192686caaced63376b35114115a2"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(v)",
+          "sha256": "a24ed4e6897a6bb952ae0a176e6a5a1d2102222e11648ef667f2299d4414600e"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(vi)",
+          "sha256": "3873814f65e9fe9dbba936d084c730db4b24466395c21a8be244781450bcfb2c"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(b)(vii)",
+          "sha256": "d48dab8c8fbc7275ae55783b83ba73e57bf22a1d25c4febc433230e66f7e5fd7"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(c)",
+          "sha256": "c2f376463939185d4916fe43ea7cf9e649c8bf678353e20907c87919059b2265"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(d)",
+          "sha256": "96d5d2a1952a7b2f75a24f1554275bf54e3a092fdbf93a3c999a389e8a5caf92"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(e)",
+          "sha256": "a533a3833b452ca6a6a0ccf021445c9051a00723ad6647db2f1a976460381b38"
+        },
+        {
+          "id": "eurlex:32024R1689:art13(3)(f)",
+          "sha256": "3cfb8376fcf60dc3eced5da5846b08d679947bf594c944bbae59ca24021b10b3"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "dual-control-kill-switch",
+      "clause": "Art. 14",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art14(1)",
+          "sha256": "0f58d9de45d9d2e06806d0dc0c58053c37bf2a2d4bdd4157a992b6870f8b6831"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(2)",
+          "sha256": "7b0d4d5e796d1a0fed1ae58484a8c737b9fdbfea0e1d28ab9aa021df87325406"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(3)",
+          "sha256": "7af52ab5ff1d4aa48f989f05256df04d42e59fe658c4a478935f882ac6715fb5"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(3)(a)",
+          "sha256": "4087b4cb57edc9e74fbc3d45224ca6eb161a8777a60f28471386fea343ce24b2"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(3)(b)",
+          "sha256": "e62752e78d5ba49168a4e630bfae2ee7c7f8f364cbbaf6075d13faf4af6a1d99"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(4)",
+          "sha256": "73d1ecc781e6c26e5b307acc1624cc754d21c93a1366e8baabc31cf4219123c8"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(4)(a)",
+          "sha256": "817910f3c428c4e0feca7dc5e953d8596e4f29e172a1d9fd9d7881f21547d30d"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(4)(b)",
+          "sha256": "6dbe341ec053a0c23cde59d9ebf3c628bdcb8fcf21a8be10acdb506fd44ff6b5"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(4)(c)",
+          "sha256": "507f59c40d52486b78ab48d01bf8a9d0584ae5b651fe44cd2856155145e4131f"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(4)(d)",
+          "sha256": "f8e4a6712ef289e1dd97063739b497fee2e6f0a04500bb057448481daa48214f"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(4)(e)",
+          "sha256": "8651e5e566ad1c5bd4a7b6595fd5c6edf0e4d6310e958c6a328ec7684e043969"
+        },
+        {
+          "id": "eurlex:32024R1689:art14(5)",
+          "sha256": "2a5a6b87eafa646bed9b8d0e086d72c0be10d2b5e5d7d22ffb69254da4d8df3a"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "accuracy-robustness-cybersecurity",
+      "clause": "Art. 15",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art15(1)",
+          "sha256": "82e34276ca8fcc7e5b78957ef0d0a871289b066df7a17a9eee03fa66dbcd3aaa"
+        },
+        {
+          "id": "eurlex:32024R1689:art15(2)",
+          "sha256": "8924018738486331d0ed2824624f3c4c80d72068d16dc6b6a7eb7d21d5261cb4"
+        },
+        {
+          "id": "eurlex:32024R1689:art15(3)",
+          "sha256": "dd49cba65a76c35868478e3e63fc227f2923d14fa61b3c17b82e501ea7293cdd"
+        },
+        {
+          "id": "eurlex:32024R1689:art15(4)",
+          "sha256": "1db1e39c327785a2c7c1ec5c05d44e131fe90311cfd47006ff2124b46161ba3e"
+        },
+        {
+          "id": "eurlex:32024R1689:art15(5)",
+          "sha256": "64ae481e39b24ff6a155a2e71fc1c5a088b65cefdd84d2c3526dd9e362c77e39"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "post-market-monitoring",
+      "clause": "Art. 16",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art16(a)",
+          "sha256": "bb2516654f2ffb5ff4c340988de588fc81153a6bef172063328484986b6e0a05"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(b)",
+          "sha256": "61538015da56c895d507e70970b907df14601e6e27a533ce1213f2fa5dd6e413"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(c)",
+          "sha256": "8632841a48ba17d57d0e95babf04aa550453b697121074ff7d5041a98beafb87"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(d)",
+          "sha256": "17d19be837190a16b782dc5746e55f74de96dd8ace0aee4e88d29bae96f9d471"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(e)",
+          "sha256": "fbed51a678ed943d9b595d37c773e1f27c93e578a1756558b3a3883ce1a8b751"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(f)",
+          "sha256": "243f81485dfc67c10ccc77d77e7446350f758db28143cce6c4c43efbe9567af9"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(g)",
+          "sha256": "39a68682d5be9fc43ec92642b9a3055132c77b3f5a0ccfd915eb380650486635"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(h)",
+          "sha256": "bd805460182cec1916e0aa22c5de605e70c6f9d5cc4de0a33b9993aaa5039100"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(i)",
+          "sha256": "0babe6245660ac7e77a74660dc49c65284530f26423b4a9e1b435a36c929a07d"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(j)",
+          "sha256": "1565b15a402321ea4c332f27bc3e149c0de189fa58ed35ee59cc70dc7806ac70"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(k)",
+          "sha256": "2d5a672f32cebbd0f18a03119d0c1117583dfe124dda55c24721505cd2804ab1"
+        },
+        {
+          "id": "eurlex:32024R1689:art16(l)",
+          "sha256": "87b10b5e927ee552b8153824c7da5c9c40fbf5190d5fafa420c731ce93e7da22"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "deployer-obligations",
+      "clause": "Art. 26",
+      "pins": [
+        {
+          "id": "eurlex:32024R1689:art26(1)",
+          "sha256": "90156ac5f3975d377afa371867d81dac7dff275ce46bfbb753da2c10ad246280"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(10)",
+          "sha256": "6fcaf8ccd43ed908331731b7057589d2af3c458d2121d3319b40decd23c0ed26"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(11)",
+          "sha256": "c01c7ffb0c641ed2afb87dfe4210a543d441eae363bc7208f8aede59776a8a1f"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(12)",
+          "sha256": "dd4b24f9a77a6a28cf26747f773a38499c3448abe977128874f6df859d4639f8"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(2)",
+          "sha256": "ec6fcc70732e1560c1429e896d72052ae7542d36564311576e474a9e40518d47"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(3)",
+          "sha256": "b0776d57b287f0d6b80c1dafa288e15e874998a1bbc40f1d65d9dc560f0712ef"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(4)",
+          "sha256": "dbd302457f1c08348693bb6401613a26f5cf896e8b5da159029eb2d070c4d261"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(5)",
+          "sha256": "e64aeca1e4206df821cf3d44d917be593a734b4093f715f273e6b6e6eddcdbeb"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(6)",
+          "sha256": "2644a567c766e55d3b1eff5c0081319fa1c0b43450520ff4d7f5e75c2a3c3dfc"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(7)",
+          "sha256": "036b140423a53a7f25ab62a22589c4fadea756d649ac5eeb117d7f6c7ab0e8c6"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(8)",
+          "sha256": "1c9031fb4dd1e9d92326dd0450f1f91dd7321d4f9770e278e62b80099afd9dd9"
+        },
+        {
+          "id": "eurlex:32024R1689:art26(9)",
+          "sha256": "259cdc777bd55c3fe5586e75460652c4fe5daf37ab9f380e5538b79eccf5b7a0"
+        }
+      ]
+    },
+    {
+      "profile": "eu-ai-act",
+      "mechanism": "annex-iii-classification",
+      "clause": "Annex III",
+      "pins": [],
+      "note": "Annex III has no provision row in the lexcore 32024R1689 corpus at f9071d69e2e25971211cfac9c91963834aef4d4c; no pin can be recorded."
+    },
+    {
+      "profile": "dora",
+      "mechanism": "ict-risk-management",
+      "clause": "Arts. 5-10",
+      "pins": [
+        {
+          "id": "eurlex:32022R2554:art10(1)",
+          "sha256": "09143059bcc2c55acd32a4fa739a0dac620bf1a2632dd50f84b56c6731140757"
+        },
+        {
+          "id": "eurlex:32022R2554:art10(2)",
+          "sha256": "3e47a66feb66dbe488c875b7c3d2b3b9594c3c29fb9e5e17d47d2bec3d8e4c32"
+        },
+        {
+          "id": "eurlex:32022R2554:art10(3)",
+          "sha256": "ff248de16b4a514f25c9463215ae96cc92c894977d1070bfe90b8be0fafeb6ba"
+        },
+        {
+          "id": "eurlex:32022R2554:art10(4)",
+          "sha256": "aff0b76513ff70a5eea0dba315c155dfa9fe525a32fb363876947994e2ec35f9"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(1)",
+          "sha256": "f64365d514d7efc0016eb83c0cb5e3d482be84e9931c9b16545add83ec31ab44"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)",
+          "sha256": "c9300219ccfed4c4301b3ea1f5129e991a3f499e1ba549aa0a841bd1424638e6"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(a)",
+          "sha256": "ceeffee9c40866f9a91fc06e5f099c58505203bcac87c669701d009a6cbca372"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(b)",
+          "sha256": "e56ed9f7508369d6aa02957ae78f719f9b6ba29d956ed99812e8617cde8f1944"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(c)",
+          "sha256": "9afc9e622b90f66f7e7bd8ab551c320f3457bb1da8da71b133b992e1cc5e8b4b"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(d)",
+          "sha256": "3c8f7bdef92bcf50dcc3ba0bb69e074b5977ae054aaaf4a4aece0a08da078140"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(e)",
+          "sha256": "bc3705e785f7c3b7b835b957c7e91d5f1cb4aeac0d123489aed9b8d37a30c3b6"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(f)",
+          "sha256": "ec59ba1ef5888c5347dad217001e7b9d17f0967dc23ea2c2375c5e46af03bc2c"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(g)",
+          "sha256": "1a79335d61df6b3eedaae150c51e60f7e4581037dbf4f8a5167c250e17a6d084"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(h)",
+          "sha256": "336893af30fc92527bb3731e8da959ed5606879e2c60016b0032e516e6fc8f68"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(i)",
+          "sha256": "841b0a9ffc5e3f0b905161c54659eb44574f93235b76038e7a2ffdf758105461"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(i)(i)",
+          "sha256": "3a328a52e82bcdbcce70633e5cd24fa60c8df48edd833d4b5b500ed6f290afc1"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(i)(ii)",
+          "sha256": "a6233dfaf15e1db57f1c63631b54b604ed4d890d49fa5b904786b27af07bcad7"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(2)(i)(iii)",
+          "sha256": "aca7b01f8248dde679a4bcd46528a2b23331d78605452d41f610d272d2e12f5c"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(3)",
+          "sha256": "0e0ff99bff7e89cfd11f4bd03ccc13f88a2b868b546bb90a7ff4d8ed66eecea6"
+        },
+        {
+          "id": "eurlex:32022R2554:art5(4)",
+          "sha256": "b7d05ed387a744ec2818755140b16dba34004677344bfdab5a63336eafa0a394"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(1)",
+          "sha256": "3645ba9f2141b53b77c234120b5bd78a46aeecefb903c05c044cc94919c2187b"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(10)",
+          "sha256": "8d7aeaad75ac4dd7239504e5024026f304dd1ee5b045f3d86b5c0520e56e83d7"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(2)",
+          "sha256": "dce652f5382b3393355ac7f779c295ebc4835855bb671c16a587627797ae461d"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(3)",
+          "sha256": "b2b50e9f160bd6151de8a2215982843bceadc973d3ffb12c4785d3b57478c8b5"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(4)",
+          "sha256": "a29d2fded8f94bbbc4c31c3c95f7e7c8f029fd90073062bbfc8c802500ea9418"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(5)",
+          "sha256": "e07f89612aa662905d1b840baacbc5f8abf1a2994877bbf923d2e6d34f214705"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(6)",
+          "sha256": "b7f11ece79bdd44fafd2931f63cb68df1f1dec213426dcfd1fa3c5acca8a6d3f"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(7)",
+          "sha256": "bcf68923dee55ac7686c47f906da13e74e7d8a137ccc87176de429a9302e4c2c"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)",
+          "sha256": "2fec49eea6a651a14d99121378e396d84a7a8408f19345c0a0d0f7b13649f558"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(a)",
+          "sha256": "d854914ab52ceb5a3e17264359f912b44991c501ae3364a3a38e356d45825577"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(b)",
+          "sha256": "e990e7d12748bb58e40ef641b0ec616bb85596dc4114d32eccd1e9fb5835c1f6"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(c)",
+          "sha256": "3f0713b5e29b008de2079870b6ea094e18db893322fe1373652ebd807b8c62e8"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(d)",
+          "sha256": "62d5295a143b11c4d1ba8c2ab8f1f8385ec4082993ffc281aa340178be829d96"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(e)",
+          "sha256": "a86629ac4add54ebface05a730519c1b7127d0ebfcd84b21899bf3cdf3db2f52"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(f)",
+          "sha256": "6f311b0109509cd4d6df72f7782e021fb7eb64a75b074b7e5c014443e32464f4"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(g)",
+          "sha256": "574154c62cf5c6045cde87a29033ac47aca2026d88ffa03adfac4535321fffc8"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(8)(h)",
+          "sha256": "ff645d8dc2e37c242ccb6637f75148f9dc7c808c9e0be72ecdb5d5509cdac7fd"
+        },
+        {
+          "id": "eurlex:32022R2554:art6(9)",
+          "sha256": "912e2a8ced72e959063495a3f0f3bf3a00e9bcb4a8d35430bdfbd1b26dedec2d"
+        },
+        {
+          "id": "eurlex:32022R2554:art7(a)",
+          "sha256": "b77cb70cae8a0d7b52489ab93232d188f38d27829b85581a347ff374d5677d16"
+        },
+        {
+          "id": "eurlex:32022R2554:art7(b)",
+          "sha256": "cc64cd9c5dba504e2f06728483d7cf8784693134f70a58fec3bf4475945eebc1"
+        },
+        {
+          "id": "eurlex:32022R2554:art7(c)",
+          "sha256": "6816fafca553e5415f8287841ce986e4ac8700b5567ff26740aeb861490e9766"
+        },
+        {
+          "id": "eurlex:32022R2554:art7(d)",
+          "sha256": "49a5d608273090a564f66b3791e9c1bce5f1173974c8096512dbf9dc1375374b"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(1)",
+          "sha256": "582b12ea9a5440de2a31e956772eb15faa60dfc2d7ddb36733978f7e073a01d2"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(2)",
+          "sha256": "a64221897e68727b9827204bc63a3867c4fad692d476ea7e5a79c42d1769898f"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(3)",
+          "sha256": "aa3f048ae9a346fa43500993b68218312f7c27179fbd07fb1a00bcc4790bd116"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(4)",
+          "sha256": "7382e6f1c13025f4cc05d522d8b21374cfeaebd946c528fe34bf8f6773fd0a00"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(5)",
+          "sha256": "5d756a1c53a471e2b98ba31d5f601d27d7b5d4fdf52a58c0164a63a55d2b1b2e"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(6)",
+          "sha256": "5356bbf721fbf879dc2987abb852ee169d3765beb81bfdd48fcb5b95e478b51f"
+        },
+        {
+          "id": "eurlex:32022R2554:art8(7)",
+          "sha256": "4e402ea27e1d2d66ae0c14a19b4508f22c210d913a091fa59065bbfc31bf1593"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(1)",
+          "sha256": "9b6d88583f0fe50bd92893b2a541607bc3998e58a12e056e62948077785bd290"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(2)",
+          "sha256": "81f23ebce1ea92988c40903fd764bfc7c095b466e897f0bf9cd973e22fde335d"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(3)",
+          "sha256": "330c585adf753d169b5322da29f55654fb039ce1234d386031252489843db5fc"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(3)(a)",
+          "sha256": "103063d16b605fcad502298293df7b6682a09d431d72aa4c06336943feaaa5c2"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(3)(b)",
+          "sha256": "6147a03f7f1682154d13b5824cf61b67e3a9a5a149d14a14ba1270412cf6129d"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(3)(c)",
+          "sha256": "b0f9a2c04040dd15b52359db6cf77489ed0db98c16aacc614c8c7182c55e121f"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(3)(d)",
+          "sha256": "04f19f6e687bc5fac986f3272b8a9e28c5bc381ccf64cab05a2bf1895ca4b009"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)",
+          "sha256": "afa642463fab0daac1ec9d969544f2011065b796cc1c3110f52305b601fff1b6"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)(a)",
+          "sha256": "5c8095d50a3b3e61fb636fde640ba0afa7577f16f786032279a661b8f633f424"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)(b)",
+          "sha256": "0d855757d7f2a9c68159e47ce7c213100cebf59999cea113fe415a04ad64baf3"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)(c)",
+          "sha256": "cf3d477088224b96532bb1190692e82d81739845dabb7656c728f09e7c59219f"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)(d)",
+          "sha256": "bf6958e61a3903d48a4379eae95ee70d6d4217bc8e1c1910c57e72d5633d1263"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)(e)",
+          "sha256": "64f9120f49ee71862ffcad9b934acdfbb1e40f839ceaa210ca958220409895f7"
+        },
+        {
+          "id": "eurlex:32022R2554:art9(4)(f)",
+          "sha256": "5fc40977b89335463b14850213ba7f0a6cd3bcd6aaac5fa1a6dff4aad02983ac"
+        }
+      ]
+    },
+    {
+      "profile": "dora",
+      "mechanism": "incident-classification",
+      "clause": "Arts. 17-23",
+      "pins": [
+        {
+          "id": "eurlex:32022R2554:art17(1)",
+          "sha256": "6d01fe26c6f319e493baddeb42234ddb64c4a895cb2ec27ed74f16f70eec9a23"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(2)",
+          "sha256": "65117d1cab82555aaba6817806dfdd1892275fa2bc40cc02213214c88006efa4"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)",
+          "sha256": "1d7a0cc27895cbed99d4c7f98c03a3f4a9d40e8272080629ea4b667fd2fa3ae7"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)(a)",
+          "sha256": "071a5b2dc08eb569fc0c2fe23d2c78234e90e1857851407309b260a3491bd380"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)(b)",
+          "sha256": "963fa29ac359d7ecae80ba8b85da4e05fdafacdced1d5529c27d80db55345a22"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)(c)",
+          "sha256": "8fa41fc6a13cfcd50951def10a1eaa90039a4b4bf2b615502d02dac67bcd1d42"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)(d)",
+          "sha256": "d07a7edba84afb09fec1ee90c1c9a5d6a72c4c3d2381562ebd8a461035c0f86d"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)(e)",
+          "sha256": "483aa15b02a88e8bae15a2cdb4a378f04b5f4a1c3cde438846890d3cb3f99899"
+        },
+        {
+          "id": "eurlex:32022R2554:art17(3)(f)",
+          "sha256": "0fb0d264b699d7224a80bf2600140ffacf245d44d94f0add0836243f130633d5"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)",
+          "sha256": "d5df596086bd22df4ac54ec4914f24c6339a0de3ade09c1a6b3842d80df9087f"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)(a)",
+          "sha256": "f9a58894098ba911a218adbc2a79ab369fac0588dbd448aeea0dc51f73035bb5"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)(b)",
+          "sha256": "cc1352bc558bfea260f943b13d8c44e8a9b730368ba1743e9a7930affc4eb56a"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)(c)",
+          "sha256": "3dd90bfcc91184d69d1723cbef522ba7b87799c71f515be42abe27262923a1e8"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)(d)",
+          "sha256": "2d17a13fe6b64f55603b27fe86286cb58a0267d3b076990d15a99aa425d9b1ba"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)(e)",
+          "sha256": "aa5d2383d1febd97499d5ce863cdc5f1318a561156c363066d0546a98402998b"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(1)(f)",
+          "sha256": "53839023394284b06220bac17565b4aa54d2e97cb32320b1ae150d5736b17228"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(2)",
+          "sha256": "75d99702cb7a24ba53e953c9d1180526be138d129101ad42d03c0574fed9d5db"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(3)",
+          "sha256": "00bd76bd6eaa0a0545abca4a28824f8302a93d68a2e78128cb41a1da379d44fa"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(3)(a)",
+          "sha256": "a5a8dfefa3560baf0e684531aadf4e35b596a54ae19f4c80f9fd8bcce7b405bd"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(3)(b)",
+          "sha256": "71978086ad1f03dc5cec18e050332df0b75ba193a2dd1cf64ba0020925e55533"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(3)(c)",
+          "sha256": "4a1ec6747d34457c2b456e28d89e67c5f9974ee26566309c347f337664d94d14"
+        },
+        {
+          "id": "eurlex:32022R2554:art18(4)",
+          "sha256": "609100555a1af74cefb3a667f5fddba8a6d284d400db55754ecf32c79a6d6d7e"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(1)",
+          "sha256": "d1e979bf7cfc545fef80b4a7a5eb73d5e0ae7e098c5986fa474c2eb6d9f5a770"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(2)",
+          "sha256": "a862d02de1e1ae668e26764077752b9131acc980e1be75d3044393ac1628ee69"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(3)",
+          "sha256": "37457e24e1f938bbd6654831f1184ea069ba843f039af72b7d2d3c710402cf19"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(4)",
+          "sha256": "5f8f32f9b2f1fd77047f3ce3091ba911ed8448686fd79fdd206a14bf7c3b7e98"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(4)(a)",
+          "sha256": "38cfa3b96af3ce5dd2dcca8e10c781872bab6ebb597008915ce9ff424e4abd3d"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(4)(b)",
+          "sha256": "c76ae72c2b3a7ac01099078f2cfd4259f359660cf3a6569f328f1ed42063c0b9"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(4)(c)",
+          "sha256": "8fe234cb3bc63742b5389ecc589b64f25979a600221ca67581f799ceb23aa2c0"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(5)",
+          "sha256": "7419f1bff78c1324707968d83885bc9f6e04809f4b55f80a94d424df07b21cee"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(6)",
+          "sha256": "b864196711f7515767c82d3c9e7c003aae7cb4eb69884e26502dd688a0302f46"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(6)(a)",
+          "sha256": "d208e9a96885bb4d47994bb74a4d0c1879f2c29733e2942a80aac76cb6839d8d"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(6)(b)",
+          "sha256": "41ff95218e6555e8d5991c481f01196f9d05d48c260b539968f68ab678e20a7d"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(6)(c)",
+          "sha256": "0e2b6d6815759610c0d4f9a8ae6a7db3191570df30d588450620b8e0e751fe7d"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(6)(d)",
+          "sha256": "509344d0d1d1760a4f0d06a1b761d928f7f1d2612ba4c9daa77c2fc5912297c9"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(6)(e)",
+          "sha256": "16a53db3a4eda4ce114a12a98f32445b12da5f733c63236f215d04e29bd5f34b"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(7)",
+          "sha256": "9433c7f645e3532f938daa6711cac1de43153051d7260485b6300eadad366c67"
+        },
+        {
+          "id": "eurlex:32022R2554:art19(8)",
+          "sha256": "288bd4f0f1af49ade65b03e213bc5b0e97bdd1d709f51646bec469a1945d8d1b"
+        },
+        {
+          "id": "eurlex:32022R2554:art20(a)",
+          "sha256": "5ee57c8ef0e15ab7424c1ce7da67934e4ac49eefa62292eff2c873a16b902535"
+        },
+        {
+          "id": "eurlex:32022R2554:art20(a)(i)",
+          "sha256": "844fef7a76b57c8275b0ec526f16983f387eb2b649829444b8d46054fe82116f"
+        },
+        {
+          "id": "eurlex:32022R2554:art20(a)(ii)",
+          "sha256": "3f76ac7a21fb1e2dd329f825d8c499bae8360c98a815f69efdbb0ff0965737b8"
+        },
+        {
+          "id": "eurlex:32022R2554:art20(a)(iii)",
+          "sha256": "999b6b01e77fd2b0ddd72caee4cae4cc03ed7c6a55de5d6e59317715b9d12f81"
+        },
+        {
+          "id": "eurlex:32022R2554:art20(b)",
+          "sha256": "c24b63183014e56429f5009426ff4cc7b5de9972d01fe9307c3ce86acb191067"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(1)",
+          "sha256": "a479dae144775157f793b525730d8f7e3c107dcca7e9f92e5307b3420a5d2f93"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)",
+          "sha256": "72dda70ed9cf3f24369d9ac104822f28d0386c80b035bd52ba4aac1c2ce06489"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(a)",
+          "sha256": "58e531f04b9a2e47092483c67c641df124ebc6c38298b69a947810063d152f5a"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(b)",
+          "sha256": "2ec3d95debabd4117ae3171c3831b37d56b9ea509491a49b2f488dfe7713e855"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(c)",
+          "sha256": "9651a6bb98b4609f27363dbb1ee8a1d0c2715fb74e6305e57566fecc6241cab3"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(d)",
+          "sha256": "6f056f08de280bbaa6bdb504d4d54310a94c9d67cbaef22f956d7178cfd1a65d"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(e)",
+          "sha256": "dbe6a4c3952d3447c9406cd2d7074c06e304e35fc2addb4ebb5df63db4d5f307"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(f)",
+          "sha256": "fa147e2fd2d386bc25afe4eca1d59e52281f3f7e0441764c70d273a330cc6c87"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(2)(g)",
+          "sha256": "50411d5c86b6305b7ce2bb91d36ef0dbf3a5229e41696e79bac1bb7187dc021e"
+        },
+        {
+          "id": "eurlex:32022R2554:art21(3)",
+          "sha256": "8a1d815aa1d390fe3e3b206b01f7d4fd6a75d82d3262436263032734daedb410"
+        },
+        {
+          "id": "eurlex:32022R2554:art22(1)",
+          "sha256": "8bc259ea2595bad795a783399ed2c95194eeded0825e637db2294e7bd6ffb683"
+        },
+        {
+          "id": "eurlex:32022R2554:art22(2)",
+          "sha256": "4bc6cc9c1611e2a40c5156a2440b6ed4ec894df6f5ac0de59789de36adbd9ed3"
+        },
+        {
+          "id": "eurlex:32022R2554:art23",
+          "sha256": "94e91761671efabfc2dee2aa42f17275b2c2b6ddb4db08dd4e4dd1d7bab23319"
+        }
+      ]
+    },
+    {
+      "profile": "dora",
+      "mechanism": "third-party-risk",
+      "clause": "Arts. 28-30",
+      "pins": [
+        {
+          "id": "eurlex:32022R2554:art28(1)",
+          "sha256": "affdd9e32a80050b6f2316c3dbd377069fd8eb33fb939eeb75bba545bad582cd"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(1)(a)",
+          "sha256": "51428a141597e9f90b1698bbf76a73d3f58a5a983ba5f1230da141d709df426d"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(1)(b)",
+          "sha256": "9d656838c23fc9beed821e06b04874a14b0a2142f7d32782b3aef245db2854e4"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(1)(b)(i)",
+          "sha256": "6b04a313a78337fbaa30f2a06bef2928b259d902426a1b3db3ff5887a21a4cca"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(1)(b)(ii)",
+          "sha256": "b1e9f3b75353e80e6748fa9bfb6b532913e9a861a5d7742774f004acd92a5f64"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(10)",
+          "sha256": "56ad2bd768c64367c90a12d5261846c840e096acd512b180ecf771562cc9f655"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(2)",
+          "sha256": "59de0ea4d715bcfe66b10ba0ea798ade990e7927008eaa897cde1f3e6c5ae652"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(3)",
+          "sha256": "4b4376c0579fecfb626320b6e5dc8571286b5d6072e2986626b924b8663611d2"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(4)",
+          "sha256": "1bec2794a4d64ec9573f96a52d8555d95f2a878d05aef63ed220514d74fcadaf"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(4)(a)",
+          "sha256": "dc603e9ec89e164614a052899876ad0b3b3b229ea32b5b5d6255a30aa6e74783"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(4)(b)",
+          "sha256": "fff5b4c63f90de48f53a7abf0079511d2f31b73c0cea37d9f87f583219c3ad97"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(4)(c)",
+          "sha256": "dccc295be677b4e287df219cde2afbae8286a865ce75025ce305ca53be521ecd"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(4)(d)",
+          "sha256": "2eefa567e40c282caf95360606c933c811294fb782891865905b46b78534393f"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(4)(e)",
+          "sha256": "fa428bdda33073b005afc42ff5f77b7d7c6aa7fc081755bf26a05c279fe9885b"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(5)",
+          "sha256": "c35a3652e500891352180ef16545ee8996d9e86c43a02526853587b9c5cb62af"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(6)",
+          "sha256": "c2029936d06668196c0475fa5cf8acfdc7a05631e74be45e4a8ea1bd6523ddce"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(7)",
+          "sha256": "c80af5ff0ad942749dfac1991fef6f85d24605e0e7790d02350b6518fe70b781"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(7)(a)",
+          "sha256": "afc1cb6e99530b80163ab40ba48504c80571ca50f37666b10f84b676571aea2e"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(7)(b)",
+          "sha256": "7c77b8e985dfe4a505c9da79f9f47dc65b556bac429cc05bf19f1aac93a1755a"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(7)(c)",
+          "sha256": "013a0032988973da773df0d0c2242ced496386b6c7fb5bcfd42dad0ff78a4b39"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(7)(d)",
+          "sha256": "a178901daf1736d15e2bd03a944fa848cfabe7592c0da6aec42ea1248efbb022"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(8)",
+          "sha256": "fefe7349d0ce3180d3b91bec5e2efa5e448da7a74381ec5fdc0528c64d443eb6"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(8)(a)",
+          "sha256": "4dc91c9ea7f9f49d6835a16a3ef71d7cf4e8ae975a38e214256d86d918a4a293"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(8)(b)",
+          "sha256": "a273f3822d53781a20583e98a024a592a96607225fd65c9317278a33f4626fda"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(8)(c)",
+          "sha256": "dacae25aa239b115eb40c3698251aa70687836d4c9b8c9eeef84e26696b3e959"
+        },
+        {
+          "id": "eurlex:32022R2554:art28(9)",
+          "sha256": "bd3fc14fe6695ba32dc26f55ac8d652200409c0799d78f70aa0657e8cbf11c6b"
+        },
+        {
+          "id": "eurlex:32022R2554:art29(1)",
+          "sha256": "1eee0cfefd722522ab5cee606186dbb622424c791bd89e706885f26cd6179719"
+        },
+        {
+          "id": "eurlex:32022R2554:art29(1)(a)",
+          "sha256": "b8ee5c6708c683804519c67399eb9103b4a31dad00bc74eabe97985fb3db40a9"
+        },
+        {
+          "id": "eurlex:32022R2554:art29(1)(b)",
+          "sha256": "1d00f005d528c13fddcd5d10f70ce442ec8226f0167d37a2cef150be371707fb"
+        },
+        {
+          "id": "eurlex:32022R2554:art29(2)",
+          "sha256": "1757fe3826b6c394b95b271c0affe8e4c0f425e8e118477bef71d669ef224161"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(1)",
+          "sha256": "fce11f80e94785d8b734ad4a17a15730ac8dcb115fa7e566c0e7310719021f88"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)",
+          "sha256": "5599944e986888d010987935a959e695dd672db97f420d2c089200252be79a41"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(a)",
+          "sha256": "a6494c537eb84f38411de816b4a9ba45837f71d02a9e1e6d723dfa13455bfa0c"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(b)",
+          "sha256": "625edd9847f8d7541b1334658725033a1085cd2cb11066b84b8e7a8a321ef333"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(c)",
+          "sha256": "42c5081f5bd263bc9f1a413ee10e8604b23d75c36bb7b803f375b49294683b6b"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(d)",
+          "sha256": "c6d2a6c1a964f2a569e86b1d1abf89f3dc351390c97685f5e6681044aba7281e"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(e)",
+          "sha256": "7cd6b8caba8193d6c45ae6872673c99ff11a453f66e030019c492cb62cc1a644"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(f)",
+          "sha256": "623367f49bf1189739b475d2bf0f9901037b87d2bb1b7602dc5c18b1f86622b7"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(g)",
+          "sha256": "ea9d2525df8500e106f1955c25c929e72a1476be76c6ec590ae5c37f3dc5e6a4"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(h)",
+          "sha256": "775e2bb0026944f0eb2357c01cd1d629c91aff42083c45911b7ee98da0e89b91"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(2)(i)",
+          "sha256": "cb40924e8fc709db75b566290f7a5a637415065fdbcb0cda24783b5212eb832b"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)",
+          "sha256": "b271217a47f31fb400eb148a08cbb15614af3fc9c973180d6c92bd843e582a39"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(a)",
+          "sha256": "0ffe4f1e655a53310f3d7b1b9c363958490db9b28008f1a9967bb2a6e40b5b22"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(b)",
+          "sha256": "277249c5d1a8a83351a7e67a0c73cc279a428ce317e3ef6da0ce7dcecf693ec5"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(c)",
+          "sha256": "a1b804f5f0e5c0dbe18acf43cd791375fe96e420e59e7b250c659a89ba5d12a8"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(d)",
+          "sha256": "d73a0aa1394fa73d8db2a82175a80b49a64a0ab13d2f2549d920b8bb7fb0d07c"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(e)",
+          "sha256": "467689b231ba7c82079aab2c81983fdee617dc8904416f866c08e0e97b8c3a37"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(e)(i)",
+          "sha256": "3a093933fde769f6720de1fe717d06f2bb6e1bb89e179feca2a252864325cca1"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(e)(ii)",
+          "sha256": "3dc22f66f6a4618905806874ae47d53fd4486dced1b00c342d83c06f4b471028"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(e)(iii)",
+          "sha256": "8f01ed569c1d7b27fb649a2affa74a281a0673b50ad228a6973f4dd528c2f0b4"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(e)(iv)",
+          "sha256": "4c57c25d67399f0c18913255d4c6ca684e875ac2dba0d5103ca4a35ae82b2390"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(f)",
+          "sha256": "5f0874b97905d040ee02167f3f4440081562734bebc2e3b2c34446ee9dc8f54c"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(f)(i)",
+          "sha256": "d8151002872ce91ce5cfcda30f03a16b7257e32f4858ee7fbbe62685c8ba7ca6"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(3)(f)(ii)",
+          "sha256": "be474e0f17153ee6dfa3331e47e948412f9c646c849e79fd275cf434104ab4b1"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(4)",
+          "sha256": "e60c0a4b711b7f8362093e8a1eff47c024123b7349b3cccac454548a7f2cc125"
+        },
+        {
+          "id": "eurlex:32022R2554:art30(5)",
+          "sha256": "f5c012fa90303b2669737ca1c95721bb63e1e4a3043284387ad0939a1a966d97"
+        }
+      ]
+    },
+    {
+      "profile": "dora",
+      "mechanism": "threat-led-pen-testing",
+      "clause": "Arts. 26-27",
+      "pins": [
+        {
+          "id": "eurlex:32022R2554:art26(1)",
+          "sha256": "7907c20acf0195fcf59dc24303d0448f202dd66ca0bf6e4c071cb0011d0b8dab"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(10)",
+          "sha256": "2c587cdb9d06c09c0a8ffecb4a654db805cbb7aad46a9b6f759108bf4386154a"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)",
+          "sha256": "b83c7fb58faa1584d829b27079e6ec0ee3cee0f1f26e44d60a39286b33d646de"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(a)",
+          "sha256": "f4d828dd589b09c23adcc231be92185866072367f9a9fa206a1815260b753057"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(b)",
+          "sha256": "efc0cbe49bdd03a253fcff9721ecc4be0b591ea6b0a999f0fb852b8f7a387223"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(c)",
+          "sha256": "699a2a6ec524f8a6ae25b99df22b8266e60e26763feaa0a09a3427e17757b2e1"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(c)(i)",
+          "sha256": "85039e62504c26b046e6e571585e23f6b213f6cd7d4fac8b77b418d94dc7c148"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(c)(ii)",
+          "sha256": "0458337b32315a1bfb261e061b97bc34f835c1a52b32ec72c520adaedda436b7"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(c)(iii)",
+          "sha256": "cc81c0f619af96abcc8994e2284c316cd1709ad5d1a2b197c5cf87f7a96541ff"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(11)(d)",
+          "sha256": "011bb01566565863313016744d927deb1bde0efddc438fc03f5747f3789b5277"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(2)",
+          "sha256": "dc0e310d8da50d9c30adb760bb14d9b2980432b7bce19bfd53dedd36208816e8"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(3)",
+          "sha256": "9085b857991e2b7c51a07f50e006893ed8ddfe8bd2ab288e44ba81c478c9a56f"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(4)",
+          "sha256": "5d3724e2a647865e85d2c8517c4cf983ca20ba56dda4b12d270a731f2493297f"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(5)",
+          "sha256": "bc6c15edb981279257aae6af6604ec94ae17510be46dbb918df721c118581e51"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(6)",
+          "sha256": "e6793ad2d8e7159c5bf56c3d658d92dea063e4715a482583a042e010b9cb153a"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(7)",
+          "sha256": "552c19c65cc02fc26fea4cbbbe738262216dc93f9b8b4c2bc2efb8a7f568c8ea"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(8)",
+          "sha256": "0f61745f2552057998a50dd23a54288a854f1cf8d62d9c7b2e4cd08dda925604"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(8)(a)",
+          "sha256": "42a5ef3a251937521ca7bc3f998d1a4ade814ff35044115d072db92b60591bf5"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(8)(b)",
+          "sha256": "9f7fd5dcb5b966ac0c492fd351c071ca3ee5af53936101a39e18254b5c56eed1"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(8)(c)",
+          "sha256": "03359311fc44acade5f8b90677bfe3120f971d27ba15b7642db27950c6496ba8"
+        },
+        {
+          "id": "eurlex:32022R2554:art26(9)",
+          "sha256": "be40eae8611cabe2565835867330b4415e7815909776688d654e56fb0da2d1d9"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(1)",
+          "sha256": "fbe229058a2211d68ae308f32eb3e4f7f589092d5758a9918c21ae791c546031"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(1)(a)",
+          "sha256": "14c1f36553a10eb508845671a6b005b357fa0e097710c9d0605101544bb2ffb9"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(1)(b)",
+          "sha256": "e01f9f59e72acf072588b9e1dd33418b3dcbf59c5426f691e5d342d7da5ce1ec"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(1)(c)",
+          "sha256": "df73eb0cfb4e64ed168310170fb9efa76d29a7b8dc72f175407dda8e9977cf5f"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(1)(d)",
+          "sha256": "aaf46af61861e46fbdae4deb7d958f3f9bd74487820362d29bfb82d21aed6326"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(1)(e)",
+          "sha256": "a531a93348453d98e9962c74de21d90d8657a508037a7519d2b74606aca7bdfb"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(2)",
+          "sha256": "40a3241a8ac69dd0e35b3092f11e363a90a8a83695b66686f88dd8df0c0442a8"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(2)(a)",
+          "sha256": "84a6b1ced19fb81c0c75a95bceeb026c1bbb66bbc35afe987ed90212c9a7c446"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(2)(b)",
+          "sha256": "2d3944d14bd05f9fd95a3f3df856bcefdf3dd6e88d9263043248a1f526257ce1"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(2)(c)",
+          "sha256": "38504354ebd25452aefafaf8b803a8be92a6ac28abf785fc0f26c6caf26ed4ad"
+        },
+        {
+          "id": "eurlex:32022R2554:art27(3)",
+          "sha256": "dd873ba5d6f6b6721b18fd6368ed9e1143a485b341b68b02188937eff980d65e"
+        }
+      ]
+    }
+  ]
+}
