@@ -8,7 +8,6 @@ API may change between minor versions.
 
 ### Added
 - Python adapter: `regulus_adk.pydantic_ai.RegulusCapability`, a Pydantic AI capability that sends each run, model request, model response and tool call to regulus-server for PII redaction, policy, the kill switch and the audit chain, mapping `require_confirmation` onto Pydantic AI's deferred tool approval and failing closed (optional `pydantic-ai` extra) (#340)
-- `GatewayRegionResolver` in `regulus-ai-policy` reads a LiteLLM-compatible gateway's `/model/info` and works out which regions each model name can be routed to. A model passes only if every deployment behind it is in an allowed region. It is not yet consulted by any residency check; that wiring comes next (part of #265).
 - `GatewayRegionResolver` in `regulus-ai-policy` reads a LiteLLM-compatible gateway's `/model/info` and works out which regions each model name can be routed to. A model passes only if every deployment behind it is in an allowed region. It is not yet consulted by the ADK or Python paths (part of #265).
 - With `regulus.ai.safety.data-residency.gateway.url` set, `DataResidencyEnforcer.checkModel(modelName)` checks a gateway model before you call it and writes each decision to the audit trail. The safety starter now depends on `regulus-ai-observability` (part of #265).
 - Add request correlation IDs to the ADK Spring Boot starter. Validate inbound
