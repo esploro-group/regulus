@@ -49,6 +49,12 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(ControlPlaneHttpServer.class);
     static final int MAX_BODY_BYTES = 1 << 20;
     private static final List<String> NAMED_KILL_SWITCH_SCOPES = List.of("app", "tenant", "agent");
+    // The values documented in openapi.yaml. EventType has more (kill-switch and ALLOWED
+    // events) that the server still accepts, but they are not part of the public API.
+    private static final String AUDIT_EVENT_TYPES = "llm_call, agent_invocation, tool_execution, "
+            + "policy_evaluation, policy_violation, privacy_redaction, kill_switch_activated, "
+            + "kill_switch_deactivated, mcp_call, a2a_call, data_access, consent_check, error";
+    private static final String AUDIT_OUTCOMES = "success, failure, blocked, partial";
 
     static final ObjectMapper JSON = JsonMapper.builder()
             .addModule(new JavaTimeModule())
@@ -210,13 +216,17 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
             throw new BadRequest("type and operation are required");
         }
         AuditEvent.EventType type;
-        AuditEvent.Outcome outcome;
         try {
             type = AuditEvent.EventType.valueOf(req.type().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequest("type must be one of " + AUDIT_EVENT_TYPES + "; got '" + req.type() + "'");
+        }
+        AuditEvent.Outcome outcome;
+        try {
             outcome = req.outcome() == null ? AuditEvent.Outcome.SUCCESS
                     : AuditEvent.Outcome.valueOf(req.outcome().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new BadRequest("Unknown type or outcome: " + e.getMessage());
+            throw new BadRequest("outcome must be one of " + AUDIT_OUTCOMES + "; got '" + req.outcome() + "'");
         }
         CallContext ctx = req.context() == null ? CallContext.builder().build() : req.context().toCallContext();
         return AuditRef.of(plane.recordAction(ctx, type, req.operation(), req.resource(), outcome, req.message(),

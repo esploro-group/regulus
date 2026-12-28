@@ -358,6 +358,32 @@ class ControlPlaneHttpServerTest {
     }
 
     @Test
+    void anUnknownAuditTypeNamesTheFieldAndTheDocumentedValues() throws Exception {
+        HttpResponse<String> r = send("POST", "/v1/audit/events",
+                Map.of("type", "llm-call", "operation", "model.call"), TOKEN);
+        assertThat(r.statusCode()).isEqualTo(400);
+        Map<String, Object> body = json(r);
+        assertThat(body.get("error")).isEqualTo("bad_request");
+        String message = (String) body.get("message");
+        assertThat(message).isEqualTo("type must be one of llm_call, agent_invocation, tool_execution, "
+                + "policy_evaluation, policy_violation, privacy_redaction, kill_switch_activated, "
+                + "kill_switch_deactivated, mcp_call, a2a_call, data_access, consent_check, error; got 'llm-call'");
+        // the issue: never leak the Java enum message
+        assertThat(message).doesNotContain("No enum constant");
+    }
+
+    @Test
+    void anUnknownAuditOutcomeNamesTheFieldAndTheDocumentedValues() throws Exception {
+        HttpResponse<String> r = send("POST", "/v1/audit/events",
+                Map.of("type", "llm_call", "operation", "model.call", "outcome", "ok"), TOKEN);
+        assertThat(r.statusCode()).isEqualTo(400);
+        Map<String, Object> body = json(r);
+        assertThat(body.get("error")).isEqualTo("bad_request");
+        assertThat((String) body.get("message"))
+                .isEqualTo("outcome must be one of success, failure, blocked, partial; got 'ok'");
+    }
+
+    @Test
     void theOpenApiDocumentDescribesTheRoutesTheServerHas() throws Exception {
         HttpResponse<String> r = send("GET", "/v1/openapi.yaml", null, null);
         assertThat(r.statusCode()).isEqualTo(200);
