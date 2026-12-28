@@ -8,6 +8,8 @@ plugins {
     // Pinned at the root so the Vanniktech plugin can see the Kotlin
     // plugin classes when it's applied to the same Kotlin module.
     kotlin("jvm") version "2.2.0" apply false
+    // CycloneDX SBOMs for the published modules and the CLI jar (issue #59).
+    id("org.cyclonedx.bom") version "2.4.1" apply false
 }
 
 group = "group.esploro"
@@ -72,7 +74,12 @@ subprojects {
     val isCli = path == ":platform:cli:regulus-cli"
     val isServer = path == ":platform:server:regulus-server"
     val isLeafModule = name.startsWith("regulus-")
+    if (isCli) {
+        apply(plugin = "org.cyclonedx.bom")
+    }
+
     if (isPlatform && isLeafModule && !isGradlePlugin && !isCli && !isServer) {
+        apply(plugin = "org.cyclonedx.bom")
         apply(plugin = "com.vanniktech.maven.publish")
 
         configure<com.vanniktech.maven.publish.MavenPublishBaseExtension> {

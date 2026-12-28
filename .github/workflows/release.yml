@@ -56,6 +56,21 @@ jobs:
           ./gradlew --no-daemon :platform:cli:regulus-cli:shadowJar \
             -PregulusVersion=${{ steps.ver.outputs.version }}
 
+      - name: Build CycloneDX SBOMs
+        # One SBOM per published module and one for the CLI jar (issue #59).
+        run: ./gradlew --no-daemon cyclonedxBom -PregulusVersion=${{ steps.ver.outputs.version }}
+
+      - name: Collect SBOMs
+        run: |
+          mkdir -p sboms
+          cp platform/cli/regulus-cli/build/reports/bom.json \
+            "sboms/regulus-cli-${{ steps.ver.outputs.version }}.cdx.json"
+          for f in $(find platform -path '*/build/reports/bom.json' -not -path '*/regulus-cli/*'); do
+            mod=$(echo "$f" | sed -E 's#^platform/(.*)/build/reports/bom.json$#\1#' | tr '/' '-')
+            cp "$f" "sboms/${mod}-${{ steps.ver.outputs.version }}.cdx.json"
+          done
+          ls -l sboms
+
       - name: Extract release notes from CHANGELOG.md
         id: notes
         run: |
@@ -82,7 +97,8 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --title "${GITHUB_REF_NAME}" \
             --notes-file .release-notes.md \
-            platform/cli/regulus-cli/build/libs/regulus-cli-${{ steps.ver.outputs.version }}.jar
+            platform/cli/regulus-cli/build/libs/regulus-cli-${{ steps.ver.outputs.version }}.jar \
+            sboms/*.cdx.json
 
   # ─────────────────────────────────────────────────────────────────────
   # TIER 2 — GHCR CONTAINER IMAGE

@@ -7,6 +7,7 @@ API may change between minor versions.
 ## [Unreleased]
 
 ### Added
+- Publish a CycloneDX SBOM for each published module and for the CLI jar, attached to the GitHub Release (`sboms/*.cdx.json`).
 - Add request correlation IDs to the ADK Spring Boot starter. Validate inbound
   `X-Request-Id` and `traceparent` headers, generate a UUID when needed, return
   the ID in the response and propagate it to the MDC and audit events while
