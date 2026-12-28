@@ -260,6 +260,8 @@ async def test_require_confirmation_uses_deferred_approval_and_resumes_once():
     tool_events = [e for e in server.events if e["operation"] == "tool.call"]
     assert len(tool_events) == 1
     assert tool_events[0]["details"] == {"argument_names": ["amount"]}
+    assert "args" not in tool_events[0]
+    assert "amount" not in tool_events[0].get("details", {})
 
 
 async def test_http_500_blocks_model_and_tool_calls_fail_closed():
@@ -538,3 +540,66 @@ async def test_error_hooks_record_error_events_and_reraise():
     tool_error_ops = [e["operation"] for e in tool_server.events if e["type"] == "error"]
     assert "tool.error" in tool_error_ops
     assert "run.error" in tool_error_ops
+
+
+def _payment_agent(server: FakeServer, amount: int) -> tuple[Agent[Any, str], list[Any]]:
+    tool_returns: list[Any] = []
+
+    def model_fn(messages: list[Any], info: AgentInfo) -> ModelResponse:
+        for msg in messages:
+            if isinstance(msg, ModelRequest):
+                for part in msg.parts:
+                    if isinstance(part, ToolReturnPart) and part.tool_name == "payment":
+                        tool_returns.append(part.content)
+                        return ModelResponse(parts=[TextPart("done")])
+        return ModelResponse(parts=[ToolCallPart("payment", {"amount": amount})])
+
+    cap = RegulusCapability(server.client(), OK_CONTEXT)
+    agent = Agent(FunctionModel(model_fn), name="assistant", capabilities=[cap])
+
+    @agent.tool_plain
+    def payment(amount: int) -> dict[str, Any]:
+        return {"paid": amount}
+
+    return agent, tool_returns
+
+
+async def test_tool_call_sends_tool_args_to_check():
+    server = FakeServer()
+    agent, tool_returns = _payment_agent(server, 50)
+    await agent.run("Pay 50")
+
+    tool_checks = [c for c in server.checks if c["phase"] == "tool"]
+    assert len(tool_checks) == 1
+    assert tool_checks[0]["target"] == "payment"
+    assert tool_checks[0]["args"] == {"amount": 50}
+    assert tool_returns == [{"paid": 50}]
+    tool_events = [e for e in server.events if e["operation"] == "tool.call"]
+    assert len(tool_events) == 1
+    assert tool_events[0]["details"] == {"argument_names": ["amount"]}
+    assert "args" not in tool_events[0]
+    assert "amount" not in tool_events[0].get("details", {})
+
+
+def _amount_rule(body: dict[str, Any]) -> dict[str, Any] | None:
+    """Mimics a ``when.args.amount: {gt: 1000}`` block rule, failing closed without a number."""
+    if body["phase"] != "tool" or body.get("target") != "payment":
+        return None
+    amount = (body.get("args") or {}).get("amount")
+    if not isinstance(amount, (int, float)):
+        return _block("regulus-policy", "numeric_condition_invalid")
+    if amount > 1000:
+        return _block("regulus-policy", "payment_limit")
+    return None
+
+
+async def test_numeric_args_rule_allows_small_amount():
+    small = FakeServer(decide=_amount_rule)
+    agent, tool_returns = _payment_agent(small, 50)
+    await agent.run("Pay 50")
+    assert tool_returns == [{"paid": 50}]
+
+    large = FakeServer(decide=_amount_rule)
+    agent, tool_returns = _payment_agent(large, 5000)
+    await agent.run("Pay 5000")
+    assert tool_returns[0]["regulus"]["code"] == "payment_limit"

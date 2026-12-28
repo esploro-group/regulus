@@ -50,6 +50,7 @@ class _RegulusToolset(WrapperToolset[Any]):
             call_ctx,
             target=name,
             confirmation=confirmation,
+            args=tool_args,
         )
         if not decision.allowed:
             if decision.halts:
@@ -85,7 +86,8 @@ class RegulusCapability(AbstractCapability[Any]):
     * ``after_model_request``: records ``model.call``, then checks ``model_output``
       over the response's ``TextPart``s and returns redacted text or a refusal-only
       response.
-    * ``get_wrapper_toolset``: checks phase ``tool`` before executing each tool.
+    * ``get_wrapper_toolset``: checks phase ``tool`` before executing each tool,
+      sending the tool arguments as ``args`` so ``when.args.<name>`` rules evaluate.
       ``require_confirmation`` (when not yet approved) raises ``ApprovalRequired``
       so the application's deferred approval flow handles it; ``halt`` raises
       ``RegulusRefusedError``; other refusals return ``decision.as_tool_result()``.
