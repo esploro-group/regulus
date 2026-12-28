@@ -200,6 +200,11 @@ API may change between minor versions.
 
 ### Fixed
 
+- **`regulus-server` names the field and its allowed values for an unknown audit `type` or `outcome`.**
+  `POST /v1/audit/events` used to answer `Unknown type or outcome: No enum constant ...`, and the
+  Python adapter passed that Java message on. Each field is now checked on its own, e.g.
+  `outcome must be one of success, failure, blocked, partial; got 'ok'`, listing the values
+  documented in `openapi.yaml`. The accepted values are unchanged (#402).
 - `regulus-server` answers `400 bad_request` for a kill-switch scope other than `global`, `app:<name>`, `tenant:<name>` or `agent:<name>`, instead of storing and auditing a switch such as `Global` or `tenant-acme` that never stops a call (#394).
 - Python adapter: the Pydantic AI capability now sends the `agent` phase check and records `agent.start` in `before_run`, matching the ADK plugin.
 - Python adapter: the Pydantic AI capability now sends tool arguments to `/v1/check` as `args`, so `when.args.<name>` rules evaluate Pydantic AI tool calls instead of failing closed with `numeric_condition_invalid`. The `tool.call` audit event still records argument names only.
