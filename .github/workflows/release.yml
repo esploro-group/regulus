@@ -8,6 +8,8 @@ on:
 permissions:
   contents: write       # to create the GitHub Release + upload assets
   packages: write       # GHCR push
+  id-token: write       # keyless Sigstore signing for build provenance
+  attestations: write   # store build provenance attestations
 
 concurrency:
   group: release-${{ github.ref }}
@@ -75,6 +77,11 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Attest build provenance for the CLI jar
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: platform/cli/regulus-cli/build/libs/regulus-cli-${{ steps.ver.outputs.version }}.jar
+
       - name: Create GitHub Release with CLI jar attached
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -119,6 +126,19 @@ jobs:
           ./gradlew --no-daemon :examples:adk-vertex-agent-engine-deploy:jib \
             -Djib.to.image=ghcr.io/esploro-group/regulus-adk-demo \
             -PregulusVersion=${{ needs.github-release.outputs.version }}
+
+      - name: Read pushed image digest
+        id: digest
+        run: |
+          # Jib writes the digest of the image it pushed here.
+          echo "digest=$(cut -d: -f2 examples/adk-vertex-agent-engine-deploy/build/jib-image.digest)" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance for the container image
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ghcr.io/esploro-group/regulus-adk-demo
+          subject-digest: sha256:${{ steps.digest.outputs.digest }}
+          push-to-registry: true
 
   # ─────────────────────────────────────────────────────────────────────
   # TIER 3 — MAVEN CENTRAL (Sonatype Central Portal)

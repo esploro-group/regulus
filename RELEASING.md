@@ -185,6 +185,9 @@ Tag-push triggers `release.yml`.
   attached as `regulus-cli-X.Y.Z.jar`.
 - Check `ghcr.io/esploro-group/regulus-adk-demo:X.Y.Z` is reachable
   (`docker pull` test).
+- Check provenance for the CLI jar and the image:
+  `gh attestation verify regulus-cli-X.Y.Z.jar --repo esploro-group/regulus`
+  and `gh attestation verify oci://ghcr.io/esploro-group/regulus-adk-demo:X.Y.Z --repo esploro-group/regulus`.
 - If Tier 3 was enabled:
   - **Maven Central**: check the Deployments tab on the Central Portal
     at <https://central.sonatype.com/publishing/deployments>. With

@@ -7,6 +7,8 @@ API may change between minor versions.
 ## [Unreleased]
 
 ### Added
+- Release builds attest the CLI jar and the GHCR demo image with build
+  provenance (`gh attestation verify`).
 - Add request correlation IDs to the ADK Spring Boot starter. Validate inbound
   `X-Request-Id` and `traceparent` headers, generate a UUID when needed, return
   the ID in the response and propagate it to the MDC and audit events while
