@@ -199,6 +199,7 @@ API may change between minor versions.
 
 ### Fixed
 
+- `regulus-adk` (Python): `RegulusClient.check()` accepts a keyword-only `args` mapping and `before_tool_callback` forwards `tool_args` to `/v1/check`, so rules matching `when.args.<name>` evaluate Python tool calls properly while `after_tool_callback` continues to audit argument names only (#395).
 - `RateLimiter` keeps the time a partial token has earned when it refills, so a client sending slightly faster than the limit gets the configured rate instead of far fewer requests and extra HTTP 429s from `RateLimitFilter` (#371).
 - **`regulus policy test` no longer silently converts unquoted fixture values.** Identifier fields and claim values reject unquoted YAML 1.1 booleans and numbers with a quoting hint, as the policy loader does since #172, so `NO` no longer becomes `false` and `010` no longer becomes `8`. Attributes accept only `true`/`false` and reject numbers with a leading zero (#377).
 - `InMemoryModelRegistry` lower-cases the name with `Locale.ROOT` when generating a model ID, so `CREDIT RISK` no longer becomes `cred-t-r-sk-...` on a Turkish-locale JVM (#370).

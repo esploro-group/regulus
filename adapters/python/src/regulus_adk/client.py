@@ -256,6 +256,7 @@ class RegulusClient:
         target: str | None = None,
         texts: list[str] | None = None,
         confirmation: str | None = None,
+        args: Mapping[str, Any] | None = None,
     ) -> Decision:
         """Runs the controls for one step. Never raises: on any failure it returns a block."""
         body: dict[str, Any] = {"phase": phase, "context": context}
@@ -265,6 +266,8 @@ class RegulusClient:
             body["texts"] = texts
         if confirmation:
             body["confirmation"] = confirmation
+        if args is not None:
+            body["args"] = dict(args)
         try:
             r = await self._http.post("/v1/check", json=body)
         except httpx.HTTPError as e:
