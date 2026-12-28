@@ -384,6 +384,36 @@ class ControlPlaneHttpServerTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void theAuditTypeAndOutcomeMessagesListTheValuesInOpenApi() throws Exception {
+        HttpResponse<String> r = send("GET", "/v1/openapi.yaml", null, null);
+        assertThat(r.statusCode()).isEqualTo(200);
+        Map<String, Object> doc = new Yaml().load(r.body());
+        Map<String, Object> components = (Map<String, Object>) doc.get("components");
+        Map<String, Object> schemas = (Map<String, Object>) components.get("schemas");
+        Map<String, Object> request = (Map<String, Object>) schemas.get("AuditEventRequest");
+        Map<String, Object> properties = (Map<String, Object>) request.get("properties");
+        Map<String, Object> typeSchema = (Map<String, Object>) properties.get("type");
+        Map<String, Object> outcomeSchema = (Map<String, Object>) properties.get("outcome");
+        List<String> types = (List<String>) typeSchema.get("enum");
+        List<String> outcomes = (List<String>) outcomeSchema.get("enum");
+        assertThat(types).contains("llm_call");
+        assertThat(outcomes).contains("success");
+
+        HttpResponse<String> badType = send("POST", "/v1/audit/events",
+                Map.of("type", "nope", "operation", "model.call"), TOKEN);
+        assertThat(badType.statusCode()).isEqualTo(400);
+        assertThat(json(badType).get("message"))
+                .isEqualTo("type must be one of " + String.join(", ", types) + "; got 'nope'");
+
+        HttpResponse<String> badOutcome = send("POST", "/v1/audit/events",
+                Map.of("type", "llm_call", "operation", "model.call", "outcome", "nope"), TOKEN);
+        assertThat(badOutcome.statusCode()).isEqualTo(400);
+        assertThat(json(badOutcome).get("message"))
+                .isEqualTo("outcome must be one of " + String.join(", ", outcomes) + "; got 'nope'");
+    }
+
+    @Test
     void theOpenApiDocumentDescribesTheRoutesTheServerHas() throws Exception {
         HttpResponse<String> r = send("GET", "/v1/openapi.yaml", null, null);
         assertThat(r.statusCode()).isEqualTo(200);
