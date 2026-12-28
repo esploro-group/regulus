@@ -222,7 +222,9 @@ if (!decision.allowed()) {
   outside `aws_region_name`.
 - Region names are matched anywhere in an `api_base` host, so a resource merely named
   `...-uksouth` counts as `uksouth`.
-- The ADK plugins and the Python adapter do not consult the gateway yet.
+- The Java ADK plugins do not consult the gateway yet. The Python adapter does when
+  `RegulusPlugin(gateway=GatewayRegionResolver(...))` is set; see
+  [Behind an LLM gateway](../../adapters/python/README.md#behind-an-llm-gateway).
 
 ### The gateway keeps its own copy
 

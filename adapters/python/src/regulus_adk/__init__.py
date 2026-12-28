@@ -11,9 +11,11 @@ from typing import Any
 
 from . import state
 from .client import Decision, RegulusClient, RegulusRefusedError, RegulusUnavailableError
+from .gateway import GatewayRegionResolver
 
 __all__ = [
     "Decision",
+    "GatewayRegionResolver",
     "RegulusCapability",
     "RegulusClient",
     "RegulusPlugin",

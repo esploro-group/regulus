@@ -104,7 +104,23 @@ class DoctorCommandTest {
         assertThat(sw.toString()).contains("✓ application.yaml present");
     }
 
-    private static void writeWellFormedProject(Path tempDir) throws IOException {
+    @Test
+        void invalidUtf8BuildFileFailsWithoutStackTrace(@TempDir Path tempDir) throws IOException {
+                writeWellFormedProject(tempDir);
+                Files.write(tempDir.resolve("build.gradle.kts"), new byte[] {(byte) 0xC3, 0x28});
+                StringWriter sw = new StringWriter();
+
+                int exit = new CommandLine(new DoctorCommand())
+                        .setOut(new PrintWriter(sw, true))
+                        .execute("--dir=" + tempDir);
+
+                assertThat(exit).isEqualTo(1);
+                assertThat(sw.toString())
+                        .contains("✗ build.gradle.kts is not valid UTF-8", "✓ profiles declared")
+                        .doesNotContain("MalformedInputException");
+        }
+
+        private static void writeWellFormedProject(Path tempDir) throws IOException {
         writeWellFormedProject(tempDir, "application.yaml");
     }
 

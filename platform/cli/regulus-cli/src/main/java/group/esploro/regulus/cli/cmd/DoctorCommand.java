@@ -5,7 +5,9 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Spec;
 
+import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.MalformedInputException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -43,13 +45,13 @@ public final class DoctorCommand implements Callable<Integer> {
         ok &= check(appYaml, appYaml.getFileName().toString(), out);
 
         if (Files.exists(buildFile)) {
-            String build = Files.readString(buildFile);
+            String build = readUtf8(buildFile, out);
             ok &= contains(build, "com.google.adk:google-adk", "ADK dependency declared", out);
             ok &= contains(build, "group.esploro", "Regulus BOM / module declared", out);
         }
 
         if (Files.exists(appYaml)) {
-            String yaml = Files.readString(appYaml);
+            String yaml = readUtf8(appYaml, out);
             ok &= contains(yaml, "regulus:", "Regulus YAML root present", out);
             ok &= contains(yaml, "compliance:", "compliance section present", out);
             ok &= contains(yaml, "profiles:", "profiles declared", out);
@@ -84,7 +86,19 @@ public final class DoctorCommand implements Callable<Integer> {
         return false;
     }
 
-    private boolean contains(String body, String needle, String label, PrintWriter out) {
+    private String readUtf8(Path file, PrintWriter out) throws IOException {
+                try {
+                        return Files.readString(file);
+                } catch (MalformedInputException e) {
+                        out.println("✗ " + file.getFileName() + " is not valid UTF-8");
+                        return null;
+                }
+        }
+
+        private boolean contains(String body, String needle, String label, PrintWriter out) {
+                if (body == null) {
+                        return false;
+                }
         if (body.contains(needle)) {
             out.println("✓ " + label);
             return true;
