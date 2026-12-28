@@ -74,8 +74,9 @@ class RegulusCapability(AbstractCapability[Any]):
 
     Matches the order and meaning of :class:`~regulus_adk.plugin.RegulusPlugin`:
 
-    * ``before_run``: kill switch and run-level checks. A refusal raises
-      :class:`~regulus_adk.RegulusRefusedError`.
+    * ``before_run``: checks phase ``run`` (kill switch), then records ``agent.start``
+      and checks phase ``agent`` (kill switch and data residency) with the agent name
+      as target. A refusal at either phase raises :class:`~regulus_adk.RegulusRefusedError`.
     * ``before_model_request``: checks phase ``model`` with the text of every
       ``UserPromptPart`` (string content and text items), ``SystemPromptPart`` and
       ``TextPart``. On allow, replaces those texts with ``Decision.texts`` (failing
@@ -133,6 +134,16 @@ class RegulusCapability(AbstractCapability[Any]):
             call_ctx,
             target=call_ctx.get("app_name"),
         )
+        if not decision.allowed:
+            raise RegulusRefusedError(decision)
+        agent_name = call_ctx.get("agent_name")
+        await self.client.record(
+            call_ctx,
+            type="agent_invocation",
+            operation="agent.start",
+            resource=agent_name,
+        )
+        decision = await self.client.check("agent", call_ctx, target=agent_name)
         if not decision.allowed:
             raise RegulusRefusedError(decision)
 

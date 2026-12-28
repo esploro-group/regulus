@@ -126,7 +126,7 @@ async def test_user_prompt_pii_is_redacted_before_model():
     assert IBAN not in sent
     assert "<EMAIL_1>" in sent
     assert "<IBAN_1>" in sent
-    assert [c["phase"] for c in server.checks] == ["run", "model", "model_output"]
+    assert [c["phase"] for c in server.checks] == ["run", "agent", "model", "model_output"]
 
 
 async def test_model_reply_pii_is_redacted_in_output():
@@ -365,6 +365,53 @@ async def test_run_refusal_raises_regulus_refused_error_before_model_call():
     assert exc_info.value.decision.halts
     assert not model_called
     assert [c["phase"] for c in server.checks] == ["run"]
+
+
+async def test_agent_phase_residency_block_raises_before_model_call():
+    server = FakeServer(
+        decide=lambda body: _block("regulus-data-residency", "residency_violation")
+        if body["phase"] == "agent"
+        else None
+    )
+    model_called = False
+
+    def model_fn(messages: list[Any], info: AgentInfo) -> ModelResponse:
+        nonlocal model_called
+        model_called = True
+        return ModelResponse(parts=[TextPart("never")])
+
+    cap = RegulusCapability(server.client(), OK_CONTEXT)
+    agent = Agent(FunctionModel(model_fn), name="assistant", capabilities=[cap])
+
+    with pytest.raises(RegulusRefusedError) as exc_info:
+        await agent.run("Hello")
+
+    assert exc_info.value.decision.code == "residency_violation"
+    assert not model_called
+    assert [c["phase"] for c in server.checks] == ["run", "agent"]
+
+
+async def test_allowed_run_records_agent_start_and_checks_agent_phase():
+    server = FakeServer()
+
+    def model_fn(messages: list[Any], info: AgentInfo) -> ModelResponse:
+        return ModelResponse(parts=[TextPart("ok")])
+
+    cap = RegulusCapability(server.client(), OK_CONTEXT)
+    agent = Agent(FunctionModel(model_fn), name="assistant", capabilities=[cap])
+    await agent.run("Hello")
+
+    starts = [e for e in server.events if e["operation"] == "agent.start"]
+    assert len(starts) == 1
+    assert starts[0]["type"] == "agent_invocation"
+    assert starts[0]["resource"] == "assistant"
+    agent_checks = [c for c in server.checks if c["phase"] == "agent"]
+    assert len(agent_checks) == 1
+    assert agent_checks[0]["target"] == "assistant"
+    phases = [c["phase"] for c in server.checks]
+    assert phases.index("run") < phases.index("agent") < phases.index("model")
+    # agent.start is the first audit event of the run.
+    assert server.events[0]["operation"] == "agent.start"
 
 
 async def test_context_from_merges_per_run_deps():

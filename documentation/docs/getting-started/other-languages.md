@@ -125,10 +125,10 @@ agent = Agent(
 )
 ```
 
-`RegulusCapability` checks `run`, `model`, `model_output` and `tool` against the same
+`RegulusCapability` checks `run`, `agent`, `model`, `model_output` and `tool` against the same
 `regulus-server`, redacts PII in prompts and replies, maps `require_confirmation` to Pydantic AI's
-`ApprovalRequired` / `DeferredToolRequests` flow, records `model.call`, `tool.call` (argument
-names only) and error events, and fails closed. See the
+`ApprovalRequired` / `DeferredToolRequests` flow, records `agent.start`, `model.call`, `tool.call`
+(argument names only) and error events, and fails closed. See the
 [adapter README](https://github.com/esploro-group/regulus/tree/main/adapters/python#pydantic-ai)
 for the hook mapping.
 

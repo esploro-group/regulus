@@ -146,7 +146,7 @@ agent = Agent(
 
 | Pydantic AI hook | Regulus controls (run by the server) |
 |---|---|
-| `before_run` | checks phase `run`; on refusal or halt, raises `RegulusRefusedError` |
+| `before_run` | checks phase `run`, then records `agent.start` and checks phase `agent` (kill switch and data residency) with the agent name as target; on refusal or halt at either phase, raises `RegulusRefusedError` |
 | `before_model_request` | checks phase `model` over `UserPromptPart`, `SystemPromptPart`, and `TextPart` texts; replaces with redacted text, raises `SkipModelRequest` on block, or `RegulusRefusedError` on halt |
 | `after_model_request` | records `model.call`, then checks phase `model_output` over response `TextPart`s and returns redacted text or a refusal-only response |
 | `get_wrapper_toolset` | checks phase `tool` before executing each tool; maps `require_confirmation` to `ApprovalRequired`, raises `RegulusRefusedError` on halt, returns `decision.as_tool_result()` on block, and records `tool.call` (argument names only) after allowed calls |
