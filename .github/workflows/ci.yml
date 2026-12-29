@@ -188,6 +188,24 @@ jobs:
         if: always()
         run: cat build/regulus-server.log || true
 
+  go-adapter:
+    # The Go ADK adapter: formatting, vet, unit and race-enabled tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: adapters/go/go.mod
+          cache-dependency-path: adapters/go/go.mod
+
+      - name: Format, vet and test
+        working-directory: adapters/go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 -race ./...
+
   docs:
     runs-on: ubuntu-latest
     steps:
