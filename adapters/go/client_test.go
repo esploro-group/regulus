@@ -93,6 +93,7 @@ func TestCheckFailClosed(t *testing.T) {
 		}, false, false, Unreachable, "timeout"},
 		{"empty body", write(""), false, false, Unreachable, "unreadable response"},
 		{"unreadable body", write("not json"), false, false, Unreachable, "unreadable response"},
+		{"unknown decision", write(`{"decision":"ALLOW","texts":["ok"],"redactions":{}}`), false, false, Unreachable, "unreadable response"},
 		{"trailing data", write(good + " {}"), false, false, Unreachable, "unreadable response"},
 		{"oversized body", write(good + strings.Repeat(" ", MaxDecisionBody+1)), false, false, Unreachable, "oversized response"},
 		{"cancelled context", write(good), false, true, Unreachable, "context canceled"},
@@ -159,6 +160,39 @@ func TestCheckDoesNotFollowRedirect(t *testing.T) {
 	d := c.Check(context.Background(), "model", nil, CheckOptions{Texts: []string{"hello"}})
 	if d.Allowed() || targetCalls != 0 || !strings.Contains(d.Reason, "unexpected status") {
 		t.Errorf("redirect was followed: decision=%#v targetCalls=%d", d, targetCalls)
+	}
+}
+
+func TestCheckContextCancelledDuringRequest(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(started)
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	defer s.Close()
+	defer close(release)
+	c, err := NewClient(WithBaseURL(s.URL), WithToken("test-token"), WithTimeout(5*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan Decision, 1)
+	go func() {
+		done <- c.Check(ctx, "model", nil, CheckOptions{Texts: []string{"hello"}})
+	}()
+	<-started
+	cancel()
+	select {
+	case d := <-done:
+		if d.Allowed() || d.Code != Unreachable || !strings.Contains(d.Reason, "context canceled") {
+			t.Errorf("cancelled check did not fail closed: %#v", d)
+		}
+	case <-time.After(2 * time.Second):
+		t.Error("Check did not return after context cancellation")
 	}
 }
 
@@ -283,7 +317,7 @@ func TestClientValidationAndKillSwitch(t *testing.T) {
 }
 
 func TestTokenNeverLogged(t *testing.T) {
-	const secret = "super-secret-bearer-token"
+	const secret = "test-token"
 	var logs bytes.Buffer
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(503)
