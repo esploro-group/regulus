@@ -13,7 +13,7 @@ the same code in every language. The reasons are in
 |---|---|---|---|
 | Java | `com.google.adk:google-adk` 2.0.0 (1.16.0 nightly) | In process: the plugins in `regulus-ai-adk-plugins`, registered by the Spring Boot starter or `RegulusPlugins` | Implemented, tested in CI |
 | Python | `google-adk` 2.16.1 | `RegulusPlugin` in [`adapters/python`](https://github.com/esploro-group/regulus/tree/main/adapters/python), calling `regulus-server` | Implemented, tested in CI against a real server (alpha; not on PyPI) |
-| Go | `google.golang.org/adk/v2` | Planned adapter calling `regulus-server` | Open: [#92](https://github.com/esploro-group/regulus/issues/92) |
+| Go | `google.golang.org/adk/v2` v2.10.0 (Go 1.26.12) | `regulusadk.NewPlugin` in [`adapters/go`](https://github.com/esploro-group/regulus/tree/main/adapters/go), calling `regulus-server` | Implemented, tested in CI against a real server (alpha; not yet published as a tagged module) |
 | TypeScript | `@google/adk` | Planned adapter calling `regulus-server` | Open: [#93](https://github.com/esploro-group/regulus/issues/93) |
 
 ## Run the control plane
@@ -132,9 +132,26 @@ agent = Agent(
 [adapter README](https://github.com/esploro-group/regulus/tree/main/adapters/python#pydantic-ai)
 for the hook mapping.
 
-## Go and TypeScript
+## Go
 
-Not built yet. [#92](https://github.com/esploro-group/regulus/issues/92) (Go) and
-[#93](https://github.com/esploro-group/regulus/issues/93) (TypeScript) describe the work, with the
-ADK plugin API for each language and the API contract; the Python adapter is the reference.
+From `adapters/go` (Go 1.26.12 or later, as required by `google.golang.org/adk/v2` v2.10.0):
+
+```bash
+go build ./... && go vet ./... && go test ./...
+REGULUS_SERVER_TOKEN=dev-token go run ./examples/quickstart
+```
+
+`regulusadk.NewClient()` reads `REGULUS_SERVER_URL` (default `http://127.0.0.1:8787`),
+`REGULUS_SERVER_TOKEN` and `REGULUS_SERVER_TIMEOUT` (default `5.0` seconds, positive and
+finite). `regulusadk.NewPlugin(client)` returns the ADK `plugin.Plugin` to register first in
+`runner.PluginConfig.Plugins`. The session-state keys are the same as in Java and Python.
+An offline example agent (stub model, no API keys) is in
+`adapters/go/examples/quickstart/main.go`; the
+[adapter README](https://github.com/esploro-group/regulus/tree/main/adapters/go) shows the
+callback mapping, the kill-switch client and the audit-chain check.
+
+## TypeScript
+
+Not built yet. [#93](https://github.com/esploro-group/regulus/issues/93) describes the work, with
+the ADK plugin API and the API contract; the Python and Go adapters are the reference.
 Contributions are welcome.

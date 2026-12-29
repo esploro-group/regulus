@@ -335,11 +335,11 @@ language gets the same decisions and one audit chain.
 |---|---|---|---|
 | Java | `com.google.adk:google-adk` 2.0.0 (newest 1.x nightly) | In process: `regulus-ai-adk-plugins` | Implemented |
 | Python | `google-adk` 2.16.1 | [`adapters/python`](adapters/python/README.md) → `regulus-server` | Implemented (alpha; not on PyPI) |
-| Go | `google.golang.org/adk/v2` | adapter → `regulus-server` | Open: [#92](https://github.com/esploro-group/regulus/issues/92) |
+| Go | `google.golang.org/adk/v2` v2.10.0 (Go 1.26.12) | [`adapters/go`](adapters/go/README.md) → `regulus-server` | Implemented (alpha; not yet published as a tagged module) |
 | TypeScript | `@google/adk` | adapter → `regulus-server` | Open: [#93](https://github.com/esploro-group/regulus/issues/93) |
 
 See [Other ADK languages](documentation/docs/getting-started/other-languages.md) to run the
-server and the Python example.
+server and the Python and Go examples.
 
 ## Distribution
 

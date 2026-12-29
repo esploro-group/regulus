@@ -634,3 +634,19 @@ func TestFailClosedWhenServerUnavailable(t *testing.T) {
 		})
 	}
 }
+
+func TestRedactedTextCountMismatchBlocksModelCall(t *testing.T) {
+	h := newHarness(t, func(phase string, body map[string]any) map[string]any {
+		if phase == "model" {
+			return map[string]any{"decision": "allow", "texts": []string{}, "redactions": map[string]int{}}
+		}
+		return nil
+	})
+	reply, _ := h.turn(t, "Hello", goodState())
+	if h.model.calls != 0 {
+		t.Errorf("model was called %d times on a text-count mismatch", h.model.calls)
+	}
+	if !strings.Contains(reply, "redacted text count mismatch") {
+		t.Errorf("count-mismatch refusal missing: %q", reply)
+	}
+}

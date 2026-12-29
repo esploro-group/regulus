@@ -189,22 +189,76 @@ jobs:
         run: cat build/regulus-server.log || true
 
   go-adapter:
-    # The Go ADK adapter: formatting, vet, unit and race-enabled tests.
+    # The Go ADK adapter against a real regulus-server: build, vet, unit and
+    # server-backed tests, the offline example agent, and the audit chain check.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache Gradle
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build regulus-server and the CLI
+        run: ./gradlew --no-daemon :platform:server:regulus-server:shadowJar :platform:cli:regulus-cli:shadowJar
 
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: adapters/go/go.mod
           cache-dependency-path: adapters/go/go.mod
 
-      - name: Format, vet and test
+      - name: Start regulus-server
+        env:
+          REGULUS_SERVER_TOKEN: ci-token
+        run: |
+          mkdir -p build
+          nohup java -jar platform/server/regulus-server/build/libs/regulus-server-*.jar serve \
+            --profiles eu-ai-act,uk-gdpr,fca-sysc --deployment-region europe-west2 \
+            --audit-file build/regulus-go-audit.jsonl > build/regulus-go-server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8787/v1/health && exit 0
+            sleep 1
+          done
+          cat build/regulus-go-server.log
+          exit 1
+
+      - name: Build, vet and test (unit and against the server)
         working-directory: adapters/go
+        env:
+          REGULUS_SERVER_URL: http://127.0.0.1:8787
+          REGULUS_SERVER_TOKEN: ci-token
         run: |
           test -z "$(gofmt -l .)"
+          go build ./...
           go vet ./...
           go test -count=1 -race ./...
+
+      - name: Example agent (offline, stub model)
+        working-directory: adapters/go
+        env:
+          REGULUS_SERVER_TOKEN: ci-token
+        run: go run ./examples/quickstart
+
+      - name: Verify the audit chain the server wrote
+        run: |
+          JAR=$(ls platform/cli/regulus-cli/build/libs/regulus-cli-*.jar | grep -v sources | grep -v javadoc | head -1)
+          java -jar "$JAR" audit verify build/regulus-go-audit.jsonl
+
+      - name: Server log
+        if: always()
+        run: cat build/regulus-go-server.log || true
 
   docs:
     runs-on: ubuntu-latest
