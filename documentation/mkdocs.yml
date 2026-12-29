@@ -170,6 +170,7 @@ nav:
           - MetricStream: governance/grc/metricstream.md
           - Generic webhook: governance/grc/webhook.md
       - Evidence schema: governance/evidence-schema.md
+      - Evidence import: governance/evidence-import.md
       - Program operating model: governance/program-operating-model.md
   - Operations:
       - Observability: operations/observability.md
