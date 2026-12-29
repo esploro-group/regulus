@@ -1,8 +1,6 @@
 package group.esploro.regulus.privacy.filter;
 
-import group.esploro.regulus.privacy.Bic;
-import group.esploro.regulus.privacy.Iban;
-import group.esploro.regulus.privacy.UkAccountNumber;
+import group.esploro.regulus.privacy.patterns.PiiCatalogue;
 import group.esploro.regulus.privacy.model.RedactionResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,95 +107,14 @@ public class PiiPatternFilter implements PrivacyFilter {
     }
 
     private List<PiiPattern> buildDefaultPatterns() {
-        return List.of(
-            // Match the whole IBAN before a numeric part can be mistaken for a card or account number.
-            new PiiPattern(
-                "iban",
-                "BANK_ACCOUNT",
-                Iban.CANDIDATE,
-                "[IBAN:redacted]",
-                Iban::isValid
-            ),
-
-            // UK National Insurance Number
-            new PiiPattern(
-                "uk-nino",
-                "NATIONAL_ID",
-                Pattern.compile("\\b[A-CEGHJ-PR-TW-Z]{2}\\s?\\d{2}\\s?\\d{2}\\s?\\d{2}\\s?[A-D]\\b", Pattern.CASE_INSENSITIVE),
-                "[NINO:redacted]"
-            ),
-
-            // UK Sort Code
-            new PiiPattern(
-                "uk-sort-code",
-                "BANK_IDENTIFIER",
-                Pattern.compile("\\b\\d{2}-\\d{2}-\\d{2}\\b"),
-                "[SORT:**-**-**]"
-            ),
-
-            // UK Bank Account Number (8 digits)
-            new PiiPattern(
-                "uk-account-number",
-                "BANK_ACCOUNT",
-                Pattern.compile("\\b\\d{8}\\b"),
-                "[ACCT:********]",
-                UkAccountNumber::isValid
-            ),
-
-            // Payment card numbers (ISO/IEC 7812-1): 4-4-4-4 (16 digits),
-            // Amex 4-6-5 (15 digits), and plain 13-19 digit runs.
-            // Backreferences keep separators consistent within a grouped number.
-            // Only matches that pass the Luhn check are redacted, so timestamps
-            // and long references are left alone.
-            new PiiPattern(
-                "card-number",
-                "PAYMENT_CARD",
-                Pattern.compile("\\b(?:\\d{4}([- ]?)\\d{4}\\1\\d{4}\\1\\d{4}|\\d{4}([- ]?)\\d{6}\\2\\d{5}|\\d{13,19})\\b"),
-                "[CARD:****-****-****-****]",
-                Luhn::isValid
-            ),
-
-            // UK Phone Number
-            new PiiPattern(
-                "uk-phone",
-                "PHONE",
-                Pattern.compile("\\b(?:(?:\\+44\\s?|0)(?:7\\d{3}|\\d{4}))\\s?\\d{3}\\s?\\d{3}\\b"),
-                "[PHONE:redacted]"
-            ),
-
-            // Email Address
-            new PiiPattern(
-                "email",
-                "EMAIL",
-                Pattern.compile("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b"),
-                "[EMAIL:redacted]"
-            ),
-
-            // UK Postcode
-            new PiiPattern(
-                "uk-postcode",
-                "ADDRESS",
-                Pattern.compile("\\b[A-Z]{1,2}\\d[A-Z\\d]?\\s*\\d[A-Z]{2}\\b", Pattern.CASE_INSENSITIVE),
-                "[POST:redacted]"
-            ),
-
-            // Date of Birth patterns (common formats)
-            new PiiPattern(
-                "dob-dmy",
-                "DATE_OF_BIRTH",
-                Pattern.compile("\\b(?:0?[1-9]|[12]\\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\\d{2}\\b"),
-                "[DOB:**/**/****]"
-            ),
-
-            // BIC/SWIFT Code
-            new PiiPattern(
-                "bic-swift",
-                "BANK_IDENTIFIER",
-                Pattern.compile("\\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\\b"),
-                "[BIC:redacted]",
-                Bic::isValid
-            )
-        );
+        return PiiCatalogue.filterDefaults().stream()
+            .map(entry -> new PiiPattern(
+                entry.name(),
+                entry.fieldType(),
+                entry.pattern(),
+                entry.mask(),
+                entry.validator()))
+            .toList();
     }
 
     /**

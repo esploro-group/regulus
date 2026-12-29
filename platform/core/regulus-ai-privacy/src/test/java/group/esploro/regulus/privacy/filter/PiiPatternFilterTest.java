@@ -308,6 +308,27 @@ class PiiPatternFilterTest {
         }
     }
 
+    @Nested
+    @DisplayName("Shared catalogue rules")
+    class SharedCatalogue {
+
+        @Test
+        @DisplayName("NINO follows strict HMRC rules and is case-insensitive")
+        void ninoFollowsStrictHmrcRules() {
+            assertThat(filter.redact("AB 12 34 56 C").redactedContent()).isEqualTo("[NINO:redacted]");
+            assertThat(filter.redact("ab123456c").redactedContent()).isEqualTo("[NINO:redacted]");
+            assertThat(filter.redact("GB123456A").hasRedactions()).isFalse();
+            assertThat(filter.redact("AB 12 3456 C").hasRedactions()).isFalse();
+        }
+
+        @Test
+        @DisplayName("sort code accepts consistent single-space separators")
+        void sortCodeAcceptsSpaces() {
+            assertThat(filter.redact("Sort code: 12 34 56").redactedContent())
+                    .isEqualTo("Sort code: [SORT:**-**-**]");
+        }
+    }
+
     @Test
     @DisplayName("should include metadata about patterns checked")
     void shouldIncludeMetadata() {

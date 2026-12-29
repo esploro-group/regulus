@@ -4,8 +4,10 @@
     The plugin runs in `beforeModelCallback`, where it rewrites every text part and every tool
     result (`functionResponse`) of the request, and in `afterModelCallback`, where it redacts the
     reply. Tokens such as `<NINO_1>` are numbered consistently within a request, and only counts
-    per pattern reach the audit trail. Not yet: one pattern catalogue shared with the privacy
-    filter ([#47](https://github.com/esploro-group/regulus/issues/47)). See [Project status](../status.md).
+    per pattern reach the audit trail. Built-in patterns come from one shared catalogue in
+    `regulus-ai-privacy` (`group.esploro.regulus.privacy.patterns.PiiCatalogue`), used by this
+    plugin, the Spring `PiiPatternFilter` and the LangChain4j guardrails
+    ([#47](https://github.com/esploro-group/regulus/issues/47)). See [Project status](../status.md).
 
 ## In one sentence
 
@@ -77,10 +79,10 @@ auditor knows what "redacted" does and does not mean.
 
 | Pattern | Format it matches | Source standard | Known misses / false positives |
 |---|---|---|---|
-| `NINO` | UK National Insurance number: two letters, six digits, one letter A–D, compact (e.g. `AB123456C`) or spaced (e.g. `AB 12 34 56 C`) | HMRC National Insurance Manual **NIM39110** | Excludes prefixes HMRC never issues (`BG`, `GB`, `KN`, `NK`, `NT`, `TN`, `ZZ`) and letters D/F/I/Q/U/V; `O` is rejected as the second letter ([#28](https://github.com/esploro-group/regulus/issues/28)). Only the exact spaced format is matched; inconsistent spacing such as `AB 12 3456 C` is not. |
+| `NINO` | UK National Insurance number: two letters, six digits, one letter A–D, compact (e.g. `AB123456C`) or consistently spaced (e.g. `AB 12 34 56 C`); case-insensitive ([#47](https://github.com/esploro-group/regulus/issues/47)) | HMRC National Insurance Manual **NIM39110** | Excludes prefixes HMRC never issues (`BG`, `GB`, `KN`, `NK`, `NT`, `TN`, `ZZ`) and letters D/F/I/Q/U/V; `O` is rejected as the second letter ([#28](https://github.com/esploro-group/regulus/issues/28)). Inconsistent spacing such as `AB 12 3456 C` is not matched. |
 | `IBAN` | International Bank Account Number: country code + 2 check digits + up to 30 alphanumerics, compact or space-separated groups of four (e.g. `GB82 WEST 1234 5698 7654 32`); case-insensitive | **ISO 13616-1** | Checks the country-specific length and MOD 97-10 checksum before redaction ([#53](https://github.com/esploro-group/regulus/issues/53)). This does not verify that the account exists. |
 | `BIC` | Bank Identifier Code / SWIFT code: 4 letters + 2 letters + 2 alphanumerics, optional 3-letter branch, e.g. `DEUTDEFFXXX` | **ISO 9362** | Characters 5–6 must be an ISO 3166-1 alpha-2 country code (plus `XK`), so ordinary words such as `PASSWORD` (WO) and `TRANSFER` (SF) are no longer matched ([#110](https://github.com/esploro-group/regulus/issues/110)). This only *reduces* false positives: a word like `CUSTOMER` (OM, Oman) or `TERMINAL` (IN, India) still matches; there is no BIC directory lookup. |
-| `SORT_CODE` | UK sort code as `12-34-56` or `12 34 56`, with a consistent `-` or single-space separator | UK sort code (Bankers' Clearing House convention) | Mixed separators (e.g. `12-34 56`) are not matched. The bare `123456` form is deliberately **not** matched because a bare six-digit run collides with dates such as `171226` ([#102](https://github.com/esploro-group/regulus/issues/102)). |
+| `SORT_CODE` | UK sort code as `12-34-56` or `12 34 56`, with a consistent `-` or single-space separator; shared with the Spring filter ([#47](https://github.com/esploro-group/regulus/issues/47)) | UK sort code (Bankers' Clearing House convention) | Mixed separators (e.g. `12-34 56`) are not matched. The bare `123456` form is deliberately **not** matched because a bare six-digit run collides with dates such as `171226` ([#102](https://github.com/esploro-group/regulus/issues/102)). |
 | `UK_ACCOUNT_NUMBER` | Eight-digit UK bank account number | UK bank account number convention | Compact calendar dates in `yyyyMMdd` form with a year 1900–2099 (e.g. `20261214`) are rejected, since they are commonly dates rather than account numbers ([#111](https://github.com/esploro-group/regulus/issues/111)). A non-date like `20260230` still matches. Trade-off: an account number that happens to be a valid date in that range is now missed; no bank-account validation is possible without the bank's modulus tables. |
 | `UK_POSTCODE` | Royal Mail postcode, e.g. `SW1A 1AA`, with or without a space; case-insensitive | Royal Mail postcode format | Shape match only — no postcode-directory lookup, so a lookalike with a valid shape can match. Lower- and mixed-case input (e.g. `sw1a 1aa`) is now matched ([#101](https://github.com/esploro-group/regulus/issues/101)). |
 | `EMAIL` | Common email address shape, e.g. `test@example.com` | RFC 5322 (address shape, simplified) | Deliberately permissive shape match; unusual but valid addresses may be missed and lookalike strings may match. |
@@ -91,9 +93,20 @@ by the Spring privacy filter (`PiiPatternFilter`). Its `card-number` rule
 matches 13–19 digit PANs, including 15-digit American Express numbers
 ([#42](https://github.com/esploro-group/regulus/issues/42)), and redacts only
 matches that pass the Luhn check, so timestamps and long references are left
-alone ([#52](https://github.com/esploro-group/regulus/issues/52)). A single
-shared pattern catalogue for both the plugin and the filter is tracked in
-[#47](https://github.com/esploro-group/regulus/issues/47).
+alone ([#52](https://github.com/esploro-group/regulus/issues/52)).
+
+### Shared catalogue
+
+`PiiCatalogue` in `regulus-ai-privacy` is the only place built-in PII regexes are
+defined. Each entry carries its identifier name, field type, pattern, optional
+check-digit / shape validator, filter mask text and source citation. The ADK
+plugin, the Spring `PiiPatternFilter` and the LangChain4j guardrails all read
+from it, so the strict HMRC NINO rules, consistent sort-code separators,
+case-insensitive postcode/NINO matching, `Iban.CANDIDATE` + MOD 97-10,
+modulus-11 NHS Number and Luhn card checks apply identically across components
+([#47](https://github.com/esploro-group/regulus/issues/47)). Components differ
+only in which identifiers they enable: the ADK plugin and the LangChain4j
+guardrails include NHS Number, while the Spring filter's default set does not.
 
 ## What it actually requires of an engineer
 

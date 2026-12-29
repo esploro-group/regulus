@@ -7,9 +7,7 @@ import com.google.adk.plugins.BasePlugin;
 import com.google.genai.types.Content;
 import com.google.genai.types.FunctionResponse;
 import com.google.genai.types.Part;
-import group.esploro.regulus.privacy.Bic;
-import group.esploro.regulus.privacy.Iban;
-import group.esploro.regulus.privacy.UkAccountNumber;
+import group.esploro.regulus.privacy.patterns.PiiCatalogue;
 import io.reactivex.rxjava3.core.Maybe;
 
 import java.util.ArrayList;
@@ -215,14 +213,8 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
         private final List<NamedPattern> patterns = new ArrayList<>();
 
         public Builder builtin(BuiltInPattern p) {
-            Predicate<String> validator = switch (p) {
-                case IBAN -> Iban::isValid;
-                case NHS_NUMBER -> NhsNumber::isValid;
-                case BIC -> Bic::isValid;
-                case UK_ACCOUNT_NUMBER -> UkAccountNumber::isValid;
-                default -> null;
-            };
-            patterns.add(new NamedPattern(p.name(), BuiltInPatterns.regex(p), validator));
+            PiiCatalogue.Entry entry = PiiCatalogue.of(PiiCatalogue.Identifier.valueOf(p.name()));
+            patterns.add(new NamedPattern(p.name(), entry.pattern(), entry.validator()));
             return this;
         }
 

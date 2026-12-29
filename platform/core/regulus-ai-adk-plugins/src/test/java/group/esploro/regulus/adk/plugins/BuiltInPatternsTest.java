@@ -19,6 +19,12 @@ class BuiltInPatternsTest {
         assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, nino)).isTrue();
     }
 
+    @ParameterizedTest(name = "case-insensitive NINO: {0}")
+    @ValueSource(strings = {"ab123456c", "ab 12 34 56 c", "jG 10 37 59 A"})
+    void ninoMatchesLowerCase(String nino) {
+        assertThat(matches(RegulusPrivacyPlugin.BuiltInPattern.NINO, nino)).isTrue();
+    }
+
     @ParameterizedTest(name = "invalid NINO: {0}")
     @ValueSource(strings = {
             "GB123456A", "BG123456A", // GB/BG prefixes are not used (NIM39110)
