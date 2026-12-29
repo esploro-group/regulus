@@ -163,6 +163,27 @@ jobs:
           JAR=$(ls platform/cli/regulus-cli/build/libs/regulus-cli-*.jar | grep -v sources | grep -v javadoc | head -1)
           java -jar "$JAR" audit verify build/regulus-python-audit.jsonl
 
+      - name: Python reference verifier tests
+        run: python -m unittest discover -s tools -p 'test_*.py' -v
+
+      - name: Verify the audit chain with the Python reference verifier
+        run: python tools/verify.py build/regulus-python-audit.jsonl
+
+      - name: The Python verifier rejects an edited copy
+        run: |
+          python - <<'PY'
+          import json
+          lines = open("build/regulus-python-audit.jsonl", encoding="utf-8").read().splitlines()
+          sealed = json.loads(lines[0])
+          sealed["event"]["message"] = (sealed["event"]["message"] or "") + " (edited)"
+          lines[0] = json.dumps(sealed, ensure_ascii=False)
+          open("build/regulus-python-audit-edited.jsonl", "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          PY
+          status=0
+          python tools/verify.py build/regulus-python-audit-edited.jsonl || status=$?
+          echo "exit code on the edited copy: $status"
+          test "$status" -eq 1
+
       - name: Server log
         if: always()
         run: cat build/regulus-server.log || true

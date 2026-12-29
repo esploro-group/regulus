@@ -118,3 +118,18 @@ verifier in another language should reproduce all of them.
 A reader in Python needs to sort keys by UTF-16 code units, for example
 `sorted(keys, key=lambda k: k.encode("utf-16-be"))`, not by code point, and to write doubles and
 escapes as described above.
+
+## Reference verifier
+
+`tools/verify.py` is a verifier that needs only the Python standard library. It reads a JSONL audit
+file, rebuilds the canonical bytes of each event as described above, and checks the chain. Like
+`regulus audit verify`, it exits with `0` when the chain verifies, `1` when it does not, and `2` when
+the file cannot be read or is empty:
+
+```bash
+python tools/verify.py audit.jsonl
+```
+
+CI runs it on the audit chain the server writes in the `python-adapter` job, and on a copy with one
+event edited, which it must reject. Its tests (`python -m unittest discover -s tools`) check every
+test vector and the sample chains in `examples/audit-chain`.
