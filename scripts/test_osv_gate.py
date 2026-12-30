@@ -2,8 +2,11 @@
 
     python3 -m unittest discover -s scripts -p 'test_osv_gate.py' -v
 """
+import contextlib
 import datetime as dt
+import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,7 +48,18 @@ class GateTest(unittest.TestCase):
     def run_gate(self, data):
         results = self.dir / "results.json"
         results.write_text(json.dumps(data), encoding="utf-8")
-        return osv_gate.main(["--config", str(self.config), "--results", str(results)])
+        return self.quiet_main(["--config", str(self.config), "--results", str(results)])
+
+    def quiet_main(self, argv):
+        # Keep the gate's ::error:: lines out of the CI log, where GitHub would show them as
+        # annotations on a passing job, and keep it from writing to the real job summary.
+        summary = os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return osv_gate.main(argv)
+        finally:
+            if summary is not None:
+                os.environ["GITHUB_STEP_SUMMARY"] = summary
 
     def test_high_cvss_fails(self):
         self.assertEqual(self.run_gate(report(package("a:b", "1.0", "GHSA-high", score="7.5"))), 1)
@@ -66,7 +80,7 @@ class GateTest(unittest.TestCase):
 
     def test_unreadable_report_is_an_error(self):
         missing = self.dir / "missing.json"
-        self.assertEqual(osv_gate.main(["--config", str(self.config), "--results", str(missing)]), 2)
+        self.assertEqual(self.quiet_main(["--config", str(self.config), "--results", str(missing)]), 2)
 
     def test_findings_merge_modules_and_report_fixed_version(self):
         data = report(package("a:b", "1.0", "GHSA-1", score="8.1", fixed="1.0.5"))
