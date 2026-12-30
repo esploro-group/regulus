@@ -7,7 +7,7 @@ javaPlatform {
 }
 
 dependencies {
-    api(platform("org.springframework.boot:spring-boot-dependencies:3.3.0"))
+    api(platform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
 
     // ADK version comes from adkVersion in the root gradle.properties (the only place it
     // is set); -PadkVersion=X overrides it. The nightly workflow uses that for drift detection.

@@ -1,5 +1,5 @@
 plugins {
-    id("io.spring.dependency-management") version "1.1.5" apply false
+    id("io.spring.dependency-management") version "1.1.7" apply false
     // Publishes to Maven Central via the new Central Portal
     // (central.sonatype.com). Replaces the OSSRH-only
     // io.github.gradle-nexus.publish-plugin we used before OSSRH
