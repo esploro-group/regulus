@@ -22,7 +22,9 @@ import java.util.Map;
  * @param subjectId         data subject the call is about, if any
  * @param region            region the call is processed in, if known
  * @param identityExpiresAt expiry of the caller's token, if an identity is bound
- * @param attributes        further policy attributes, for example {@code vulnerable_customer}
+ * @param identityAdapter   id of the identity adapter that authenticated the caller, if known
+* @param principalType     the caller's principal type ({@code HUMAN}, {@code SERVICE} or {@code AGENT}), if known
+* @param attributes        further policy attributes, for example {@code vulnerable_customer}
  */
 public record CallContext(
         String appName,
@@ -35,10 +37,20 @@ public record CallContext(
         String subjectId,
         String region,
         Instant identityExpiresAt,
+        String identityAdapter,
+        String principalType,
         Map<String, String> attributes) {
 
     public CallContext {
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+    }
+    
+    /** The constructor from before #142, for a caller without a known identity adapter or principal type. */
+    public CallContext(String appName, String agentName, String tenantId, String userId, String sessionId,
+                       String invocationId, String purposeCode, String subjectId, String region,
+                       Instant identityExpiresAt, Map<String, String> attributes) {
+        this(appName, agentName, tenantId, userId, sessionId, invocationId, purposeCode, subjectId, region,
+                identityExpiresAt, null, null, attributes);
     }
 
     public static Builder builder() {
@@ -75,6 +87,8 @@ public record CallContext(
         if (targetId != null) b.attribute(PolicyDecider.TARGET_ID, targetId);
         if (tenantId != null) b.attribute("regulus.tenant", tenantId);
         if (subjectId != null) b.attribute("regulus.subject_id", subjectId);
+        if (identityAdapter != null) b.attribute("regulus.identity.adapter", identityAdapter);
+        if (principalType != null) b.attribute("regulus.principal_type", principalType);
         attributes.forEach(b::attribute);
         addArgs("", args, b);
         return b.build();
@@ -101,7 +115,7 @@ public record CallContext(
         });
     }
 
-    public static final class Builder {
+        public static final class Builder {
         private String appName;
         private String agentName;
         private String tenantId;
@@ -112,6 +126,8 @@ public record CallContext(
         private String subjectId;
         private String region;
         private Instant identityExpiresAt;
+        private String identityAdapter;
+        private String principalType;
         private final Map<String, String> attributes = new HashMap<>();
 
         public Builder appName(String v) { this.appName = v; return this; }
@@ -124,6 +140,8 @@ public record CallContext(
         public Builder subjectId(String v) { this.subjectId = v; return this; }
         public Builder region(String v) { this.region = v; return this; }
         public Builder identityExpiresAt(Instant v) { this.identityExpiresAt = v; return this; }
+        public Builder identityAdapter(String v) { this.identityAdapter = v; return this; }
+        public Builder principalType(String v) { this.principalType = v; return this; }
 
         public Builder attribute(String key, String value) {
             if (key != null && value != null) attributes.put(key, value);
@@ -137,7 +155,7 @@ public record CallContext(
 
         public CallContext build() {
             return new CallContext(appName, agentName, tenantId, userId, sessionId, invocationId,
-                    purposeCode, subjectId, region, identityExpiresAt, attributes);
+                    purposeCode, subjectId, region, identityExpiresAt, identityAdapter, principalType, attributes);
         }
     }
 }
