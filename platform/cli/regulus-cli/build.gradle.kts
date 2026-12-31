@@ -4,6 +4,10 @@ plugins {
 }
 
 dependencies {
+    // Jackson 2 at the patch release in gradle.properties: this module does not use the Spring
+    // dependency-management plugin, so the jackson-bom.version override does not reach it otherwise.
+    implementation(platform("com.fasterxml.jackson:jackson-bom:${providers.gradleProperty("jackson-bom.version").get()}"))
+
     implementation("info.picocli:picocli:4.7.6")
     annotationProcessor("info.picocli:picocli-codegen:4.7.6")
 
@@ -29,7 +33,7 @@ dependencies {
     }
 
     // `regulus audit verify --jdbc-url` reads sealed chains from Postgres.
-    runtimeOnly("org.postgresql:postgresql:42.7.3")
+    runtimeOnly("org.postgresql:postgresql:42.7.12")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testImplementation("org.assertj:assertj-core:3.25.3")

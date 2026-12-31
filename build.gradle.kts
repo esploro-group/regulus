@@ -1,5 +1,5 @@
 plugins {
-    id("io.spring.dependency-management") version "1.1.5" apply false
+    id("io.spring.dependency-management") version "1.1.7" apply false
     // Publishes to Maven Central via the new Central Portal
     // (central.sonatype.com). Replaces the OSSRH-only
     // io.github.gradle-nexus.publish-plugin we used before OSSRH
@@ -111,9 +111,9 @@ subprojects {
     // BOM constraint is dropped. It runs as part of `./gradlew check` (and so `build`).
     // Jackson 3 loads jackson-annotations 2.x and needs a recent one (see
     // jacksonAnnotationsVersion in gradle.properties). The Spring dependency-management
-    // plugin pins every managed version, so without this the Spring Boot 3.3.0 BOM keeps
-    // jackson-annotations at 2.17.1 and the MCP SDK's Jackson 3 mapper fails to load. Newer
-    // jackson-annotations releases also work with the Jackson 2.17 databind Regulus uses.
+    // plugin pins every managed version. The Spring Boot 3.5.16 BOM manages Jackson 2.21.4, so
+    // jackson-annotations 2.21, which is enough today; this keeps the floor if the BOM or the
+    // jackson-bom.version override ever goes lower.
     val jacksonAnnotationsVersion = providers.gradleProperty("jacksonAnnotationsVersion").get()
     pluginManager.withPlugin("io.spring.dependency-management") {
         configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
