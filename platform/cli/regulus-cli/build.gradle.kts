@@ -33,7 +33,7 @@ dependencies {
     }
 
     // `regulus audit verify --jdbc-url` reads sealed chains from Postgres.
-    runtimeOnly("org.postgresql:postgresql:42.7.3")
+    runtimeOnly("org.postgresql:postgresql:42.7.12")
 
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testImplementation("org.assertj:assertj-core:3.25.3")

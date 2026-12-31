@@ -13,7 +13,7 @@ dependencies {
     api("org.springframework.boot:spring-boot-starter-data-jpa")
 
     // PostgreSQL
-    runtimeOnly("org.postgresql:postgresql:42.7.3")
+    runtimeOnly("org.postgresql:postgresql:42.7.12")
 
     // Flyway migrations
     implementation("org.flywaydb:flyway-core:10.10.0")
