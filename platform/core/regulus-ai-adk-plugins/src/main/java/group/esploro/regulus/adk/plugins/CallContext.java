@@ -48,7 +48,7 @@ public record CallContext(
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
         principalType = knownPrincipalType(principalType);
     }
-    
+
     /** The constructor from before #142, for a caller without a known identity adapter or principal type. */
     public CallContext(String appName, String agentName, String tenantId, String userId, String sessionId,
                        String invocationId, String purposeCode, String subjectId, String region,
