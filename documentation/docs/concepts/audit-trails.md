@@ -81,7 +81,7 @@ caller was authenticated:
 - `identity_adapter` — the id of the identity adapter that authenticated the
   caller, for example `oidc` (ADK session state `regulus.identity.adapter`).
 - `principal_type` — `HUMAN`, `SERVICE` or `AGENT` (ADK session state
-  `regulus.principal_type`).
+  `regulus.principal_type`, any case). Any other value is treated as unknown.
 
 Both keys are left out when the value is unknown. Events written before these
 keys existed are unchanged and still verify, and one chain can hold older and

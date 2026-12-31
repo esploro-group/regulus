@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,6 +70,31 @@ class AuditTrailIdentityTest {
         assertThat(policy.getAttributes())
                 .containsEntry("regulus.identity.adapter", "oidc")
                 .containsEntry("regulus.principal_type", "HUMAN");
+        // The names a policy file uses: when.claims.identity.adapter and when.claims.principal_type.
+        assertThat(PolicyContexts.toInput(policy).claims())
+                .containsEntry("identity.adapter", Set.of("oidc"))
+                .containsEntry("principal_type", Set.of("HUMAN"));
+    }
+
+    @Test
+    void principalTypeIsNormalisedAndAnUnknownValueIsLeftOut() {
+        assertThat(RegulusState.read(Map.of(RegulusState.PRINCIPAL_TYPE, "service")).build().principalType())
+                .isEqualTo("SERVICE");
+        assertThat(CallContext.builder().principalType(" Agent ").build().principalType()).isEqualTo("AGENT");
+
+        CallContext typo = RegulusState.read(Map.of(
+                        RegulusState.IDENTITY_ADAPTER, "oidc",
+                        RegulusState.PRINCIPAL_TYPE, "HUMNA"))
+                .build();
+        assertThat(typo.principalType()).isNull();
+
+        var sealed = new AuditTrail(event -> { }).recordDecision("uk-gdpr", typo,
+                "tool", "wire_transfer", block(), Map.of());
+        assertThat(sealed.event().metadata())
+                .containsEntry("identity_adapter", "oidc")
+                .doesNotContainKey("principal_type");
+        assertThat(typo.toPolicyContext("tool", "wire_transfer").getAttributes())
+                .doesNotContainKey("regulus.principal_type");
     }
 
     @Test

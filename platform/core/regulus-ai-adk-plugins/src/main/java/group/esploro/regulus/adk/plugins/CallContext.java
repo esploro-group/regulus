@@ -1,9 +1,11 @@
 package group.esploro.regulus.adk.plugins;
 
+import group.esploro.regulus.identity.Principal;
 import group.esploro.regulus.policy.model.PolicyContext;
 
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -23,8 +25,9 @@ import java.util.Map;
  * @param region            region the call is processed in, if known
  * @param identityExpiresAt expiry of the caller's token, if an identity is bound
  * @param identityAdapter   id of the identity adapter that authenticated the caller, if known
-* @param principalType     the caller's principal type ({@code HUMAN}, {@code SERVICE} or {@code AGENT}), if known
-* @param attributes        further policy attributes, for example {@code vulnerable_customer}
+ * @param principalType     the caller's principal type ({@code HUMAN}, {@code SERVICE} or {@code AGENT}, in any case),
+ *                          if known; any other value is treated as unknown
+ * @param attributes        further policy attributes, for example {@code vulnerable_customer}
  */
 public record CallContext(
         String appName,
@@ -43,6 +46,7 @@ public record CallContext(
 
     public CallContext {
         attributes = attributes == null ? Map.of() : Map.copyOf(attributes);
+        principalType = knownPrincipalType(principalType);
     }
     
     /** The constructor from before #142, for a caller without a known identity adapter or principal type. */
@@ -51,6 +55,19 @@ public record CallContext(
                        Instant identityExpiresAt, Map<String, String> attributes) {
         this(appName, agentName, tenantId, userId, sessionId, invocationId, purposeCode, subjectId, region,
                 identityExpiresAt, null, null, attributes);
+    }
+
+    /**
+     * {@code HUMAN}, {@code SERVICE} or {@code AGENT} in any case, normalised to upper case. Anything else
+     * is unknown ({@code null}), so a typo can never reach the audit trail as a new principal type.
+     */
+    private static String knownPrincipalType(String value) {
+        if (value == null) return null;
+        String upper = value.strip().toUpperCase(Locale.ROOT);
+        for (Principal.PrincipalType type : Principal.PrincipalType.values()) {
+            if (type.name().equals(upper)) return upper;
+        }
+        return null;
     }
 
     public static Builder builder() {
@@ -115,7 +132,7 @@ public record CallContext(
         });
     }
 
-        public static final class Builder {
+    public static final class Builder {
         private String appName;
         private String agentName;
         private String tenantId;
