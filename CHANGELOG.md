@@ -7,6 +7,24 @@ API may change between minor versions.
 ## [Unreleased]
 
 ### Added
+
+- **Breaking:** A2A verification keys are bound to the tenants they may assert.
+  `HttpMessageSignatureSigner` now requires a `KeyBindingPolicy`, and `verify()` rejects a key with
+  no binding or a tenant (or, if restricted, identity adapter) outside it. `KeyBinding.anyTenant()`
+  is the explicit opt-in for all tenants (#134).
+- **RFC 9421 signing and verification for cross-org A2A calls.** `HttpMessageSignatureSigner`
+  now implements `sign()` and `verify()` with Ed25519 keys from a `KeyProvider` (JCA
+  `PrivateKey`/`PublicKey` handles via the new `Ed25519` helper in `regulus-ai-identity`). The
+  signature base covers `@method`, `@target-uri`, `content-digest`, `regulus-tenant`,
+  `regulus-correlation-id`, `regulus-identity-adapter` and a base64url `regulus-identity` snapshot
+  of the caller's `Identity`, so the verifier rebuilds the caller's principal, claims and
+  provenance. `sign()` emits `Signature-Input`, `Signature` and the covered `Regulus-*` headers;
+  `verify()` checks the Ed25519 signature, rebuilds the `Identity`, validates the body against
+  `Content-Digest`, rejects timestamps outside the replay window and nonces seen within it, and
+  returns the caller's `Identity` for `IdentityHolder`. Tested with an RFC 9421 Appendix B.2.6
+  Ed25519 test vector and round-trip/tamper/replay cases (#22).
+- Audit events record how the caller was authenticated: `metadata.identity_adapter` and `metadata.principal_type`, read from the new ADK session-state keys `regulus.identity.adapter` and `regulus.principal_type` (`RegulusState.IDENTITY_ADAPTER`, `RegulusState.PRINCIPAL_TYPE`). The ADK policy context exposes them under the same names `PolicyContextBridge` already uses. `principal_type` accepts `HUMAN`, `SERVICE` or `AGENT` in any case (stored upper-cased) and treats anything else as unknown. Both keys are omitted when unknown, so older audit records are unchanged and still verify (#142).
+- Docs: a STRIDE threat model for the reference deployment and a data-handling page, with real control statuses and linked gaps (#71).
 - CI: a `dependency-scan` job scans the resolved runtime classpath of every shipped module with OSV-Scanner (`./gradlew osvLockfile` writes it to `build/osv/`), fails on a high or critical finding, and uploads the findings as the `osv-scan-report` artefact. Suppressions live only in `config/osv-scanner.toml`, each with a reason and an `effectiveUntil` date (#63).
 - Gradle dependency verification: `gradle/verification-metadata.xml` holds SHA-256 checksums for every artefact the build resolves, so a tampered or swapped jar fails the build. `CONTRIBUTING.md` explains how to refresh it after a dependency bump (#63).
 - Docs: registering an autoxgb model in regulus and choosing its risk tier (#220).
@@ -152,6 +170,7 @@ API may change between minor versions.
 
 ### Changed
 
+- Jackson 3 (`tools.jackson`), which Google ADK brings in through the MCP SDK, is raised from `3.0.3` to `3.1.7`: the Regulus BOM constrains `jackson-core`, `jackson-databind` and `jackson-dataformat-yaml`, with the floor set once as `jackson3MinVersion` in `gradle.properties`. Modules that use the Spring dependency-management plugin now resolve `jackson-annotations` `2.21` instead of the Spring Boot BOM's `2.17.1`, which Jackson 3 cannot load, so ADK MCP toolsets (`McpToolset`, `McpTool`) work in Regulus modules. A new `jackson3Floor` task, part of `./gradlew check`, fails if any shipped module resolves a lower Jackson 3 or `jackson-annotations`. The two OSV baseline entries for Jackson 3 alone are removed (#426).
 - **Breaking for callers using LangChain4j types directly:** `regulus-ai-llm` and the Regulus BOM now use LangChain4j `1.25.0` instead of `0.35.0` (beta-line BOM artifacts such as `langchain4j-spring-boot-starter`, `langchain4j-vertex-ai-gemini` and `langchain4j-embeddings` use `1.25.0-beta35`), so `regulus-ai-llm` and `regulus-ai-langchain4j` can share one classpath. The `LlmClient` API itself is unchanged, but code that relied on transitive LangChain4j types must migrate `ChatLanguageModel` → `ChatModel`, `StreamingChatLanguageModel` → `StreamingChatModel`, `Response<AiMessage>` → `ChatResponse` (`aiMessage()`), `StreamingResponseHandler<AiMessage>` → `StreamingChatResponseHandler` (`onPartialResponse`, `onCompleteResponse`), and `dev.langchain4j.model.vertexai.*` → `dev.langchain4j.model.vertexai.gemini.*`. Token counts are now nullable `Integer`s and are treated as zero when absent (#366).
 - Reduce redaction latency and allocation by reusing the PII filter buffer, skipping unnecessary email searches in ADK and precompiling the account number date check (#350).
 - The JSON-lines audit sink (`AuditSink.jsonl`, `regulus-server --audit-file`) continues the existing hash chain

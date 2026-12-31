@@ -1,10 +1,11 @@
 # Security architecture
 
 !!! note "Status"
-    This page is the design contract. Two parts are not implemented yet: RFC 9421
-    signing for A2A calls ([#22](https://github.com/esploro-group/regulus/issues/22)) and per-event audit signatures
-    ([#23](https://github.com/esploro-group/regulus/issues/23)). The hash chain and
-    `regulus audit verify` work today. See [Project status](../status.md).
+    This page is the design contract. One part is not implemented yet: per-event audit signatures
+    ([#23](https://github.com/esploro-group/regulus/issues/23)). RFC 9421 signing for A2A calls, the hash chain and
+    `regulus audit verify` work today. The threat-model section below states what
+    each control covers today; the per-boundary STRIDE model lives in the
+    [Threat model](threat-model.md) page. See [Project status](../status.md).
 
 This page is the contract. The threat model, the SPI signatures, the trust
 boundaries, and the failure modes Regulus commits to. For the operational
@@ -15,25 +16,44 @@ hardening checklist (TLS, secrets, RBAC at the cloud layer), see
 
 ## Threat model
 
+The structured, per-boundary STRIDE model for the reference deployment — each
+threat mapped to its control with its real status, and open gaps linked to
+follow-up issues — is on the [Threat model](threat-model.md) page. This
+section stays at the contract level; every "defends against" item below is
+marked with what is implemented today.
+
 Regulus defends against:
 
 - **Forged purpose codes.** A caller cannot claim a purpose they don't
   hold in `Claims.purposeCodes`. The `IdentityAdapter` is the single
   point of entry; downstream guards trust only the minted Identity.
-- **Unauthenticated plugin invocation.** Plugins run inside the ADK
-  request lifecycle, behind an inbound filter that mints the Identity
-  before any callback fires.
+  *Implemented*: the OIDC adapter and `OidcSecurityContextFilter` work
+  today and the guards read the minted `Claims`.
+- **Unauthenticated plugin invocation.** The plugins run inside an ADK
+  `Runner`, and the identity-expiry guard is the first check in the
+  chain: it rejects a call whose token has expired and permits an absent
+  identity only for internal callers. *Implemented*; the identity itself
+  is minted at the HTTP edge, not inside the `Runner` (see
+  [Threat model](threat-model.md), boundary 2).
 - **Unsigned cross-org A2A calls.** When an `A2ARequestSigner` is
   configured, outbound envelopes are signed with RFC 9421; inbound
-  envelopes are verified before policy guards see them.
+  envelopes are verified before policy guards see them. *Planned, not
+  built*: `HttpMessageSignatureSigner.sign()` and `verify()` throw today
+  ([#22](https://github.com/esploro-group/regulus/issues/22)).
 - **Audit-log tampering by an in-process actor.** Opt-in audit integrity
   wraps every event in a `SealedAuditEvent` carrying the previous
-  event's hash. Mutation breaks verification.
+  event's hash. Mutation breaks verification. *Implemented* for the hash
+  chain; the optional per-event signature slot is recorded but never
+  signed ([#23](https://github.com/esploro-group/regulus/issues/23)).
 - **Kill-switch bypass.** Activation and dual-control approvals are
-  gated by `Identity` roles, with approver-distinctness on
-  `Principal.id`.
+  gated on two distinct operators, with approvals refused when the
+  confirming operator matches the requester. *Partial*: the plugin's
+  dual control checks operator names, not authenticated identities;
+  the identity-gated authorizer exists but is not wired into the plugin
+  ([#87](https://github.com/esploro-group/regulus/issues/87)).
 - **Identity-expiry replay.** A dedicated guard runs first in the
   BeforeModel chain and rejects calls bound to expired tokens.
+  *Implemented* (`RegulusIdentityExpiryGuard`).
 
 Regulus does **not** defend against:
 
@@ -254,13 +274,16 @@ public interface A2ARequestSigner {
 
 The signature base includes, in order:
 
-1. `"@method"` — request method (e.g. `POST`)
+1. `"@method"` — request method
 2. `"@target-uri"` — full URI
 3. `"content-digest"` — `sha-256=:...:` of the body
 4. `"regulus-tenant"` — caller tenant id
 5. `"regulus-correlation-id"` — correlation id, surfaced into the audit
    trail on the receiving side
 6. `"regulus-identity-adapter"` — which adapter minted the caller
+7. `"regulus-identity"` — base64url JSON snapshot of the caller's
+   `Identity` (principal, claims, provenance) so the verifier rebuilds the
+   exact identity the signer saw
 
 Replay protection: every signature carries a unique `nonce` parameter
 and a `created` timestamp. Verifiers reject nonces seen within the
@@ -280,6 +303,33 @@ public interface KeyProvider {
 The same `KeyProvider` is consumed by audit integrity — a tenant
 configures key management once. Concrete providers (in-process JCA, GCP
 KMS, HashiCorp Vault) live in separate starters.
+
+### Key bindings
+
+A valid signature proves which key signed a request, not that the key
+holder may speak for the tenant named in it. `HttpMessageSignatureSigner`
+therefore takes a `KeyBindingPolicy`, separate from `KeyProvider`, that
+says what each key id may assert. `verify()` checks it after the signature
+is valid and throws `SignatureException` if:
+
+- the key has no binding,
+- the asserted tenant is not one of the key's tenants, or
+- the binding limits identity adapters and the asserted adapter is not one
+  of them.
+
+```java
+KeyBindingPolicy bindings = KeyBindingPolicy.of(Map.of(
+        "partner-key-2026", KeyBinding.tenants("acme-bank").onlyAdapters("partner-oidc"),
+        "group-gateway-key", KeyBinding.anyTenant()));
+
+A2ARequestSigner signer = new HttpMessageSignatureSigner(keyProvider, bindings);
+```
+
+`KeyBinding.anyTenant()` is the only way to let a key sign for every
+tenant; there is no wildcard tenant id. With it, tenant isolation rests
+entirely on the key holder. The binding covers the tenant and the adapter
+only: the principal, roles and purpose codes are still taken from the
+signer's assertion.
 
 ## Audit integrity
 
@@ -402,6 +452,10 @@ Regulus does not pretend to defend against:
 
 ## Where next
 
+- [Threat model](threat-model.md) — the per-boundary STRIDE model with
+  real statuses and linked gaps.
+- [Data handling](../concepts/data-handling.md) — what data Regulus
+  touches, where it is held and how long it is kept.
 - [Production hardening](production-hardening.md) — the operational
   checklist (TLS, secrets, RBAC, network).
 - [Custom policy guards](custom-policy-guards.md) — how to add a guard
