@@ -5,6 +5,10 @@ plugins {
 description = "Regulus AI Persistence - Database layer for audit, kill switch, and compliance data"
 
 dependencies {
+    // Jackson 2 at the patch release in gradle.properties: this module does not use the Spring
+    // dependency-management plugin, so the jackson-bom.version override does not reach it otherwise.
+    implementation(platform("com.fasterxml.jackson:jackson-bom:${providers.gradleProperty("jackson-bom.version").get()}"))
+
     // Spring Boot Data JPA
     api("org.springframework.boot:spring-boot-starter-data-jpa")
 
