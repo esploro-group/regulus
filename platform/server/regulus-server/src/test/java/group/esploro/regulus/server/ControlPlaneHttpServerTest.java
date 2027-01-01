@@ -387,6 +387,28 @@ class ControlPlaneHttpServerTest {
     }
 
     @Test
+    void anUnknownAuditTypeNamesTheFieldAndItsDocumentedValues() throws Exception {
+        HttpResponse<String> r = send("POST", "/v1/audit/events",
+                Map.of("type", "llm-call", "operation", "model.call"), TOKEN);
+        assertThat(r.statusCode()).isEqualTo(400);
+        assertThat(json(r)).containsEntry("error", "bad_request").containsEntry("message",
+                "type must be one of " + documentedAuditValues("type") + "; got 'llm-call'");
+        assertThat(r.body()).doesNotContain("No enum constant");
+        assertThat(audit).isEmpty();
+    }
+
+    @Test
+    void anUnknownAuditOutcomeNamesTheFieldAndItsDocumentedValues() throws Exception {
+        HttpResponse<String> r = send("POST", "/v1/audit/events",
+                Map.of("type", "llm_call", "operation", "model.call", "outcome", "ok"), TOKEN);
+        assertThat(r.statusCode()).isEqualTo(400);
+        assertThat(json(r)).containsEntry("error", "bad_request").containsEntry("message",
+                "outcome must be one of " + documentedAuditValues("outcome") + "; got 'ok'");
+        assertThat(r.body()).doesNotContain("No enum constant");
+        assertThat(audit).isEmpty();
+    }
+
+    @Test
     void theOpenApiDocumentDescribesTheRoutesTheServerHas() throws Exception {
         HttpResponse<String> r = send("GET", "/v1/openapi.yaml", null, null);
         assertThat(r.statusCode()).isEqualTo(200);
@@ -402,6 +424,15 @@ class ControlPlaneHttpServerTest {
     }
 
     // ── helpers ──
+
+    @SuppressWarnings("unchecked")
+    private String documentedAuditValues(String field) throws Exception {
+        Map<String, Object> node = new Yaml().load(send("GET", "/v1/openapi.yaml", null, null).body());
+        for (String key : List.of("components", "schemas", "AuditEventRequest", "properties", field)) {
+            node = (Map<String, Object>) node.get(key);
+        }
+        return String.join(", ", (List<String>) node.get("enum"));
+    }
 
     @Test
     void aRuleFromAPolicyFileChangesTheCheckResult(@TempDir Path tempDir) throws Exception {

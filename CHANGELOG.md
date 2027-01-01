@@ -233,6 +233,7 @@ API may change between minor versions.
   deprecation about implicit test-framework loading (#13).
 
 ### Fixed
+- `regulus-server` answers an unknown `type` or `outcome` on `POST /v1/audit/events` with the field name, its allowed values and the value it got, instead of a Java enum message (#402).
 - `regulus audit verify` reports a chain file line that is just `null` as `failed to parse line N: not a sealed audit event`, instead of as an I/O error (#401).
 - Python adapter: the quickstart example's install line names the `[adk]` extra that the example needs (#398).
 - `regulus doctor` reports a project file that is not valid UTF-8 as a failed check and exits 1, instead of printing a stack trace (#403).
