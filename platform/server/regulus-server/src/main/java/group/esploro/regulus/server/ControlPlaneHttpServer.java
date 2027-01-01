@@ -210,13 +210,21 @@ public final class ControlPlaneHttpServer implements AutoCloseable {
             throw new BadRequest("type and operation are required");
         }
         AuditEvent.EventType type;
-        AuditEvent.Outcome outcome;
         try {
             type = AuditEvent.EventType.valueOf(req.type().toUpperCase(Locale.ROOT));
-            outcome = req.outcome() == null ? AuditEvent.Outcome.SUCCESS
-                    : AuditEvent.Outcome.valueOf(req.outcome().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new BadRequest("Unknown type or outcome: " + e.getMessage());
+            throw new BadRequest("type must be one of llm_call, agent_invocation, tool_execution, policy_evaluation, "
+                    + "policy_violation, privacy_redaction, kill_switch_activated, kill_switch_deactivated, mcp_call, "
+                    + "a2a_call, data_access, consent_check, error; got '" + req.type() + "'");
+        }
+        AuditEvent.Outcome outcome = AuditEvent.Outcome.SUCCESS;
+        if (req.outcome() != null) {
+            try {
+                outcome = AuditEvent.Outcome.valueOf(req.outcome().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw new BadRequest("outcome must be one of success, failure, blocked, partial; got '"
+                        + req.outcome() + "'");
+            }
         }
         CallContext ctx = req.context() == null ? CallContext.builder().build() : req.context().toCallContext();
         return AuditRef.of(plane.recordAction(ctx, type, req.operation(), req.resource(), outcome, req.message(),
