@@ -142,7 +142,7 @@ residency and retention treatment as the audit trail, or turn message logging of
 
 ## Use the client without ADK
 
-`RegulusClient` needs only `httpx`; Google ADK and Pydantic AI are optional extras.
+`RegulusClient` needs only `httpx`; Google ADK, Pydantic AI and Haystack are optional extras.
 An app on another framework (or none) can install just the client and call the same
 control plane:
 
@@ -150,6 +150,7 @@ control plane:
 pip install -e adapters/python              # client only
 pip install -e 'adapters/python[adk]'       # client + RegulusPlugin for Google ADK
 pip install -e 'adapters/python[pydantic-ai]' # client + RegulusCapability for Pydantic AI
+pip install -e 'adapters/python[haystack]'   # client + RegulusConfirmationStrategy
 ```
 
 ## Pydantic AI
@@ -209,6 +210,47 @@ async with RegulusClient() as client:  # REGULUS_SERVER_URL / REGULUS_SERVER_TOK
 
 `from regulus_adk import RegulusPlugin` without the `adk` extra raises an `ImportError`
 naming the extra to install. The kill-switch calls below work the same client-only.
+
+## Haystack
+
+Install the optional `haystack` extra (`haystack-ai>=3.6,<4`). Use a
+[Haystack](https://github.com/deepset-ai/haystack) Agent's `ConfirmationHook` to check
+each pending tool call against Regulus before the call can run:
+
+```python
+from haystack.components.agents import Agent
+from haystack.hooks.human_in_the_loop import ConfirmationHook
+from regulus_adk import RegulusClient
+from regulus_adk.haystack import RegulusConfirmationStrategy
+
+with RegulusConfirmationStrategy(
+    RegulusClient(), tenant="acme", app="ledger", agent="assistant"
+) as strategy:
+    agent = Agent(
+        chat_generator=chat_generator,
+        tools=tools,
+        hooks={"before_tool": [ConfirmationHook(confirmation_strategies={"*": strategy})]},
+    )
+    result = agent.run(messages=messages)
+```
+
+The wildcard applies to every registered tool unless a more specific strategy
+overrides it. The strategy sends a `tool` check with the tool name and its
+arguments, using the optional tenant, app and agent names as policy context.
+Only an explicit allow executes the original arguments. A block, halt (including
+the kill switch), required confirmation, or server error refuses execution and
+returns the decision's reason to the agent; the original tool call ID is preserved.
+
+For `Agent.run_async()`, use `async with RegulusClient() as client:`, construct the
+strategy with that client and await `agent.run_async(messages=messages)`. For
+synchronous Agents, the strategy context manager keeps and closes one event loop
+and its dedicated HTTP client. Do not share a client across sync and async Agents
+or use `run()` inside a running event loop. Construct the strategy at runtime
+rather than serialising its client. This integration gates tool calls only; it
+does not add model or run lifecycle callbacks. Haystack passes the model's
+arguments to the confirmation hook, not values injected later from Agent state:
+do not rely on this hook for policies that need those unseen values. See the
+[Haystack confirmation hook reference](https://docs.haystack.deepset.ai/reference/hooks-api).
 
 ## Operating the kill switch
 

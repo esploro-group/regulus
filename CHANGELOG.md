@@ -8,6 +8,8 @@ API may change between minor versions.
 
 ### Added
 
+- Python adapter: optional Haystack confirmation strategy (`RegulusConfirmationStrategy`) for Agent tool calls, failing closed on refusal or unavailable control plane (#439).
+
 - **Breaking:** A2A verification keys are bound to the tenants they may assert.
   `HttpMessageSignatureSigner` now requires a `KeyBindingPolicy`, and `verify()` rejects a key with
   no binding or a tenant (or, if restricted, identity adapter) outside it. `KeyBinding.anyTenant()`
