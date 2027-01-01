@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- Spring Boot 4.x upgrade plan (#432).
 - Python adapter: optional Haystack confirmation strategy (`RegulusConfirmationStrategy`) for Agent tool calls, failing closed on refusal or unavailable control plane (#439).
 
 - **Breaking:** A2A verification keys are bound to the tenants they may assert.
