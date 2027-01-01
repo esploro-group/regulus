@@ -1,12 +1,12 @@
 plugins {
     `java-library`
-    id("org.springframework.boot") version "3.5.16" apply false
+    id("org.springframework.boot") version "4.2.1" apply false
     id("io.spring.dependency-management") version "1.1.7"
 }
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.16")
+        mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.1")
     }
 }
 
@@ -19,7 +19,7 @@ dependencies {
     // Spring Boot (optional — auto-configuration activates only when Spring is on the classpath)
     compileOnly("org.springframework.boot:spring-boot-starter")
     compileOnly("org.springframework.boot:spring-boot-starter-actuator")
-    compileOnly("org.springframework.boot:spring-boot-starter-aop")
+    compileOnly("org.springframework.boot:spring-boot-starter-aspectj")
     annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
 
     // Micrometer for metrics

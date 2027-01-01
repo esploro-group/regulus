@@ -111,7 +111,7 @@ subprojects {
     // BOM constraint is dropped. It runs as part of `./gradlew check` (and so `build`).
     // Jackson 3 loads jackson-annotations 2.x and needs a recent one (see
     // jacksonAnnotationsVersion in gradle.properties). The Spring dependency-management
-    // plugin pins every managed version. The Spring Boot 3.5.16 BOM manages Jackson 2.21.4, so
+    // plugin pins every managed version. The Spring Boot 4.2.1 BOM manages Jackson 2.21.9, so
     // jackson-annotations 2.21, which is enough today; this keeps the floor if the BOM or the
     // jackson-bom.version override ever goes lower.
     val jacksonAnnotationsVersion = providers.gradleProperty("jacksonAnnotationsVersion").get()

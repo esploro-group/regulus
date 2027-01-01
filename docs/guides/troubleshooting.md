@@ -615,7 +615,7 @@ management:
 ## Environment
 - Regulus version: X.Y.Z
 - Java version: 21
-- Spring Boot version: 3.5.16
+- Spring Boot version: 4.2.1
 - Cloud provider: GCP/AWS/Azure
 
 ## Configuration (sanitized)

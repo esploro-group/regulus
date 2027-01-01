@@ -39,7 +39,7 @@ The ADK version is set once, as `adkVersion` in the root `gradle.properties`. Bu
 another release with `-PadkVersion=1.16.0`; the nightly job tests the newest 1.x and the newest
 release overall.
 - All `group.esploro:*` modules at the current Regulus version
-- Spring Boot 3.5
+- Spring Boot 4.2
 - Resilience4j 2.2
 - Spring Kafka 3.2
 - OpenTelemetry 1.38

@@ -8,7 +8,7 @@ dependencies {
     implementation(gradleApi())
     // Same Jackson 2 release as the rest of Regulus; no BOM here, because a platform in a Gradle
     // plugin becomes a constraint on users' buildscript classpath.
-    implementation("com.fasterxml.jackson.core:jackson-databind:${providers.gradleProperty("jackson-bom.version").get()}")
+    implementation("com.fasterxml.jackson.core:jackson-databind:${providers.gradleProperty("jackson-2-bom.version").get()}")
     implementation("org.yaml:snakeyaml:2.2")
 
     // Re-use the CLI's Scaffold logic so `gradle initRegulusAgent` produces

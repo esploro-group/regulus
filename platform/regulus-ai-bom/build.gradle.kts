@@ -7,7 +7,7 @@ javaPlatform {
 }
 
 dependencies {
-    api(platform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
+    api(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
 
     // ADK version comes from adkVersion in the root gradle.properties (the only place it
     // is set); -PadkVersion=X overrides it. The nightly workflow uses that for drift detection.
@@ -67,7 +67,7 @@ dependencies {
         api("group.esploro:regulus-ai-persistence:${project.version}")
 
         // Spring Boot Starters
-        api("org.springframework.boot:spring-boot-starter-aop")
+        api("org.springframework.boot:spring-boot-starter-aspectj")
         api("org.springframework.boot:spring-boot-starter-validation")
         api("org.springframework.boot:spring-boot-starter-actuator")
         api("org.springframework.boot:spring-boot-configuration-processor")

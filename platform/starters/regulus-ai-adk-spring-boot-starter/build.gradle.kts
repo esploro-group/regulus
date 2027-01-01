@@ -1,16 +1,18 @@
 plugins {
     `java-library`
-    id("org.springframework.boot") version "3.5.16" apply false
+    id("org.springframework.boot") version "4.2.1" apply false
     id("io.spring.dependency-management") version "1.1.7"
 }
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.16")
+        mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.1")
     }
 }
 
 dependencies {
+    testImplementation("org.springframework.boot:spring-boot-resttestclient")
+    testImplementation("org.springframework.boot:spring-boot-restclient")
     api(platform(project(":platform:regulus-ai-bom")))
 
     // Spring Boot — only required for the optional auto-config layer

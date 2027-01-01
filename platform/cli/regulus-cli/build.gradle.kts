@@ -5,8 +5,8 @@ plugins {
 
 dependencies {
     // Jackson 2 at the patch release in gradle.properties: this module does not use the Spring
-    // dependency-management plugin, so the jackson-bom.version override does not reach it otherwise.
-    implementation(platform("com.fasterxml.jackson:jackson-bom:${providers.gradleProperty("jackson-bom.version").get()}"))
+    // dependency-management plugin, so the jackson-2-bom.version override does not reach it otherwise.
+    implementation(platform("com.fasterxml.jackson:jackson-bom:${providers.gradleProperty("jackson-2-bom.version").get()}"))
 
     implementation("info.picocli:picocli:4.7.6")
     annotationProcessor("info.picocli:picocli-codegen:4.7.6")
