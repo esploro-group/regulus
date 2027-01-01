@@ -177,6 +177,19 @@ class Iso20022ValidatorToolTest {
         assertThat(validation.get("valid")).isEqualTo(false);
     }
 
+    @Test
+    void rejectsEmptyIban() {
+        ToolResult result = validateIban("");
+
+        assertThat(result.isError()).isFalse();
+
+        var validation = (Map<?, ?>) result.content().getFirst().data();
+
+        assertThat(validation.get("valid")).isEqualTo(false);
+        assertThat(hasIssue(validation, "INVALID_IBAN")).isTrue();
+        assertThat(((Map<?, ?>) validation.get("metadata")).get("ibansFound")).isEqualTo(1);
+    }
+
     private Map<?, ?> validateBicMessage(String messageType, String element, String bic) {
         String message = """
         <Document><FIToFICstmrCdtTrf>
@@ -202,6 +215,16 @@ class Iso20022ValidatorToolTest {
     @Test
     void rejectsMalformedBicfi() {
         var validation = validateBicMessage("pacs.008", "BICFI", "not-a-bic");
+
+        assertThat(validation.get("valid")).isEqualTo(false);
+        assertThat(hasIssue(validation, "INVALID_BIC")).isTrue();
+        assertThat(((Map<?, ?>) validation.get("metadata")).get("bicsFound")).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"BIC", "BICFI"})
+    void rejectsEmptyBic(String element) {
+        var validation = validateBicMessage("pacs.008", element, "");
 
         assertThat(validation.get("valid")).isEqualTo(false);
         assertThat(hasIssue(validation, "INVALID_BIC")).isTrue();
