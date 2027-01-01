@@ -1,5 +1,7 @@
 package group.esploro.regulus.agents.a2a;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
@@ -25,17 +27,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Pins the JSON bytes the A2A agent card endpoint returns.
  *
- * <p>This is step 0 of the Spring Boot 4 upgrade (#432): it records the response of the
+ * <p>This is step 0 of the Spring Boot 4 upgrade (#432): it recorded the response of the
  * {@code /.well-known/agent.json} endpoint on Spring Boot 3.5.16 as a committed fixture, so the
- * upgrade to 4.2.1 must return exactly the same bytes (see the plan's step 1). Spring Boot 4
- * serialises MVC responses with Jackson 3, while the starters still declare Jackson 2
- * {@code ObjectMapper} beans, and a change there would otherwise pass unnoticed.
+ * upgrade to 4.2.1 must keep returning the same JSON. Spring Boot 4 serialises MVC responses
+ * with Jackson 3, while the starters still declare Jackson 2 {@code ObjectMapper} beans, and a
+ * change there would otherwise pass unnoticed.
  *
- * <p>The comparison is byte-for-byte, including the key order of the {@code HashMap} the
- * controller builds for the card: that order comes from the string keys and is stable, unlike
- * {@code Map.of}, which shuffles its iteration order between JVM runs. The fixture has no
- * trailing newline; some editors add one on save, so if this test fails with a single
- * {@code \n} difference, remove the newline from the fixture instead of trimming in the test.
+ * <p>The fixture was re-recorded on Spring Boot 4.2.1 (#449): Jackson 3 writes characters above
+ * U+FFFF (the emoji in the agent card) unescaped, where Jackson 2 wrote a surrogate pair
+ * ({@code \uD83D\uDE00}). The JSON is otherwise identical, as
+ * {@link #springBoot35AndSpringBoot4CardsAreTheSameJson()} checks. The Boot 3.5.16 fixture is
+ * kept as {@code /a2a/agent-card-spring-boot-3.5.json}. The byte-for-byte comparison includes
+ * the key order of the {@code HashMap} the controller builds for the card: that order comes
+ * from the string keys and is stable, unlike {@code Map.of}, which shuffles its iteration order
+ * between JVM runs. The fixtures have no trailing newline; some editors add one on save, so if
+ * this test fails with a single {@code \n} difference, remove the newline from the fixture
+ * instead of trimming in the test.
  */
 class A2aAgentCardJsonFixtureTest {
 
@@ -54,8 +61,22 @@ class A2aAgentCardJsonFixtureTest {
             assertThat(response.statusCode()).isEqualTo(200);
             assertThat(response.headers().firstValue("Content-Type"))
                     .hasValueSatisfying(contentType -> assertThat(contentType).startsWith("application/json"));
-            assertThat(response.body()).isEqualTo(readFixture());
+            assertThat(response.body()).isEqualTo(readFixture("agent-card.json"));
         }
+    }
+
+    @Test
+    void springBoot35AndSpringBoot4CardsAreTheSameJson() throws Exception {
+        String springBoot35 = readFixture("agent-card-spring-boot-3.5.json");
+        String springBoot4 = readFixture("agent-card.json");
+
+        ObjectMapper objectMapper = new ObjectMapper();
+        JsonNode springBoot35Json = objectMapper.readTree(springBoot35);
+        JsonNode springBoot4Json = objectMapper.readTree(springBoot4);
+        assertThat(springBoot4Json).isEqualTo(springBoot35Json);
+
+        assertThat(springBoot4).isNotEqualTo(springBoot35);
+        assertThat(springBoot35.replace("\\uD83D\\uDE00", "\ud83d\ude00")).isEqualTo(springBoot4);
     }
 
     private static ConfigurableApplicationContext startApp() {
@@ -68,9 +89,9 @@ class A2aAgentCardJsonFixtureTest {
                 );
     }
 
-    private static String readFixture() throws IOException {
-        try (InputStream in = A2aAgentCardJsonFixtureTest.class.getResourceAsStream("/a2a/agent-card.json")) {
-            assertThat(in).as("fixture /a2a/agent-card.json").isNotNull();
+    private static String readFixture(String name) throws IOException {
+        try (InputStream in = A2aAgentCardJsonFixtureTest.class.getResourceAsStream("/a2a/" + name)) {
+            assertThat(in).as("fixture /a2a/" + name).isNotNull();
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
