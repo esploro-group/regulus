@@ -83,8 +83,14 @@ public class TokenCounter {
      * @param model the model name
      * @param estimatedCompletionLength expected completion length in characters
      * @return estimated total token count
+     * @throws IllegalArgumentException if estimatedCompletionLength is negative
      */
     public TokenEstimate estimate(String prompt, String model, int estimatedCompletionLength) {
+        if (estimatedCompletionLength < 0) {
+            throw new IllegalArgumentException(
+                    "estimatedCompletionLength must not be negative: " + estimatedCompletionLength);
+        }
+
         int promptTokens = countTokens(prompt, model);
         // Rough estimate: ~4 characters per token on average
         int estimatedCompletionTokens = estimatedCompletionLength / 4;
