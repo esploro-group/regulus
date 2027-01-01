@@ -8,6 +8,7 @@ API may change between minor versions.
 
 ### Added
 
+- `CARD_NUMBER`, a built-in pattern of the ADK privacy plugin with a Luhn check. The shared catalogue also matches card numbers written as single digits with spaces or hyphens, as in call transcripts, so `PiiPatternFilter` and the LangChain4j guardrails redact those too (#443).
 - Spring Boot 4.x upgrade plan (#432).
 - Python adapter: optional Haystack confirmation strategy (`RegulusConfirmationStrategy`) for Agent tool calls, failing closed on refusal or unavailable control plane (#439).
 
@@ -173,6 +174,7 @@ API may change between minor versions.
 
 ### Changed
 
+- **Card numbers are now redacted by default** in `RegulusPlugins.defaultPrivacy()`, the Spring Boot starter and `POST /v1/check`: a card number becomes `<CARD_NUMBER_n>`. About one in ten other numbers of 13 to 19 digits also passes the Luhn check, so some long references and millisecond timestamps are redacted too. `documentation/docs/plugins/privacy.md` shows how to leave the pattern out in Java; `regulus-server` has no switch for it (#443).
 - Dependency updates: Spring Boot 3.3.0 to 3.5.16 (the last open-source 3.5 release) and the Spring dependency-management plugin 1.1.5 to 1.1.7. On top of the 3.5 BOM: Netty 4.1.137.Final, Jackson 2.21.7 (also in the modules outside the Spring plugin), commons-lang3 kept at 3.19.0, postgresql 42.7.12, and httpclient5 5.6.4 with httpcore5 5.4.3. OSV suppressions these clear are removed; the Spring Framework 6.2 and spring-boot-autoconfigure findings stay ignored until the Spring Boot 4 move (#432) (#423).
 - Guava, which Google ADK brings in through `google-auth-library`, is raised from `33.5.0-jre` to `33.7.2-jre` by a constraint in the Regulus BOM, which fixes CVE-2026-102554. Its OSV baseline entry is removed (#427).
 - Jackson 3 (`tools.jackson`), which Google ADK brings in through the MCP SDK, is raised from `3.0.3` to `3.1.7`: the Regulus BOM constrains `jackson-core`, `jackson-databind` and `jackson-dataformat-yaml`, with the floor set once as `jackson3MinVersion` in `gradle.properties`. Modules that use the Spring dependency-management plugin now resolve `jackson-annotations` `2.21` instead of the Spring Boot BOM's `2.17.1`, which Jackson 3 cannot load, so ADK MCP toolsets (`McpToolset`, `McpTool`) work in Regulus modules. A new `jackson3Floor` task, part of `./gradlew check`, fails if any shipped module resolves a lower Jackson 3 or `jackson-annotations`. The two OSV baseline entries for Jackson 3 alone are removed (#426).

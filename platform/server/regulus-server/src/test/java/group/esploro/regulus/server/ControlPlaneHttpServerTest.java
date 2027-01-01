@@ -99,6 +99,35 @@ class ControlPlaneHttpServerTest {
         assertThat(((Map<?, ?>) r.get("audit")).containsKey("event_hash")).isTrue();
         assertThat(audit).anySatisfy(e -> assertThat(e.get("type")).isEqualTo("PRIVACY_REDACTION"));
     }
+
+    @Test
+    void cardNumbersInModelOutputAreRedactedAndCounted() throws Exception {
+        List<String> shapes = List.of("4111111111111111", "4111 1111 1111 1111",
+                "4111-1111-1111-1111", "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1", "4-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1");
+        for (String card : shapes) {
+            Map<String, Object> r = check(Map.of("phase", "model_output", "context", CONTEXT,
+                    "target", "gemini-2.5-flash", "texts", List.of("My card is " + card + ", thanks")));
+            assertThat(r.get("texts")).as(card).isEqualTo(List.of("My card is <CARD_NUMBER_1>, thanks"));
+            assertThat(r.get("redactions")).as(card).isEqualTo(Map.of("CARD_NUMBER", 1));
+        }
+    }
+
+    @Test
+    void otherNumbersReadOutInModelOutputAreUnchanged() throws Exception {
+        List<String> texts = List.of(
+                "Wrong check digit: 4111111111111112, 4111 1111 1111 1112, 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2, 4-1-1-1-1-1-1-1-1-1-1-1-1-1-1-2",
+                "Mixed separators: 4111 1111-1111 1111",
+                "Card and more digits: 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 3",
+                "Reference: 4 1 1 1 1 1 1 1 1 1 1 7",
+                "Phone: 0 0 4 4 7 7 0 0 9 0 0 0 0 7",
+                "Phone: 4 9 1 5 2 2 8 8 1 7 3 8 6",
+                "Sort code and account: 1 2 3 4 5 6 3 1 9 2 6 8 1 9");
+        Map<String, Object> r = check(Map.of("phase", "model_output", "context", CONTEXT,
+                "target", "gemini-2.5-flash", "texts", texts));
+        assertThat(r.get("texts")).isEqualTo(texts);
+        assertThat(r.get("redactions")).isEqualTo(Map.of());
+    }
+
     @Test
     void allowedChecksAreAuditedWhenOptedInOverHttp() throws Exception {
         RegulusPlugins plugins = RegulusPlugins.builder(

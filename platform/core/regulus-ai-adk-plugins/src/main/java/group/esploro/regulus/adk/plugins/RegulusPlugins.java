@@ -132,7 +132,7 @@ public final class RegulusPlugins {
      */
     public BiPredicate<String, String> killSwitchOperators() { return killSwitchOperators; }
 
-    /** The default PII patterns: those the Spring Boot starter has always enabled. */
+    /** The default PII patterns, the same set the Spring Boot starter enables. */
     public static RegulusPrivacyPlugin defaultPrivacy() {
         return RegulusPrivacyPlugin.withPatterns(
                 RegulusPrivacyPlugin.BuiltInPattern.NINO,
@@ -140,6 +140,7 @@ public final class RegulusPlugins {
                 RegulusPrivacyPlugin.BuiltInPattern.BIC,
                 RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE,
                 RegulusPrivacyPlugin.BuiltInPattern.UK_ACCOUNT_NUMBER,
+                RegulusPrivacyPlugin.BuiltInPattern.CARD_NUMBER,
                 RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE,
                 RegulusPrivacyPlugin.BuiltInPattern.EMAIL
         ).build();

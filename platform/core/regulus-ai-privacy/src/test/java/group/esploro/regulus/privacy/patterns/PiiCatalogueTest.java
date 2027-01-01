@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.regex.MatchResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -86,6 +87,57 @@ class PiiCatalogueTest {
     void bicAndAccountValidatorsCutKnownFalsePositives() {
         assertValidAndInvalid(Identifier.BIC, "BARCGB22", "PASSWORD");
         assertValidAndInvalid(Identifier.UK_ACCOUNT_NUMBER, "31926819", "20261214");
+    }
+
+    @ParameterizedTest(name = "card number in single digits: {0}")
+    @ValueSource(strings = {
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1",
+        "4-1-1-1-1-1-1-1-1-1-1-1-1-1-1-1",
+        "4 2 2 2 2 2 2 2 2 2 2 2 2", // 13 digits
+        "3 7 8 2 8 2 2 4 6 3 1 0 0 0 5", // 15 digits (American Express)
+        "6 0 1 1 0 0 0 9 9 0 1 3 9 4 2 4 1 2 4" // 19 digits
+    })
+    void cardNumberAcceptsSingleDigits(String value) {
+        assertThat(cardNumbersIn("My card is " + value + ", thanks")).containsExactly(value);
+    }
+
+    @ParameterizedTest(name = "not a card number: {0}")
+    @ValueSource(strings = {
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2", // wrong check digit
+        "4 1 1 1 1 1 1 1-1 1 1 1 1 1 1 1", // mixed separators
+        "4111 1111-1111 1111", // mixed separators
+        // The next seven pass the Luhn check or contain a number that does:
+        "4 1 1 1 1 1 1 1 1 1 1 7", // 12 digits
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 5", // 20 digits
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 3", // a 16-digit card number and three more digits
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 2 8", // a 16-digit card number and four more digits
+        "6 0 1 1 0 0 0 9 9 0 1 3 9 4 2 4 1 2 4 5", // a 19-digit card number and one more digit
+        "5 6 0 1 1 0 0 0 9 9 0 1 3 9 4 2 4 1 2 4", // one more digit and a 19-digit card number
+        "0 0 4 4 7 7 0 0 9 0 0 0 0 7", // made-up phone number dialled with 00
+        "4 9 1 5 2 2 8 8 1 7 3 8 6", // made-up phone number with a country code
+        "0 7 7 0 0 9 0 0 1 2 3", // made-up UK phone number
+        "1 2 3 4 5 6 3 1 9 2 6 8 1 9", // sort code and account number
+        "3 1 9 2 6 8 1 9" // UK account number
+    })
+    void cardNumberLeavesOtherSpokenDigitsAlone(String value) {
+        assertThat(cardNumbersIn("The number is " + value + ", thanks")).isEmpty();
+    }
+
+    @ParameterizedTest(name = "card number next to grouped digits: {0}")
+    @ValueSource(strings = {
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 123",
+        "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 12/28",
+        "option 12 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+    })
+    void cardNumberInSingleDigitsIsFoundNextToGroupedDigits(String text) {
+        assertThat(cardNumbersIn(text)).containsExactly("4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1");
+    }
+
+    private static List<String> cardNumbersIn(String text) {
+        return PiiCatalogue.pattern(Identifier.CARD_NUMBER).matcher(text).results()
+                .map(MatchResult::group)
+                .filter(PiiCatalogue.of(Identifier.CARD_NUMBER)::accepts)
+                .toList();
     }
 
     private static void assertValidAndInvalid(Identifier id, String valid, String invalid) {

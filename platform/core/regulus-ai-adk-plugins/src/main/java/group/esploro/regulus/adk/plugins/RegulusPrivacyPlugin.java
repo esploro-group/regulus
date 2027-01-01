@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  * <p>Each redaction is written to the audit trail with counts per pattern, never the matched text.
  *
  * <p>Default patterns shipped: UK NINO, IBAN, BIC, UK sort code, UK bank
- * account number, UK postcode, email address, NHS number. Add custom patterns via
+ * account number, payment card number, UK postcode, email address, NHS number. Add custom patterns via
  * {@link Builder#pattern(String, Pattern)}.
  *
  * <p>Maps to: GDPR / UK GDPR Art. 25 (privacy by design), Art. 5(1)(c)
@@ -57,6 +57,7 @@ public final class RegulusPrivacyPlugin extends BasePlugin {
         BIC,
         SORT_CODE,
         UK_ACCOUNT_NUMBER,
+        CARD_NUMBER,
         UK_POSTCODE,
         EMAIL,
         NHS_NUMBER

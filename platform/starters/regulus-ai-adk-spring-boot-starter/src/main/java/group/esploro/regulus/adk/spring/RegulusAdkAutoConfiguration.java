@@ -93,6 +93,7 @@ public class RegulusAdkAutoConfiguration {
                 RegulusPrivacyPlugin.BuiltInPattern.BIC,
                 RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE,
                 RegulusPrivacyPlugin.BuiltInPattern.UK_ACCOUNT_NUMBER,
+                RegulusPrivacyPlugin.BuiltInPattern.CARD_NUMBER,
                 RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE,
                 RegulusPrivacyPlugin.BuiltInPattern.EMAIL
         ).build();

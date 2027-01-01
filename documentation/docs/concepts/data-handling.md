@@ -84,6 +84,12 @@ LangChain4j guardrails:
 | `dob-dmy` | DATE_OF_BIRTH | — | `[DOB:**/**/****]` |
 | `bic-swift` | BANK_IDENTIFIER | BIC format | `[BIC:redacted]` |
 
+The ADK privacy plugin, and so `POST /v1/check`, writes numbered tokens such as
+`<CARD_NUMBER_1>` instead of these masks. By default it enables every pattern above
+except `nhs-number`, `uk-phone` and `dob-dmy`. `card-number` also matches card numbers
+written as single digits, as in a call transcript; see
+[what each pattern matches](../plugins/privacy.md#what-each-built-in-pattern-matches).
+
 Redaction applies to `texts` in the `model` and `model_output` phases. The
 `tool` phase runs policy but does not redact; a redaction-only phase for tool
 arguments and results is proposed in
