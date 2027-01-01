@@ -121,7 +121,7 @@ Compiling is not the same as serialising the same JSON. In Spring Boot 4 the web
 Jackson 3. The starters declare Jackson 2 `ObjectMapper` beans (for example in `A2aAutoConfiguration` and
 `McpServerAutoConfiguration`). If Spring MVC converts with Jackson 3, the configuration of those beans no
 longer applies to HTTP responses, and the A2A and MCP JSON could change without a unit test failing. Step 1
-should check the HTTP message converters and add a contract test that calls the real endpoints.
+adds a test that calls a real web starter endpoint and compares its JSON with what 3.5 returns.
 
 ### Code to migrate
 
@@ -153,41 +153,79 @@ annotations stay in `com.fasterxml.jackson.annotation`):
 
 The last point matters most. regulus-ai-observability (`CanonicalAuditJson`, `AuditLogger`) and
 regulus-ai-grc-adapters (`ProofRecordCanonicalJson`, `AuditChainLink`) serialise JSON that feeds the audit
-hash chain. A changed default would compile and still change the hash. Their test vectors must be pinned
-before any Jackson 3 work starts.
+hash chain. A changed default would compile and still change the hash. The hash also changes if Spring
+Boot 4 brings in a newer Jackson 2 that writes the same objects differently. So the vectors are pinned
+first, in step 0, and hold for the whole sequence.
 
 ## Proposed order
 
+0. **Pin the audit JSON test vectors** for regulus-ai-observability and regulus-ai-grc-adapters, on
+   Spring Boot 3.5.16, before anything else moves. The canonical audit JSON feeds hashes and signatures,
+   so its bytes must not change in any later step. **Any change in these vectors stops the sequence**
+   until it is understood; no step updates a vector to make its tests pass.
 1. **Spring Boot 4.2.1, Jackson 2 kept.** One PR, because the Spring Boot version comes from the shared BOM
-   and cannot be split by module:
+   and cannot be split by module. It holds only the upgrade, with no unrelated clean-ups, so it can be
+   reverted on its own:
    - the build and code changes above, and `jackson-2-bom.version=2.21.9` in `gradle.properties`;
    - drop the five version overrides (`netty.version`, `commons-lang3.version`, `postgresql.version`,
      `httpclient5.version`, `httpcore5.version`), replace `jackson-bom.version=2.21.7` with
      `jackson-2-bom.version=2.21.9`, and remove the six Spring entries from `config/osv-scanner.toml`;
-   - the Flyway check (see open points) and the HTTP contract test for the web starters;
+   - the Flyway check (see open points);
+   - a test showing that a web starter endpoint serialises a Regulus response exactly as on 3.5: record
+     the response JSON on 3.5.16 first, then assert the same bytes on 4.2.1. This is where Jackson 2
+     `ObjectMapper` beans next to Spring Boot 4's Jackson 3 converters would show up;
    - refresh `gradle/verification-metadata.xml` with the command in CONTRIBUTING.md section 5 (expect a
      large diff: every new Spring Boot 4 module adds entries). If the local Gradle cache already holds some
      artefacts, run it from a clean `GRADLE_USER_HOME`, or Gradle can skip entries CI then needs, as on #441;
    - a `CHANGELOG.md` bullet under `[Unreleased]` → `### Changed` that starts with `**Breaking:**`, as the
      LangChain4j upgrade (#366) does: the published BOM and starters move to Spring Boot 4 and Spring
-     Framework 7, so consumers must upgrade too; and a migration note in `documentation/docs/`;
-   - update `AGENTS.md` if it still says the regulus-ai-persistence tests are excluded from CI.
+     Framework 7, so consumers must upgrade too (see Compatibility below); and a migration note in
+     `documentation/docs/`.
 
    Step 1 keeps the JUnit 5 pins. The trial's ADK tests passed with them in place, but if the full build
    fails at runtime on JUnit 5 against Spring Framework 7, fold step 2 into step 1.
 2. **Test dependencies**: JUnit 6 (`junit-bom` in the root build and the `junit-jupiter` pins) and
    Testcontainers 2, with the pins listed above. Testcontainers 2 renames its modules (the new names, for
    example `testcontainers-postgresql` and `testcontainers-junit-jupiter`, are **to check**).
-3. **Pin the audit JSON test vectors** for regulus-ai-observability and regulus-ai-grc-adapters.
-4. **Jackson 3, small modules**: regulus-ai-policy, regulus-ai-adk-a2a, regulus-ai-privacy, regulus-cli,
+3. **Jackson 3, small modules**: regulus-ai-policy, regulus-ai-adk-a2a, regulus-ai-privacy, regulus-cli,
    regulus-server, regulus-ai-model-registry, examples/adk-quickstart.
-5. **Jackson 3, larger modules**: regulus-ai-agents-spring-boot-starter, regulus-ai-adk-plugins.
-6. **Jackson 3, audit JSON**: regulus-ai-observability and regulus-ai-grc-adapters, against the vectors from step 3.
-7. **Clean-up**: drop `jackson-2-bom.version`, the Jackson 2 declarations and the `jackson-databind:2.17.0`
+4. **Jackson 3, larger modules**: regulus-ai-agents-spring-boot-starter, regulus-ai-adk-plugins.
+5. **Jackson 3, audit JSON**: regulus-ai-observability and regulus-ai-grc-adapters, against the vectors from step 0.
+6. **Clean-up**: drop `jackson-2-bom.version`, the Jackson 2 declarations and the `jackson-databind:2.17.0`
    constraint in the BOM once nothing uses them; review `jacksonAnnotationsVersion` and the `jackson3Floor`
    check from #426 (with Jackson 2.21.9, the BOM already brings `jackson-annotations` 2.21, since
    jackson-annotations is versioned by major.minor from 2.20 on); update the comments in `gradle.properties`
    and the root build that still say Regulus uses Jackson 2.
+
+Going ahead with the upgrade itself is a maintainer decision, confirmed before step 1 is merged.
+
+## Compatibility
+
+Step 1 is a breaking change for anyone who imports `regulus-ai-bom` or the Regulus starters.
+
+What changes for them:
+
+- **Spring Boot 4.2 and Spring Framework 7 are required.** The starters are built against Spring Boot 4's
+  module layout and packages, so they do not load in a Spring Boot 3.x application. Spring Boot's own
+  guidance is not to support both lines from the same artefact.
+- **Their build moves with ours.** Importing `regulus-ai-bom` brings the Spring Boot 4.2.1 BOM, which
+  manages Spring, Jackson, Netty, JUnit and the rest at 4.x versions.
+- **Starters renamed by Spring Boot 4** apply to them too, for example `spring-boot-starter-aop` →
+  `spring-boot-starter-aspectj`, plus the package moves listed above if they use those classes.
+- **Jakarta EE 11**: Spring Boot 4 needs a Servlet 6.1 container for war deployments.
+- **Java** does not change: Regulus already targets Java 21, above Spring Boot 4's minimum.
+- **Regulus's own API** does not change in step 1. Its JSON must not change either (steps 0 and 1).
+
+Whether a Spring Boot 3.5-compatible line stays supported is a maintainer decision. The options:
+
+- **No 3.5 line.** The last release built on Spring Boot 3.5.16 stays available but gets no more fixes.
+  Simplest, and Regulus is before 1.0, where the CHANGELOG already allows breaking changes between minor
+  versions.
+- **A 3.5 maintenance branch** for a set time, taking security fixes only. Spring Boot 3.5.16 is the last
+  open-source 3.5 release, so findings in Spring itself could not be fixed there, only ignored with a
+  reason, as today.
+
+Whichever is chosen, the release notes and the migration note in `documentation/docs/` should say it.
 
 ## Open points
 
