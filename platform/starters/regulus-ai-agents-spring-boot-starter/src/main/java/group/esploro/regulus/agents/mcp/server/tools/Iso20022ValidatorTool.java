@@ -156,7 +156,7 @@ public class Iso20022ValidatorTool implements ToolHandler {
         }
 
         // Extract and validate IBANs
-        List<String> ibans = extractPattern(message, "<IBAN>([^<]+)</IBAN>");
+        List<String> ibans = extractPattern(message, "<IBAN>([^<]*)</IBAN>");
         for (String iban : ibans) {
             if (!Iban.isValid(iban)) {
                 issues.add(new ValidationIssue("ERROR", "INVALID_IBAN",
@@ -167,8 +167,8 @@ public class Iso20022ValidatorTool implements ToolHandler {
 
         // Extract and validate BICs. Older message versions (such as pain.001.001.03)
         // carry them in <BIC>; version 04 onward (pacs.008, pain.001) use <BICFI>.
-        List<String> bics = extractPattern(message, "<BIC>([^<]+)</BIC>");
-        bics.addAll(extractPattern(message, "<BICFI>([^<]+)</BICFI>"));
+        List<String> bics = extractPattern(message, "<BIC>([^<]*)</BIC>");
+        bics.addAll(extractPattern(message, "<BICFI>([^<]*)</BICFI>"));
         for (String bic : bics) {
             if (!BIC_PATTERN.matcher(bic.trim()).matches()) {
                 issues.add(new ValidationIssue("ERROR", "INVALID_BIC",
