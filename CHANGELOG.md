@@ -233,6 +233,7 @@ API may change between minor versions.
   deprecation about implicit test-framework loading (#13).
 
 ### Fixed
+- `TokenCounter.estimate` rejects negative completion lengths instead of returning incorrect token counts (#453).
 - The `iso20022_validate` MCP tool reports empty `<IBAN>`, `<BIC>` and `<BICFI>` elements as invalid instead of skipping them (#447).
 - `regulus-server` answers an unknown `type` or `outcome` on `POST /v1/audit/events` with the field name, its allowed values and the value it got, instead of a Java enum message (#402).
 - `regulus audit verify` reports a chain file line that is just `null` as `failed to parse line N: not a sealed audit event`, instead of as an I/O error (#401).
