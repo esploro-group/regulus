@@ -96,13 +96,17 @@ public final class PiiCatalogue {
             "[ACCT:********]", "UK bank account number convention"),
 
         // Payment card numbers (ISO/IEC 7812-1): 4-4-4-4 (16 digits),
-        // Amex 4-6-5 (15 digits), and plain 13-19 digit runs.
-        // Backreferences keep separators consistent within a grouped number.
-        // Only matches that pass the Luhn check are redacted, so timestamps
-        // and long references are left alone.
+        // Amex 4-6-5 (15 digits), plain 13-19 digit runs, and 13-19 single digits, which is
+        // how a number read out digit by digit can be transcribed.
+        // Backreferences keep separators consistent within a number.
+        // Single digits match only as a whole run (no further single digit on either side) that does
+        // not start with 0, so a phone number dialled with 00 is not taken for a card.
+        // Only matches that pass the Luhn check are redacted, which leaves most timestamps,
+        // phone numbers and long references alone; about one in ten passes by chance.
         new Entry(
             Identifier.CARD_NUMBER, "card-number", "PAYMENT_CARD",
-            Pattern.compile("\\b(?:\\d{4}([- ]?)\\d{4}\\1\\d{4}\\1\\d{4}|\\d{4}([- ]?)\\d{6}\\2\\d{5}|\\d{13,19})\\b"),
+            Pattern.compile("\\b(?:\\d{4}([- ]?)\\d{4}\\1\\d{4}\\1\\d{4}|\\d{4}([- ]?)\\d{6}\\2\\d{5}|\\d{13,19}"
+                + "|(?<!\\b\\d[- ])[1-9]([- ])\\d(?:\\3\\d){11,17}(?![- ]\\d\\b))\\b"),
             Luhn::isValid, "[CARD:****-****-****-****]", "ISO/IEC 7812-1 Annex B (Luhn)"),
 
         // NHS Number (NHS Data Dictionary): modulus-11 check digit verified by NhsNumber.

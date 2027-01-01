@@ -13,6 +13,7 @@ import com.google.adk.runner.Runner;
 import com.google.genai.types.Content;
 import com.google.genai.types.Part;
 import group.esploro.regulus.adk.plugins.RegulusPlugins;
+import group.esploro.regulus.adk.plugins.RegulusPrivacyPlugin;
 import group.esploro.regulus.adk.plugins.RegulusState;
 import io.reactivex.rxjava3.core.Flowable;
 import org.junit.jupiter.api.Test;
@@ -85,6 +86,15 @@ class RegulusAdkAutoConfigurationTest {
             assertThat(ctx).doesNotHaveBean(Runner.class);
             assertThat(ctx.getBean(RegulusPlugins.class).asList()).hasSize(RegulusPlugins.ORDER.size());
         });
+    }
+
+    @Test
+    void theStarterEnablesTheDefaultPrivacyPatterns() {
+        context.run(ctx -> assertThat(ctx.getBean(RegulusPrivacyPlugin.class).patterns())
+                .extracting(RegulusPrivacyPlugin.NamedPattern::name)
+                .contains("CARD_NUMBER")
+                .containsExactlyElementsOf(RegulusPlugins.defaultPrivacy().patterns().stream()
+                        .map(RegulusPrivacyPlugin.NamedPattern::name).toList()));
     }
 
     @Test

@@ -149,15 +149,16 @@ sink delivery are excluded.
 ### Redaction
 
 One call processes one text string once. The ADK case uses the redactor returned by
-`RegulusPrivacyPlugin` with all eight built-ins and a fresh token scope per call.
+`RegulusPrivacyPlugin` with all nine built-ins and a fresh token scope per call (eight when the results
+above were measured, before `CARD_NUMBER` was added).
 The other case uses all ten default rules of `PiiPatternFilter`, including its result
 metadata. Debug logging is disabled. Neither includes callback envelopes, audit
 recording, a second pass over a response, a model or network traffic.
 
 Each 1,024-byte UTF-8 block repeats the same synthetic examples followed by ordinary
 claims prose and a newline. Both paths mask a NINO, IBAN, BIC, sort code, account
-number, postcode and email address. ADK also masks an NHS number. The filter also
-masks a test card number, phone number and date of birth. Setup checks the byte
+number, test card number, postcode and email address. ADK also masks an NHS number. The
+filter also masks a phone number and date of birth. Setup checks the byte
 length, one match per enabled pattern per block and that the word `then` survives
 immediately after a valid spaced IBAN. Repeated values reuse ADK tokens within a
 pass. Match density and value diversity can affect other transcripts.

@@ -42,7 +42,8 @@ The plugin hooks two callbacks:
   like a NINO even though we didn't put one in.
 
 Built-in patterns: NINO, IBAN, BIC, UK sort code, UK bank account number,
-UK postcode, email, NHS Number. Add custom patterns via the builder.
+payment card number, UK postcode, email, NHS Number. All except NHS Number are
+on by default. Add custom patterns via the builder.
 
 ### What is and is not redacted
 
@@ -84,16 +85,10 @@ auditor knows what "redacted" does and does not mean.
 | `BIC` | Bank Identifier Code / SWIFT code: 4 letters + 2 letters + 2 alphanumerics, optional 3-letter branch, e.g. `DEUTDEFFXXX` | **ISO 9362** | Characters 5–6 must be an ISO 3166-1 alpha-2 country code (plus `XK`), so ordinary words such as `PASSWORD` (WO) and `TRANSFER` (SF) are no longer matched ([#110](https://github.com/esploro-group/regulus/issues/110)). This only *reduces* false positives: a word like `CUSTOMER` (OM, Oman) or `TERMINAL` (IN, India) still matches; there is no BIC directory lookup. |
 | `SORT_CODE` | UK sort code as `12-34-56` or `12 34 56`, with a consistent `-` or single-space separator; shared with the Spring filter ([#47](https://github.com/esploro-group/regulus/issues/47)) | UK sort code (Bankers' Clearing House convention) | Mixed separators (e.g. `12-34 56`) are not matched. The bare `123456` form is deliberately **not** matched because a bare six-digit run collides with dates such as `171226` ([#102](https://github.com/esploro-group/regulus/issues/102)). |
 | `UK_ACCOUNT_NUMBER` | Eight-digit UK bank account number | UK bank account number convention | Compact calendar dates in `yyyyMMdd` form with a year 1900–2099 (e.g. `20261214`) are rejected, since they are commonly dates rather than account numbers ([#111](https://github.com/esploro-group/regulus/issues/111)). A non-date like `20260230` still matches. Trade-off: an account number that happens to be a valid date in that range is now missed; no bank-account validation is possible without the bank's modulus tables. |
+| `CARD_NUMBER` | Payment card number, 13 to 19 digits: compact, grouped 4-4-4-4 or 4-6-5 (American Express), or as single digits such as `4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1`, with the same space or hyphen throughout ([#42](https://github.com/esploro-group/regulus/issues/42), [#443](https://github.com/esploro-group/regulus/issues/443)) | ISO/IEC 7812-1 | The **Luhn check digit is verified** ([#52](https://github.com/esploro-group/regulus/issues/52)). About one in ten other numbers of the same length passes by chance and is redacted, and so are IMEIs, which use the same check. Single digits match only as a whole run that does not start with `0`: phone numbers dialled with `00` are left alone, but a card number directly before or after other single digits, such as an expiry date read out the same way, is missed. Mixed or doubled separators, commas between digits and numbers spoken as words are not matched. |
 | `UK_POSTCODE` | Royal Mail postcode, e.g. `SW1A 1AA`, with or without a space; case-insensitive | Royal Mail postcode format | Shape match only — no postcode-directory lookup, so a lookalike with a valid shape can match. Lower- and mixed-case input (e.g. `sw1a 1aa`) is now matched ([#101](https://github.com/esploro-group/regulus/issues/101)). |
 | `EMAIL` | Common email address shape, e.g. `test@example.com` | RFC 5322 (address shape, simplified) | Deliberately permissive shape match; unusual but valid addresses may be missed and lookalike strings may match. |
 | `NHS_NUMBER` | NHS Number, e.g. `9434765919`, with optional single spaces | NHS Data Dictionary | The **modulus-11 check digit is verified** ([#103](https://github.com/esploro-group/regulus/issues/103)): `9434765919` matches but `9434765918` does not. Other check digits (e.g. a valid-looking 10-digit date or reference) can still match if they happen to satisfy modulus-11. |
-
-Card numbers are not among this plugin's built-in patterns; they are handled
-by the Spring privacy filter (`PiiPatternFilter`). Its `card-number` rule
-matches 13–19 digit PANs, including 15-digit American Express numbers
-([#42](https://github.com/esploro-group/regulus/issues/42)), and redacts only
-matches that pass the Luhn check, so timestamps and long references are left
-alone ([#52](https://github.com/esploro-group/regulus/issues/52)).
 
 ### Shared catalogue
 
@@ -152,6 +147,7 @@ RegulusPrivacyPlugin privacy = RegulusPrivacyPlugin
         RegulusPrivacyPlugin.BuiltInPattern.BIC,
         RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE,
         RegulusPrivacyPlugin.BuiltInPattern.UK_ACCOUNT_NUMBER,
+        RegulusPrivacyPlugin.BuiltInPattern.CARD_NUMBER,
         RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE,
         RegulusPrivacyPlugin.BuiltInPattern.EMAIL,
         RegulusPrivacyPlugin.BuiltInPattern.NHS_NUMBER)
@@ -162,6 +158,28 @@ RegulusPrivacyPlugin privacy = RegulusPrivacyPlugin
 The Spring starter wires the standard set automatically; add custom
 patterns via a `@Bean` that produces a `RegulusPrivacyPlugin` and rely on
 `@ConditionalOnMissingBean` to win.
+
+### Leaving out a default pattern
+
+Card numbers are redacted by default. To leave them out, or any other default
+pattern, list the patterns you want and pass the plugin to
+`RegulusPlugins.builder(profile).privacy(...)`, or return it from a `@Bean` with
+the Spring starter:
+
+```java
+RegulusPrivacyPlugin withoutCardNumbers = RegulusPrivacyPlugin
+    .withPatterns(
+        RegulusPrivacyPlugin.BuiltInPattern.NINO,
+        RegulusPrivacyPlugin.BuiltInPattern.IBAN,
+        RegulusPrivacyPlugin.BuiltInPattern.BIC,
+        RegulusPrivacyPlugin.BuiltInPattern.SORT_CODE,
+        RegulusPrivacyPlugin.BuiltInPattern.UK_ACCOUNT_NUMBER,
+        RegulusPrivacyPlugin.BuiltInPattern.UK_POSTCODE,
+        RegulusPrivacyPlugin.BuiltInPattern.EMAIL
+    ).build();
+```
+
+`regulus-server` always uses the default patterns.
 
 ## How to verify
 

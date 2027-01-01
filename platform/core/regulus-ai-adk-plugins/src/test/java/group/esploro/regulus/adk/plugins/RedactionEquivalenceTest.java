@@ -29,7 +29,7 @@ class RedactionEquivalenceTest {
             new Example("SW1A 1AA", "<UK_POSTCODE_1>", "[POST:redacted]"),
             new Example("test@example.org", "<EMAIL_1>", "[EMAIL:redacted]"),
             new Example("943 476 5919", "<NHS_NUMBER_1>", "943 476 5919"),
-            new Example("4111 1111 1111 1111", "4111 1111 1111 1111", "[CARD:****-****-****-****]"),
+            new Example("4111 1111 1111 1111", "<CARD_NUMBER_1>", "[CARD:****-****-****-****]"),
             new Example("07700 900123", "07700 900123", "[PHONE:redacted]"),
             new Example("01/02/1990", "01/02/1990", "[DOB:**/**/****]"),
             // ADK takes the longest match at the same offset. The filter replaces the NINO first.
@@ -62,8 +62,8 @@ class RedactionEquivalenceTest {
         var filter = FILTER.redact(input);
         assertArrayEquals(expectedAdk.getBytes(UTF_8), adk.text().getBytes(UTF_8), "ADK");
         assertArrayEquals(expectedFilter.getBytes(UTF_8), filter.redactedContent().getBytes(UTF_8), "PiiPatternFilter");
-        assertThat(adk.counts()).hasSize(8);
-        assertThat(adk.total()).isEqualTo(12 * copies);
+        assertThat(adk.counts()).hasSize(9);
+        assertThat(adk.total()).isEqualTo(13 * copies);
         assertThat(filter.redactedFields().stream().map(field -> field.path()).distinct().count()).isEqualTo(10);
         assertThat(filter.redactionCount()).isEqualTo(14 * copies);
     }
