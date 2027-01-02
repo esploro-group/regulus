@@ -94,3 +94,4 @@ made.
 
 - [Audit trails](audit-trails.md)
 - [Plugin reference → RegulusModelRiskPlugin](../plugins/model-risk.md)
+- [Registering an autoxgb model](../governance/registering-autoxgb-model.md)
