@@ -274,10 +274,15 @@ class RegulusClient:
             body["texts"] = texts
         if confirmation:
             body["confirmation"] = confirmation
-        if args is not None:
-            body["args"] = dict(args)
         try:
-            r = await self._http.post("/v1/check", json=body)
+            if args is not None:
+                body["args"] = dict(args)
+            request = self._http.build_request("POST", "/v1/check", json=body)
+        except (TypeError, ValueError) as e:
+            log.error("Regulus check request could not be encoded as JSON (%s)", type(e).__name__)
+            return Decision.unreachable("request is not JSON-encodable", texts)
+        try:
+            r = await self._http.send(request)
         except httpx.HTTPError as e:
             log.error("Regulus control plane unreachable at %s: %s", self.base_url, e)
             return Decision.unreachable(type(e).__name__, texts)
