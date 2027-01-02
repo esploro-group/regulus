@@ -21,18 +21,34 @@ import org.slf4j.LoggerFactory;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
  * Resilient wrapper for LLM clients with circuit breaker, retry, rate limiting, and timeout.
  * Protects against LLM provider failures and prevents cascade failures.
+ *
+ * <p>Each attempt runs on a bounded executor owned by this client and is bounded by
+ * {@link ResilienceConfig#getTimeoutSeconds()}. An attempt that runs longer is cancelled
+ * (its thread is interrupted) and fails with {@link LlmTimeoutException}. Call {@link #close()}
+ * to shut the executor down; Spring does this for the auto-configured beans.
  */
-public class ResilientLlmClient implements LlmClient {
+public class ResilientLlmClient implements LlmClient, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(ResilientLlmClient.class);
+
+    /** Upper bound on delegate calls running at once; further attempts queue. */
+    static final int MAX_CONCURRENT_CALLS = 64;
 
     private final LlmClient delegate;
     private final CircuitBreaker circuitBreaker;
@@ -40,9 +56,18 @@ public class ResilientLlmClient implements LlmClient {
     private final RateLimiter rateLimiter;
     private final TimeLimiter timeLimiter;
     private final ResilienceConfig config;
+    private final ThreadPoolExecutor executor;
+    private final AtomicBoolean closed = new AtomicBoolean();
+    private final Duration attemptTimeout;
 
     public ResilientLlmClient(LlmClient delegate, ResilienceConfig config) {
+        this(delegate, config, Duration.ofSeconds(config.getTimeoutSeconds()));
+    }
+
+    /** Lets tests use a sub-second attempt timeout; production code uses the config value. */
+    ResilientLlmClient(LlmClient delegate, ResilienceConfig config, Duration attemptTimeout) {
         this.delegate = delegate;
+        this.attemptTimeout = attemptTimeout;
         this.config = config;
 
         String name = delegate.getProviderName() + "-" + delegate.getModelName();
@@ -94,14 +119,20 @@ public class ResilientLlmClient implements LlmClient {
 
         // Time Limiter
         TimeLimiterConfig tlConfig = TimeLimiterConfig.custom()
-            .timeoutDuration(Duration.ofSeconds(config.getTimeoutSeconds()))
+            .timeoutDuration(attemptTimeout)
             .cancelRunningFuture(true)
             .build();
 
-        this.timeLimiter = TimeLimiter.of(tlConfig);
+        this.timeLimiter = TimeLimiter.of(name, tlConfig);
+
+        // Bounded executor for the blocking delegate calls. Threads are daemons so an attempt
+        // whose provider ignores interruption cannot keep the JVM alive; idle threads time out.
+        this.executor = new ThreadPoolExecutor(MAX_CONCURRENT_CALLS, MAX_CONCURRENT_CALLS,
+            60, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), daemonThreads("regulus-llm-" + name));
+        this.executor.allowCoreThreadTimeOut(true);
 
         log.info("Created resilient LLM client wrapper for: {} (CB threshold: {}%, retries: {}, timeout: {}s)",
-            name, config.getFailureRateThreshold(), config.getMaxRetryAttempts(), config.getTimeoutSeconds());
+            name, config.getFailureRateThreshold(), config.getMaxRetryAttempts(), attemptTimeout.toMillis() / 1000.0);
     }
 
     static RetryConfig retryConfig(ResilienceConfig config) {
@@ -115,12 +146,24 @@ public class ResilientLlmClient implements LlmClient {
                 .build();
     }
 
+    /*
+     * Decorator order, outermost first:
+     *
+     *   CircuitBreaker -> Retry -> RateLimiter -> TimeLimiter -> delegate (on the executor)
+     *
+     * The TimeLimiter is innermost, so the timeout bounds each attempt on its own, not the whole
+     * retried call. A timed-out attempt throws LlmTimeoutException, which the Retry treats as
+     * retryable; once attempts run out it reaches the CircuitBreaker and is recorded as a
+     * failure. Each retry passes the RateLimiter again, and the CircuitBreaker sees one outcome
+     * per caller request (after retries), as before.
+     */
     @Override
     public LlmResponse generate(LlmRequest request) {
+        ensureOpen();
         Supplier<LlmResponse> supplier = CircuitBreaker.decorateSupplier(circuitBreaker,
             Retry.decorateSupplier(retry,
                 RateLimiter.decorateSupplier(rateLimiter,
-                    () -> delegate.generate(request))));
+                    () -> callWithTimeout(() -> delegate.generate(request), null))));
 
         try {
             return supplier.get();
@@ -131,31 +174,101 @@ public class ResilientLlmClient implements LlmClient {
 
     @Override
     public CompletableFuture<LlmResponse> generateAsync(LlmRequest request) {
-        return CompletableFuture.supplyAsync(() -> {
-            Supplier<LlmResponse> supplier = CircuitBreaker.decorateSupplier(circuitBreaker,
-                Retry.decorateSupplier(retry,
-                    RateLimiter.decorateSupplier(rateLimiter,
-                        () -> delegate.generate(request))));
-            try {
-                return supplier.get();
-            } catch (Exception e) {
-                throw mapException(e);
-            }
-        });
+        return CompletableFuture.supplyAsync(() -> generate(request));
     }
 
     @Override
     public LlmResponse generateStreaming(LlmRequest request, StreamingHandler handler) {
-        // Streaming has its own handling, apply circuit breaker but skip retry
+        ensureOpen();
+        // Streaming has its own handling: circuit breaker, rate limiter and timeout, but no retry,
+        // because tokens may already have reached the handler. After a timeout the handler gets
+        // onError once with the LlmTimeoutException and no further callbacks from the delegate.
+        GuardedStreamingHandler guarded = new GuardedStreamingHandler(handler);
         Supplier<LlmResponse> supplier = CircuitBreaker.decorateSupplier(circuitBreaker,
             RateLimiter.decorateSupplier(rateLimiter,
-                () -> delegate.generateStreaming(request, handler)));
+                () -> callWithTimeout(() -> delegate.generateStreaming(request, guarded), guarded)));
 
         try {
             return supplier.get();
         } catch (Exception e) {
             throw mapException(e);
         }
+    }
+
+    /**
+     * Runs one attempt on the executor, waiting at most the configured timeout. On timeout the
+     * attempt is cancelled with interruption and {@link LlmTimeoutException} is thrown.
+     */
+    private LlmResponse callWithTimeout(Supplier<LlmResponse> call, GuardedStreamingHandler streaming) {
+        Future<LlmResponse> future;
+        try {
+            future = executor.submit(call::get);
+        } catch (RejectedExecutionException e) {
+            throw new IllegalStateException("Resilient LLM client for " + getProviderName() + " is closed", e);
+        }
+        try {
+            // cancelRunningFuture(true): the TimeLimiter cancels the future on timeout.
+            return timeLimiter.executeFutureSupplier(() -> future);
+        } catch (TimeoutException e) {
+            future.cancel(true); // already done by the TimeLimiter; harmless if repeated
+            LlmTimeoutException timeout = new LlmTimeoutException(
+                "LLM call to " + getProviderName() + " timed out after "
+                    + attemptTimeout.toMillis() + " ms", e);
+            if (streaming != null) {
+                streaming.abandon(timeout);
+            }
+            throw timeout;
+        } catch (InterruptedException e) {
+            // The caller was interrupted while waiting: abandon the attempt as well.
+            future.cancel(true);
+            if (streaming != null) {
+                streaming.abandon(e);
+            }
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for " + getProviderName(), e);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new IllegalStateException("Resilient LLM client for " + getProviderName() + " is closed");
+        }
+    }
+
+    /**
+     * Shuts down the executor, interrupts any attempt still running and cancels queued ones.
+     * Later calls fail with
+     * {@link IllegalStateException}.
+     */
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true)) {
+            // Interrupt running attempts and cancel queued ones, so no caller waits on a task
+            // that will never run.
+            for (Runnable queued : executor.shutdownNow()) {
+                if (queued instanceof Future<?> future) {
+                    future.cancel(false);
+                }
+            }
+        }
+    }
+
+    /** Whether the executor has finished shutting down; for tests. */
+    boolean isTerminated(Duration wait) throws InterruptedException {
+        return executor.awaitTermination(wait.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    private static ThreadFactory daemonThreads(String prefix) {
+        AtomicInteger counter = new AtomicInteger();
+        return runnable -> {
+            Thread thread = new Thread(runnable, prefix + "-" + counter.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
     }
 
     @Override
@@ -220,7 +333,11 @@ public class ResilientLlmClient implements LlmClient {
         if (e instanceof IllegalArgumentException) {
             return false;
         }
-        if (e instanceof TimeoutException) {
+        if (Thread.currentThread().isInterrupted()) {
+            // The caller gave up: do not start another attempt.
+            return false;
+        }
+        if (e instanceof TimeoutException || e instanceof LlmTimeoutException) {
             return true;
         }
         if (e.getMessage() != null) {
@@ -272,6 +389,62 @@ public class ResilientLlmClient implements LlmClient {
     public static class LlmCircuitBreakerOpenException extends RuntimeException {
         public LlmCircuitBreakerOpenException(String message, Throwable cause) {
             super(message, cause);
+        }
+    }
+
+    /**
+     * Exception when an LLM call runs longer than the configured timeout.
+     */
+    public static class LlmTimeoutException extends RuntimeException {
+        public LlmTimeoutException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /**
+     * Passes streaming callbacks through until the attempt is abandoned, then drops them, so a
+     * cancelled delegate cannot keep writing to the caller's handler.
+     */
+    private static final class GuardedStreamingHandler implements StreamingHandler {
+        private final StreamingHandler handler;
+        private final AtomicBoolean abandoned = new AtomicBoolean();
+
+        GuardedStreamingHandler(StreamingHandler handler) {
+            this.handler = handler;
+        }
+
+        void abandon(Throwable cause) {
+            if (abandoned.compareAndSet(false, true)) {
+                handler.onError(cause);
+            }
+        }
+
+        @Override
+        public void onToken(String token) {
+            if (!abandoned.get()) {
+                handler.onToken(token);
+            }
+        }
+
+        @Override
+        public void onComplete(LlmResponse finalResponse) {
+            if (!abandoned.get()) {
+                handler.onComplete(finalResponse);
+            }
+        }
+
+        @Override
+        public void onError(Throwable error) {
+            if (!abandoned.get()) {
+                handler.onError(error);
+            }
+        }
+
+        @Override
+        public void onMetadata(StreamingMetadata metadata) {
+            if (!abandoned.get()) {
+                handler.onMetadata(metadata);
+            }
         }
     }
 

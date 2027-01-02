@@ -233,6 +233,7 @@ API may change between minor versions.
   deprecation about implicit test-framework loading (#13).
 
 ### Fixed
+- LLM calls through `ResilientLlmClient` are now bounded by `regulus.ai.llm.resilience.timeout-seconds`; before, the timeout was built but never applied, so a hung provider blocked the caller. Each attempt runs on a bounded executor owned by the client, is cancelled when it runs over, fails with `LlmTimeoutException`, is retried and counts as a circuit breaker failure. Streaming calls are bounded too. `ResilientLlmClient` is now `AutoCloseable` and shuts its executor down on close (#451).
 - LLM retries now honour `regulus.ai.llm.resilience.retry-exponential-multiplier`; previously, every retry waited the same fixed time (#450).
 - Python adapter: `RegulusClient.check()` now blocks the call without sending a request when the context or tool arguments cannot be encoded as JSON (#438).
 - `regulus init --grc-adapter` writes the adapter settings under `regulus.grc` for kafka, servicenow-irm, onetrust-ai-gov, metricstream and webhook; before, the generated `application.yaml` failed to parse or dropped the `regulus.adk` settings (#457).
