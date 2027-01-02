@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -241,6 +241,29 @@ async def test_an_unreadable_check_answer_fails_closed(answer, texts):
         lambda r: httpx.Response(200, json=answer)))
     d = await client.check("model", {}, texts=texts)
     assert not d.allowed and d.code == "control_plane_unreachable"
+
+
+def _circular_context():
+    context = {}
+    context["self"] = context
+    return context
+
+
+@pytest.mark.parametrize(("context", "args"), [
+    ({"app": "a"}, {"when": date(2026, 1, 1)}),
+    ({"ids": {1, 2}}, None),
+    (_circular_context(), None),
+])
+async def test_a_check_request_that_cannot_be_encoded_fails_closed(context, args, caplog):
+    def unexpected_request(request):
+        pytest.fail("an unencodable request must not reach the transport")
+
+    async with RegulusClient("http://x", transport=httpx.MockTransport(unexpected_request)) as client:
+        d = await client.check("tool", context, target="search", args=args, texts=["original"])
+    assert not d.allowed and d.code == "control_plane_unreachable"
+    assert "JSON" in d.reason
+    assert d.texts == ["original"]
+    assert "JSON" in caplog.text
 
 
 @pytest.mark.parametrize("answer", [

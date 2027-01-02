@@ -233,6 +233,7 @@ API may change between minor versions.
   deprecation about implicit test-framework loading (#13).
 
 ### Fixed
+- Python adapter: `RegulusClient.check()` now blocks the call without sending a request when the context or tool arguments cannot be encoded as JSON (#438).
 - `regulus init --grc-adapter` writes the adapter settings under `regulus.grc` for kafka, servicenow-irm, onetrust-ai-gov, metricstream and webhook; before, the generated `application.yaml` failed to parse or dropped the `regulus.adk` settings (#457).
 - `TokenCounter.estimate` rejects negative completion lengths instead of returning incorrect token counts (#453).
 - The `iso20022_validate` MCP tool reports empty `<IBAN>`, `<BIC>` and `<BICFI>` elements as invalid instead of skipping them (#447).
