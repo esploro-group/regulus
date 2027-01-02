@@ -6,6 +6,7 @@ import group.esploro.regulus.llm.LlmResponse;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.ratelimiter.RateLimiter;
 import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
@@ -73,12 +74,7 @@ public class ResilientLlmClient implements LlmClient {
                 name, event.getSlowCallRate()));
 
         // Retry
-        RetryConfig retryConfig = RetryConfig.custom()
-            .maxAttempts(config.getMaxRetryAttempts())
-            .waitDuration(Duration.ofMillis(config.getRetryWaitDurationMs()))
-            .retryOnException(e -> isRetryable(e))
-            .build();
-
+        RetryConfig retryConfig = retryConfig(config);
         RetryRegistry retryRegistry = RetryRegistry.of(retryConfig);
         this.retry = retryRegistry.retry(name);
 
@@ -106,6 +102,17 @@ public class ResilientLlmClient implements LlmClient {
 
         log.info("Created resilient LLM client wrapper for: {} (CB threshold: {}%, retries: {}, timeout: {}s)",
             name, config.getFailureRateThreshold(), config.getMaxRetryAttempts(), config.getTimeoutSeconds());
+    }
+
+    static RetryConfig retryConfig(ResilienceConfig config) {
+        return RetryConfig.custom()
+                .maxAttempts(config.getMaxRetryAttempts())
+                .intervalFunction(
+                        IntervalFunction.ofExponentialBackoff(
+                                config.getRetryWaitDurationMs(),
+                                config.getRetryExponentialMultiplier()))
+                .retryOnException(e -> isRetryable(e))
+                .build();
     }
 
     @Override
@@ -208,7 +215,7 @@ public class ResilientLlmClient implements LlmClient {
         circuitBreaker.reset();
     }
 
-    private boolean isRetryable(Throwable e) {
+    private static boolean isRetryable(Throwable e) {
         // Retry on transient errors, not on client errors
         if (e instanceof IllegalArgumentException) {
             return false;
