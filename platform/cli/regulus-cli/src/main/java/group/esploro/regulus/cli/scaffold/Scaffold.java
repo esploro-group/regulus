@@ -96,31 +96,40 @@ public final class Scaffold {
     private static String grcYamlBlock(String adapter) {
         return switch (adapter) {
             case "stdout"        -> "    stdout: true";
-            case "kafka"         -> """
+            case "kafka"         -> indentUnderGrc("""
                     stdout: false
-                    # See Operations → Audit retention runbook for Kafka wiring.""";
-            case "servicenow-irm" -> """
+                    # See Operations → Audit retention runbook for Kafka wiring.""");
+            case "servicenow-irm" -> indentUnderGrc("""
                     servicenow-irm:
                       enabled: true
                       base-uri: ${SERVICENOW_URI}
-                      bearer-token: ${SERVICENOW_TOKEN}""";
-            case "onetrust-ai-gov" -> """
+                      bearer-token: ${SERVICENOW_TOKEN}""");
+            case "onetrust-ai-gov" -> indentUnderGrc("""
                     onetrust-ai-gov:
                       enabled: true
                       base-uri: ${ONETRUST_URI}
-                      api-key: ${ONETRUST_API_KEY}""";
-            case "metricstream"   -> """
+                      api-key: ${ONETRUST_API_KEY}""");
+            case "metricstream"   -> indentUnderGrc("""
                     metricstream:
                       enabled: true
                       base-uri: ${METRICSTREAM_URI}
-                      auth-token: ${METRICSTREAM_TOKEN}""";
-            case "webhook"        -> """
+                      auth-token: ${METRICSTREAM_TOKEN}""");
+            case "webhook"        -> indentUnderGrc("""
                     webhook:
                       enabled: true
                       endpoint: ${REGULUS_WEBHOOK_ENDPOINT}
-                      hmac-key-hex: ${REGULUS_WEBHOOK_HMAC_KEY}""";
+                      hmac-key-hex: ${REGULUS_WEBHOOK_HMAC_KEY}""");
             default               -> "    stdout: true";
         };
+    }
+
+    /**
+     * Text blocks drop their shared leading whitespace, so the adapter settings start at column 0.
+     * Indent every line by four spaces so it sits under {@code grc:} like the {@code stdout} case.
+     */
+    private static String indentUnderGrc(String block) {
+        String indented = block.indent(4);
+        return indented.substring(0, indented.length() - 1);
     }
 
     private static void write(Path target, String relPath, Map<String, String> vars, String template) throws IOException {

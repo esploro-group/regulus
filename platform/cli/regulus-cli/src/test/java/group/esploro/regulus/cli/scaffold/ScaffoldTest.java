@@ -2,6 +2,9 @@ package group.esploro.regulus.cli.scaffold;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -9,6 +12,7 @@ import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -129,6 +133,39 @@ class ScaffoldTest {
         String yaml = Files.readString(tempDir.resolve("my-agent/src/main/resources/application.yaml"));
         assertThat(yaml).contains("servicenow-irm:");
         assertThat(yaml).contains("enabled: true");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "stdout,stdout,true",
+            "kafka,stdout,false",
+            "servicenow-irm,servicenow-irm,",
+            "onetrust-ai-gov,onetrust-ai-gov,",
+            "metricstream,metricstream,",
+            "webhook,webhook,"
+    })
+    @SuppressWarnings("unchecked")
+    void generatedApplicationYamlKeepsGrcAndAdkUnderRegulus(
+            String adapter, String grcKey, String scalar, @TempDir Path tempDir) throws IOException {
+        new Scaffold().create(new ScaffoldRequest(
+                "my-agent", tempDir,
+                List.of("uk-gdpr"), List.of(),
+                adapter, "europe-west2", "com.example.agent",
+                "0.1.0", Scaffold.DEFAULT_ADK_VERSION, false));
+        String text = Files.readString(tempDir.resolve("my-agent/src/main/resources/application.yaml"));
+
+        Map<String, Object> root = new Yaml().load(text);
+        assertThat(root).containsKeys("regulus", "server");
+        Map<String, Object> regulus = (Map<String, Object>) root.get("regulus");
+        Map<String, Object> grc = (Map<String, Object>) regulus.get("grc");
+        assertThat(grc).containsKey(grcKey);
+        if (scalar != null) {
+            assertThat(grc.get(grcKey)).isEqualTo(Boolean.parseBoolean(scalar));
+        } else {
+            assertThat(((Map<String, Object>) grc.get(grcKey)).get("enabled")).isEqualTo(true);
+        }
+        Map<String, Object> adk = (Map<String, Object>) regulus.get("adk");
+        assertThat(adk.get("name")).isEqualTo("my-agent");
     }
 
     @Test
