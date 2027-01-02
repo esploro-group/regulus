@@ -233,6 +233,7 @@ API may change between minor versions.
   deprecation about implicit test-framework loading (#13).
 
 ### Fixed
+- `regulus init --grc-adapter` writes the adapter settings under `regulus.grc` for kafka, servicenow-irm, onetrust-ai-gov, metricstream and webhook; before, the generated `application.yaml` failed to parse or dropped the `regulus.adk` settings (#457).
 - `TokenCounter.estimate` rejects negative completion lengths instead of returning incorrect token counts (#453).
 - The `iso20022_validate` MCP tool reports empty `<IBAN>`, `<BIC>` and `<BICFI>` elements as invalid instead of skipping them (#447).
 - `regulus-server` answers an unknown `type` or `outcome` on `POST /v1/audit/events` with the field name, its allowed values and the value it got, instead of a Java enum message (#402).
